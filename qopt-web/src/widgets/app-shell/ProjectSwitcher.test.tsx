@@ -10,7 +10,7 @@ function addProjects(...names: string[]) {
 
 async function openSwitcher() {
   const user = userEvent.setup();
-  renderApp('/projects/1/suggestions', { as: 'developer@example.org' });
+  renderApp('/projects/1/fix-plan', { as: 'developer@example.org' });
   const trigger = await screen.findByRole('button', { name: /Project/ });
   await waitFor(() => expect(trigger).toHaveTextContent('Spring PetClinic'));
   await user.click(trigger);
@@ -28,7 +28,7 @@ describe('ProjectSwitcher (3.2)', () => {
     );
     expect(within(menu).getByRole('link', { name: 'Billing API' })).toHaveAttribute(
       'href',
-      '/projects/3/suggestions',
+      '/projects/3/fix-plan',
     );
     expect(within(menu).queryByRole('textbox', { name: 'Search projects' })).not.toBeInTheDocument();
   });
@@ -51,7 +51,7 @@ describe('ProjectSwitcher (3.2)', () => {
     expect(trigger).toHaveFocus();
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await user.click(screen.getByRole('heading', { level: 1, name: 'Suggestions' }));
+    await user.click(screen.getByRole('heading', { level: 1, name: 'Fix plan' }));
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 

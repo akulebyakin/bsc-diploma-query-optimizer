@@ -45,7 +45,7 @@ The platform finds inefficient SQL in Spring Boot and Hibernate applications (N+
 
 | Scope rule | Effect on the interface |
 |---|---|
-| Verification covers read queries (`SELECT`) | data-changing suggestions are shown but cannot be verified (SCR-06, I-06) |
+| Verification covers read queries (`SELECT`) | data-changing suggestions are shown but cannot be tested on a copy; they are checked live (SCR-06) |
 | The platform never touches the production database (ADR 0003, 0092) | said where users could worry (SCR-07, SCR-08) |
 | AI assistant (US3.4) is optional, off by default | off: nothing shown; on: its text is labelled "Generated, not tested" |
 | Query values are hidden in the application (US1.4) | shown as `?`, explained when the first data arrive (SCR-04) |
@@ -158,18 +158,18 @@ role, as UC2 requires an administrator account), DBA (adds database copies; chec
 ### 3.2 Navigation patterns
 | Pattern | Where | Why |
 |---|---|---|
-| **Left sidebar** (main menu) with 7 items: Problems, Fix plan, Suggestions, Verifications, Versions, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
+| **Left sidebar** (main menu) with 6 items: Problems, Fix plan, Live, Versions, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
 | **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
 | **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
-| **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
+| **List -> detail** by clicking a table row (the whole row is a link) | Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
 | **Breadcrumbs** above the page title | Detail pages | Shows where the user is and gives one-click return (e.g. Problems / Visits loaded one pet at a time / Verify) |
 | **Tabs** | Project settings (Connection, Database copies); Administration (Users, Projects) | Related settings without extra sidebar items |
-| **Dialogs** (modal) | Register project, Accept or Reject, Cancel verification, Create new key, Add user | Short tasks that must be finished or cancelled; focus is kept inside the dialog |
-| **Filters in the URL** | Problems, Suggestions, Verifications | A filtered list can be shared and the browser Back button works |
-| **Bottom tab bar** (phones) and **side rail** (tablets) instead of the sidebar, same 5 destinations and names; Administration only for the Administrator | Every signed-in page under 1024 px (D23) | Thumb reach on phones, room for content on tablets; the main navigation is always visible |
+| **Dialogs** (modal) | Register project, Reject, Check live, Cancel verification, Create new key, Add user | Short tasks that must be finished or cancelled; focus is kept inside the dialog |
+| **Filters in the URL** | Problems | A filtered list can be shared and the browser Back button works |
+| **Bottom tab bar** (phones) and **side rail** (tablets) instead of the sidebar, same destinations and names; Administration only for the Administrator | Every signed-in page under 1024 px (D23) | Thumb reach on phones, room for content on tablets; the main navigation is always visible |
 | No swipes, no hidden hover-only menus | Everywhere | Keyboard, screen reader and touch users alike |
 
-Section names are nouns in the plural for lists (Problems, Suggestions, Verifications), the same word is used in
+Section names are nouns, in the plural for lists (Problems, Versions), the same word is used in
 the sidebar, the page title and the breadcrumbs.
 
 ### 3.3 Roles and what each one sees
@@ -178,11 +178,10 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | Element | Guest | Developer | Tech lead | DBA | Administrator |
 |---|---|---|---|---|---|
 | Sign in (SCR-01) | yes | - | - | - | - |
-| Problems, Suggestions, Verifications (view) | no, redirected to SCR-01 | yes | yes | yes | yes |
-| "Verify" and "Verify again" buttons | - | yes | yes | yes | hidden unless also Developer |
+| Problems, Fix plan, test results (view) | no, redirected to SCR-01 | yes | yes | yes | yes |
+| "Add to plan", "Test now", "Test again" | - | yes | yes | yes | hidden unless also Developer |
 | "Cancel verification" | - | own verifications | any | own | - |
-| Decision panel: "Accept", "Reject", "Reopen decision" | - | hidden; status shown | yes | hidden | hidden |
-| "Won't fix" and "Reopen" of a problem (ADR 0099) | - | hidden; reason shown | yes | hidden | hidden |
+| "Reject" and "Back to To do" of a problem (ADR 0099, ADR 0107) | - | hidden; reason shown | yes | hidden | hidden |
 | Projects on SCR-02 and everything in them (ADR 0073) | - | own and member | own and member | own and member | all |
 | Project settings > Connection (setup steps) | - | view, key hidden; own project: "Create new key" | as Developer | as Developer | yes, "Create new key" |
 | Project settings > Members (ADR 0073) | - | view; own project: "Add member", "Remove" | as Developer | as Developer | yes |
@@ -192,7 +191,7 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | "Ask AI", "Explain the top problem" and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0083) | - | yes | yes | yes | yes |
 
 Why hide instead of disable: an action a role can never do is hidden, so the screen stays short; an action that the
-role can do but that is blocked right now (e.g. "Accept" when the verdict is not "Improves") is shown disabled
+role can do but that is blocked right now (e.g. "Add to plan" when the test showed no gain) is shown disabled
 with the reason next to it, so the user learns the rule (D10). The server checks every action again; a direct
 request without the role gets SCR-14 "Access denied" (US7.2).
 
@@ -217,9 +216,9 @@ request without the role gets SCR-14 "Access denied" (US7.2).
 | Task | Path | Clicks from the Problems page |
 |---|---|---|
 | Find the code behind the most expensive query (KPI4) | Problems (sorted by share of time) -> place in code is in the first row; details one click | 0-1 |
-| Start verification of a suggestion | Problem row -> "Verify" in the detail pane -> "Start verification" | 3 |
-| See a verification result | Verifications -> row | 2 |
-| Decide on a tested suggestion | Suggestions (filter Tested) -> row -> "Accept" -> confirm | 4 |
+| Test a fix | Problem row -> "Add to plan" (the test starts by itself) or "Test now" | 2 |
+| See a test result | Problem row -> "Details" beside the result | 2 |
+| Decide on a fix | Problem row -> "Add to plan" or "Reject" | 2 |
 | Connect an application | Project switcher -> All projects -> "Register project" -> name -> "Register" -> "Copy" | 5 (once per project) |
 
 ### 3.6 Status lifecycle
@@ -295,23 +294,22 @@ Alternative and error flows:
 
 ![SC3](diagrams/sc3-decide.png)
 
-*Figure 4.3. SC3 user flow. Source: `diagrams/sc3-decide.mmd`.*
+*Figure 4.3. SC3 user flow before D28 (ADR 0107). Source: `diagrams/sc3-decide.mmd`.*
 
 | Step | User action | System response | Screen | Why this step |
 |---|---|---|---|---|
-| SC3.1 | Opens Suggestions, filter Status = Tested | Tested suggestions with verdict and speedup | SCR-10 | The tech lead's queue: what waits for a decision |
-| SC3.2 | Opens the latest result | Verdict first, then numbers and runs | SCR-09 | Persona 2 looks for the verdict and its certainty first |
+| SC3.1 | Opens a problem of the tab "To do" | Fixes with the result of their tests | SCR-06 | The list says which problem to start with |
+| SC3.2 | Opens "Details" of a test | Verdict first, then numbers and runs | SCR-09 | Persona 2 looks for the verdict and its certainty first |
 | SC3.3 | Opens "What changed", "Conditions" or "Numbers" | Tabs on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
-| SC3.4a | "Accept", optional note, confirm | Status Accepted; history entry with name and time | SCR-09 + dialog | Records who decided and why (IN5) |
-| SC3.4b | "Reject", required reason, confirm | Status Rejected; history entry | SCR-09 + dialog | A rejected fix without a reason would be proposed again |
+| SC3.4a | "Add to plan" | The fix is in the plan; the same place now leads to it | SCR-06 or SCR-09 | One decision instead of Accept and Add (D28) |
+| SC3.4b | "Reject", required reason, confirm | The problem moves to the tab "Rejected", its fixes leave the plan | dialog | The team sees why it is not fixed |
 
 Alternative and error flows:
-- **SC3-A1** not enough evidence (Inconclusive, or the tech lead wants more runs): "Verify again" opens SCR-07 with more runs.
-- **SC3-E1** "Accept" is disabled when the verdict is not "Improves": text I-08 next to the button (prevention).
-- **SC3-E2** someone else decided meanwhile: ERR-09; nothing is overwritten.
-- **SC3-E3** user without the Tech lead role: the panel shows the status only; a direct request gets SCR-14 (403).
-- **SC3-A2** change of mind: "Reopen decision" with confirmation C-04 (Accepted -> Tested, Rejected -> Not tested).
-- **Successful ending:** decision and reason stored in the status history; the developer applies the change in code or a migration outside the platform.
+- **SC3-A1** not enough evidence (Inconclusive, or the tech lead wants more runs): "Test again" opens SCR-07 with more runs.
+- **SC3-E1** a test without a gain: "Add to plan" is disabled, the reason is behind the "i" (prevention).
+- **SC3-E3** user without the Tech lead role: "Reject" is not shown; a direct request gets SCR-14 (403).
+- **SC3-A2** change of mind: "Take out" of the plan; "Back to To do" of a rejected problem.
+- **Successful ending:** the fix is in the plan; the code is changed outside the platform or by a pull request (SCR-19), and the problem ends in the tab "Fixed".
 
 ### 4.4 Journey before and after (SC2)
 | Stage | Today (BA AS-IS, pain point) | With the platform | Screen |
@@ -339,11 +337,11 @@ all states; the others are drawn in their filled and empty states.
 | SCR-04 | Project settings > Connection | Project settings | All; new key: Administrator | SC1.5-SC1.7 | US1.1, US1.4 | yes |
 | SCR-05 | Problems | Problems | Signed in | SC2.1 | US5.1, US2.4 | yes |
 | SCR-06 | Problem details | Problems | Signed in | SC2.2 | US1.2, US2.1, US2.2, US3.1, US3.2 | yes |
-| SCR-07 | Verify suggestion | Problems / Suggestions | Developer, Tech lead, DBA | SC2.3 | US4.1 | yes |
-| SCR-08 | Verification progress | Verifications | Signed in; cancel: see 3.3 | SC2.4 | US4.1, NFR2 | yes |
-| SCR-09 | Verification result with decision panel | Verifications | Signed in; decide: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
-| SCR-10 | Suggestions | Suggestions | Signed in | SC3.1 | US5.2 | - |
-| SCR-11 | Verifications | Verifications | Signed in | SC2.4, SC2.5 | US4.1 | - |
+| SCR-07 | Verify suggestion | Problems | Developer, Tech lead, DBA | SC2.3 | US4.1 | yes |
+| SCR-08 | Verification progress | Problems | Signed in; cancel: see 3.3 | SC2.4 | US4.1, NFR2 | yes |
+| SCR-09 | Test result | Problems; "Details" on SCR-06 and SCR-19 | Signed in; add to the plan: Developer, Tech lead, DBA; reject: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
+| SCR-10 | Suggestions: removed (D28), the address leads to SCR-05 | - | - | - | - | - |
+| SCR-11 | Verifications: removed (D28), the address leads to SCR-19 | - | - | - | - | - |
 | SCR-12 | Project settings > Database copies | Project settings | All; add and delete: DBA, Administrator | SC2-E1 | ADR 0005 | - |
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
@@ -351,11 +349,11 @@ all states; the others are drawn in their filled and empty states.
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 | SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
-| SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA; accept: Tech lead | - | US5.5, ADR 0091 | - |
+| SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA | - | US5.5, ADR 0091, ADR 0107 | - |
 | SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092, ADR 0102 | - |
 | SCR-21 | Versions: two versions of the application compared | Versions | Signed in | - | ADR 0090 | - |
 
-Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
+Common to every signed-in screen: the main navigation (sidebar of 200 px on desktop, side rail on
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
 
 ### 5.2 SCR-01 Sign in
@@ -448,12 +446,14 @@ qopt.app-packages=org.springframework.samples.petclinic
 |---|---|---|
 | Header, one row (D27, ADR 0100) | "Problems", status tabs, search, "Filters", "Explain the top problem" | "Filters" opens Endpoint, Type and Period over the page; Esc or a press outside closes it |
 | Problem queries chart | queries per hour or day | The mouse shows hour or day and value; a click opens Live for the period |
-| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status (tabs with counts): Open / No longer found / Won't fix / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; a filter that is set has a chip with "x" and is counted on the button; "Clear filters" appears when any filter is set |
+| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Tabs with counts: To do / In plan / Fixed / Rejected / All; Period (open problems that are not in the plan): 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; a filter that is set has a chip with "x" and is counted on the button; "Clear filters" appears when any filter is set |
 | Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%", or "Not measured"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
 | Row | "Visits loaded one pet at a time - 14 repeated queries per request"; the endpoint under the title | Whole row opens SCR-06; the title is the link for keyboard users |
-| Row marked "Won't fix" (ADR 0099) | grey text and bar, no colour of the type | As every row |
+| "Start here" (To do), "Continue in the Fix plan" (In plan) | The problem with the best tested fix; one bright button | SCR-06, SCR-19 |
+| Tab "Fixed" | Problem, what fixed it (pull request or person), before and after, when | SCR-06 |
+| Tab "Rejected" | Problem, reason, who and when | "Back to To do" (tech lead) |
 | Rows with one cause | the finding closest to the cause first, the others below it with "Same cause as above" (ADR 0074, 0085) | - |
-| Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
+| Setup steps (until all are done) | Connect the application, Add a database copy, Test a fix | SCR-04, SCR-12, SCR-06 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
 | Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; the header stays, the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
 
@@ -498,11 +498,14 @@ Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower win
 | Block | Content (example) | Result of interaction |
 |---|---|---|
 | Header | Chip "Repeated query", endpoint, headline in words: "The same query runs 14 times in one request" | "Ask AI" and "Close details" |
-| "Won't fix" (open problem, tech lead) | Dialog with the reason (V-23, V-11) | Toast S-11; the problem leaves the open ones |
-| Marked "Won't fix" | Chip in the header, the reason, who and when; no "Add to plan" | "Reopen" (tech lead): C-08, then S-12 |
+| Path | Choose a fix, Test, Change the code, Check live; the current step is marked | - |
+| Fix | Each fix as a code block with its test below it: "4.6× faster", "Not tested yet", the running step, or "No test, checked live"; several fixes: one is chosen | "Details" (SCR-09), "Test now" |
+| Decision, on the left under the fix | "Add to plan" (green), "Reject" (red, tech lead) | The fix joins the plan and its test starts; "Reject" asks for the reason (V-23, V-11), then S-11 |
+| In the plan | "In the plan" | "Open Fix plan", "Take out" |
+| Rejected | The reason; who and when behind the "i" | "Back to To do" (tech lead) |
+| Fixed | What fixed it, before and after | - |
 | How bad is it | One picture per type: strip of the queries of one request, scale "up to 20 is normal", rows read against rows used; share of the database time where it says something | "i" explains the numbers |
-| Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
-| How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
+| Fixed through these problems (too many queries only) | One line per repeated query: name, count, its state in the plan | "Open the first one" |
 | Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)`; the recorded line | "Copy"; "Open in GitHub" with a connected repository (ADR 0106) |
 | Same cause | Links to the other findings of the query or of the missing index; the lead has "likely cause" (ADR 0074) | Opens that problem |
 | SQL and raw numbers (closed) | SQL, requests measured, runs in total, average database time per request, execution plan | "Copy" |
@@ -510,7 +513,7 @@ Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower win
 
 Mockups: [mockups/problem-card](mockups/problem-card/README.md). The Figma frames below show the design before D26.
 
-Prevention: "Test fix" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
+Prevention: a fix without a gain cannot go into the plan; without a database copy the test line says "Needs a database copy" with a link; no suggestion: I-05.
 
 One index can address several problems (ADR 0034): its card appears under each of them and adds the line "Also addresses N other problems: Problem 8, Problem 11. One verification and one decision cover all of them." with links to those problems.
 
@@ -566,8 +569,7 @@ Figma frames show the form without it.
 | Not started (`REFUSED`) | ERR-12 with the stored reason | "Back to problem" |
 | Cancelled (proposed `CANCELLED`, open decision O1) | I-07 | "Verify again" |
 
-Always visible: "You can leave this page. The verification continues and its result appears under
-Verifications." and "The production database is not touched." Progress updates every 5 seconds; if the platform
+Always visible: "You can leave this page. The test continues, its result appears with the fix." and "The production database is not touched." Progress updates every 5 seconds; if the platform
 cannot be reached, banner ERR-13 is shown and polling continues. Progress changes are announced politely
 (`aria-live="polite"`), only when the step changes, not on every run.
 
@@ -581,7 +583,7 @@ cannot be reached, banner ERR-13 is shown and polling continues. Progress change
 
 *Figure 5.18. SCR-08 Verification progress, error ERR-10. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=27-3854).*
 
-### 5.9 SCR-09 Verification result and decision
+### 5.9 SCR-09 Test result
 **Purpose:** answer "does the fix help, how much, how sure" first, then show the evidence (SC2.5, SC3).
 
 Layout (ADR 0069): one column. The fix, the answer and the decision are visible together without scrolling; the
@@ -589,10 +591,10 @@ evidence is one click below them.
 
 | Block | Content (example) | Result of interaction |
 |---|---|---|
-| Header | Breadcrumb "Verifications / Result"; title = the fix, "Load visits in batches" | - |
+| Header | Breadcrumb "Problems / the problem / Test"; title = the fix, "Load visits in batches" | - |
 | Fix | `@BatchSize(size = 20) on Pet.visits` in monospace | "Copy the fix" copies it (S-02) |
-| Answer | Verdict chip "Improves" (icon + text); "4.5x faster", the inverse of the ratio of geometric means; "95% range 4.3x to 4.8x"; two bars to the medians, 14.2 ms and 3.1 ms, with one dot per run | "i" opens the verdict sentence and how the speedup is measured |
-| Decision | One line, see below; Tech lead: "Reject", "Accept" (primary) | Dialogs below |
+| Answer | Verdict chip "Faster" (icon + text); "4.6x faster", the inverse of the ratio of geometric means; two bars to the medians, 14.2 ms and 3.1 ms, with one dot per run | "i" opens the 95% range, the verdict sentence and how the speedup is measured |
+| Next step, on the left under the answer | The same pair as on SCR-06, see below | - |
 | Numbers | Time of one request: Typical request (median), Slow request (95th percentile); Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
 | What changed | One request before and after (ADR 0108): each replayed query with how often it runs, its time and a bar, and the total. PostgreSQL plans (closed): execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
 | Conditions | Copy, workload (the replayed period), runs, requests per run, seeds, CPU, memory, PostgreSQL version of the copy and of the test, time of an empty query | - |
@@ -609,27 +611,25 @@ the URL (`?show=plans`).
 | Makes it worse | "1.3x slower" | "95% range 1.2x to 1.4x" |
 | Inconclusive | the range, "0.9x to 1.2x" | "Could be slower or faster" |
 
-| State | Decision line | Buttons (Tech lead) |
-|---|---|---|
-| Improves, not decided | "Accept this fix?"; other roles: "A tech lead can accept it." | Reject, Accept |
-| Inconclusive | verdict sentence; when 50 runs are not enough: "More runs will hardly change this. Use a less busy machine or longer runs." | Reject; "Verify again with 40 runs" (the runs the verdict needs) or "Verify again" (every role) |
-| No effect or worse | verdict sentence, "Try another suggestion." | Reject |
-| Decided | status chip, who, date, reason | Reopen |
+| State | Buttons |
+|---|---|
+| Improves | "Add to plan" (green), "Reject" (red, tech lead) |
+| Inconclusive | "Test again with 40 runs" (the runs the verdict needs) or "Test again"; "Reject" |
+| No effect or worse | "Choose another fix"; "Reject" |
+| In the plan | "Open Fix plan" |
+| Fixed or rejected | "Open the problem" |
 
 Verdict texts (chip + sentence + next step):
 
 | Verdict | Chip (colour + icon) | Sentence | Next step offered |
 |---|---|---|---|
-| Improves | green, check | "The change makes the query faster, and the measurements are consistent enough to be sure." | Tech lead: Accept |
-| No meaningful effect | grey, equals sign | "The change does not make a noticeable difference: less than 5% faster or slower." | "Try another suggestion" |
-| Makes it worse | red, arrow up | "The change makes the query slower. Do not apply it." | "Try another suggestion"; Tech lead: Reject |
-| Inconclusive | amber, question mark | "The 95% range is too wide to decide." | "Verify again" |
+| Improves | green, check | "The change makes the query faster, and the measurements are consistent enough to be sure." | "Add to plan" |
+| No meaningful effect | grey, equals sign | "The change does not make a noticeable difference: less than 5% faster or slower." | "Choose another fix" |
+| Makes it worse | red, arrow up | "The change makes the query slower. Do not apply it." | "Choose another fix"; Tech lead: Reject |
+| Inconclusive | amber, question mark | "The 95% range is too wide to decide." | "Test again" |
 
-Dialogs:
-- **Accept:** "Accept this suggestion?"; field "Note (optional)", up to 500 characters (V-11); buttons "Accept" / "Cancel"; success S-04. When the verdict is not "Improves", there is no "Accept"; I-08 is behind the "i" of the decision line.
-- **Reject:** "Reject this suggestion?"; field "Reason" (required, 10-500 characters; V-10, V-11); buttons "Reject" (danger) / "Cancel"; success S-05.
-- **Reopen:** confirmation C-04.
-- Conflict: ERR-09; nothing is overwritten.
+Dialog **Reject:** "Reject this problem?"; field "Reason" (required, 10-500 characters; V-23, V-11); buttons "Reject"
+(danger) / "Cancel"; success S-11. The Figma frames below show the design before D28.
 
 **Figma frames**
 
@@ -653,8 +653,6 @@ Dialogs:
 | Screen | Content | Empty |
 |---|---|---|
 | SCR-02 Projects | Name, Queries in the last 24 hours, Open problems, Registered; row → SCR-05 | E-01 |
-| SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
-| SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
 | SCR-12 Database copies (ADR 0078, [mockup](mockups/database-copies/README.md)) | File, PostgreSQL, Size, Added; DBA and Administrator: "Choose file" or a drop (progress, "Upload interrupted." and continue, "Cancel"), "Add" for a file of the server folder, whose path is shown, the `pg_dump` command, "Delete" (asks once, in the row); V-12, V-16, ERR-14, ERR-15, ERR-20 to ERR-22, S-08, S-09; neither upload nor folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
@@ -662,7 +660,7 @@ Dialogs:
 | SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); with background work also Work (Requests, Activities, Jobs, Listeners, Async, Other) and the share of named queries (ADR 0086); tiles Average response with its database share and p95 (dashed line) over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, total SQL time, marks "New" and "SQL 2.4× longer", links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place, with the queries of a typical and of the slowest run on a time axis and their average (ADR 0101, mockup: [`run-queries`](mockups/run-queries/README.md)). Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
-| SCR-19 Fix plan ([mockup](mockups/fix-plan/README.md)) | Four steps with who does each; one card with the next step: "Test N fixes", "Accept N fixes", "Change the code" (Pull request, Claude Code, By hand), waiting for new requests; the fixes with number and state; queries per request before and after | E-10 |
+| SCR-19 Fix plan (first [mockup](mockups/fix-plan/README.md), before D28) | The path with the number of fixes per step; a card per step: "Test", "Change the code" (Pull request, Claude Code, By hand) for the ticked fixes, the pull request with its checks, "Merged, waiting for the new version", "Check live" with the page to open and how many requests came. "Check live" asks "Is the new code running with this fix?"; "Not in the code yet" takes it back; "Remove from plan" has "Undo". A fix that works live moves to the tab "Fixed" | E-10 |
 | SCR-20 GitHub | Not connected: "Connect GitHub", then Repository from the list (V-19, V-24), "Connect" (S-10), "Add repositories"; without a GitHub App of the platform: token form (V-18 to V-21). Connected: repository, base branch, "Disconnect" (C-07). Workflow: Runner "GitHub" or "Own runner" with Labels (V-22), "Create pull request", then "Add secret" and "Merge pull request"; later "Change runner" | - |
 | SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
@@ -690,7 +688,6 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-07 | SCR-07 Runs per variant | Required | "Enter the number of runs." |
 | V-08 | SCR-07 Runs per variant | Whole number 10-50 | "Enter a whole number from 10 to 50. At least 10 runs are needed for a reliable verdict." |
 | V-09 | SCR-07 Database copy | Required | "Select a database copy." |
-| V-10 | SCR-09 Reject reason | Required, at least 10 characters | "Write why you reject this suggestion (at least 10 characters). The team will see it." |
 | V-11 | SCR-06, SCR-09 Note or reason | At most 500 characters | "Use at most 500 characters. Now: 534." |
 | V-12 | SCR-12 File | `pg_dump` custom format | "This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again." |
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
@@ -718,7 +715,6 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
 | ERR-07 | SCR-07, under Workload | No recorded execution in the period that can be replayed | "No recorded execution of this query in the selected period can be replayed. Choose a longer period." |
 | ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
-| ERR-09 | SCR-09 | Decision made by someone else | "This suggestion was already accepted by A. P. at 10:41. Reload the page to see the current decision." (or "rejected") |
 | ERR-10 | SCR-08 | Failed | "The verification stopped: {reason}. The production database was not touched." Example reason: "the database copy could not be started because the platform has less than 2,048 MB of free memory." |
 | ERR-11 | Lists | Server or network error on load | "Could not load the problems. Check your connection and try again." + "Try again" (the noun follows the page) |
 | ERR-12 | SCR-08 | Refused before start | "The verification did not start: {reason}." Example: "the database copy is no longer available." |
@@ -742,11 +738,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
 | I-05 | SCR-06 | "This fix cannot be tested automatically: {reason}." |
-| I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
 | I-18 | SCR-06, next to a disabled "Verify" | "Needs the Developer, Tech lead or DBA role." + "Change roles" (Administrator) |
-| I-19 | SCR-06, next to a disabled "Verify" | "Needs a database copy." + "Add database copy" |
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
-| I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
 | I-20 | SCR-12, uploads off | "Upload is not available on this server yet." |
 | I-10 | SCR-12 | "Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR." |
@@ -765,21 +758,16 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |
 | S-03 | SCR-04 | "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." |
-| S-04 | SCR-09 toast | "Suggestion accepted. Apply the change in your code or a migration." |
-| S-05 | SCR-09 toast | "Suggestion rejected. The reason is saved in the history." |
 | S-06 | SCR-17 toast | "Member added." |
 | S-07 | SCR-17 toast | "Member removed." |
 | S-08 | SCR-12 | "Copy added. Suggestions can be verified now." |
 | S-09 | SCR-12, screen readers | "Copy deleted." |
 | S-10 | SCR-20 toast | "Repository connected." |
-| S-11 | SCR-06 toast | "Marked as "Won't fix". New analyses keep the mark." |
-| S-12 | SCR-06 toast | "Mark removed." |
+| S-11 | SCR-06, SCR-09 toast | "Rejected. You can bring it back from the Rejected tab." |
 | E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
 | E-05 | SCR-05 | "No problems found in the queries of the selected period." |
-| E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
-| E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
 | E-08 | SCR-12 | "No database copy" + "Ask an administrator or a DBA to upload one."; who may add one sees the drop zone instead |
 | E-09 | SCR-17 | "No members yet." |
 | E-10 | SCR-19 | "The plan is empty. Add fixes from a problem." |
@@ -788,11 +776,9 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |
 | C-03 | SCR-08 | "Cancel this verification? Measurements made so far are discarded." "Cancel verification" (danger) / "Keep running" |
-| C-04 | SCR-09 | "Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision." "Reopen" / "Cancel" |
 | C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
 | C-06 | SCR-17 | "Remove {name}? They no longer see this project." "Remove" (danger) / "Cancel" |
 | C-07 | SCR-20 | "Disconnect the repository? The access to it is deleted here. Open pull requests stay in GitHub." "Disconnect" (danger) / "Cancel" |
-| C-08 | SCR-06 | "The mark "Won't fix" and its reason are removed." "Reopen" / "Cancel" |
 
 ## 6. Visual style and component library
 
@@ -1106,7 +1092,7 @@ The screens are produced from this specification in a **new** Figma file named *
 | H1 | Developers find the class and method behind the most expensive problem of an endpoint without help | At least 4 of 5 participants complete T2 without help |
 | H2 | Users interpret the verdict and its certainty correctly | At least 4 of 5 give the correct answer to both T4 questions |
 | H3 | Starting a verification needs no help | At least 4 of 5 complete T3 without a validation error left unresolved; median time under 2 minutes |
-| H4 | Tech leads understand why "Accept" is disabled for a non-improving result | Participant explains the reason in their own words (T5) |
+| H4 | Tech leads understand why a non-improving fix cannot be accepted (since D28: added to the plan) | Participant explains the reason in their own words (T5) |
 | H5 | Overall usability is acceptable | Mean SUS at least 68 |
 
 ### 9.3 Participants
@@ -1131,7 +1117,7 @@ The screens are produced from this specification in a **new** Figma file named *
 | T2 | SC2.1-2.2 | "Users say the owners search page is slow. Find the code that causes most of the database time." | Names `OwnerController.processFindForm()` and the `Pet.visits` mapping | Success, time, errors, help (H1) |
 | T3 | SC2.3-2.4 | "Test whether loading visits in batches helps. Use 20 runs." | Verification started with 20 runs | Success, time, validation errors (H3) |
 | T4 | SC2.5 | "Does the change help? How sure is the result?" (on an "Improves" result, then on an "Inconclusive" result) | Correct reading of verdict and certainty for both | Correct answers (H2) |
-| T5 | SC3 | "As tech lead, decide on the two tested suggestions." (one Improves, one Makes it worse) | Accepts the first; rejects the second with a reason; explains why Accept is disabled | Success, time, errors (H4) |
+| T5 | SC3 | "As tech lead, decide on the two tested suggestions." (one Improves, one Makes it worse) | Accepts the first; rejects the second with a reason; explains why the second cannot be accepted (since D28: "Add to plan" is disabled) | Success, time, errors (H4) |
 
 ### 9.6 Metrics and how they are recorded
 | Metric | How |
@@ -1185,7 +1171,7 @@ Problems found and changes made:
 | D6 | Share of time as bar + number; statuses as text + icon + colour | Order at a glance and exact value; information never by colour alone (WCAG 1.4.1) | Colour-only heat map |
 | D7 | Place in code shown in the list, call path in details | Answers the most time-consuming step directly (IN1, KPI4) | Code only in details (one more click for every problem) |
 | D8 | Verify form has three inputs; other conditions fixed and shown on the result | Comparable results; fewer mistakes; ADR 0005 defines the conditions | Full settings form (more errors, results not comparable) |
-| D9 | Accept allowed only for the verdict "Improves" (disabled with reason otherwise) | Prevents accepting harmful or uncertain changes (KPI3); teaches the rule | Allow any accept (database allows it; open decision O2 whether the database should also enforce it) |
+| D9 | Only a fix whose test improved, or that cannot be tested, goes into the plan (disabled with reason otherwise; until D28 this was the rule of "Accept") | Prevents harmful or uncertain changes (KPI3); teaches the rule | Allow any fix |
 | D10 | Hide actions a role can never do; disable with reason actions blocked by state | Short screens; users learn rules that can change | Disable everything (cluttered) or hide everything (confusing) |
 | D11 | Short tasks in dialogs (register project, decisions, cancel) | User stays in context; one field or one confirmation | Separate pages (more navigation) |
 | D12 | No self-service password reset; "Ask your administrator" | Users are created by an administrator inside the organization; no e-mail service in scope | Reset by e-mail (needs e-mail delivery, out of scope) |
@@ -1204,6 +1190,7 @@ Problems found and changes made:
 | D25 | Verification result in one column: the fix, one large answer, the decision, evidence in tabs (owner's choice of three mockups, 22 Dec 2026; ADR 0069) | The verdict was told three times (tiles and two charts) while the fix and the next step were hard to find | Same two columns with one chart; before and after side by side with the plan |
 | D26 | A selected problem fills the window beside a short list; the headline says in words what happens; one number per problem; SQL and totals closed; the assistant opens with "Ask AI" (owner's choice of two mockups, 25 Dec 2026; ADR 0081) | The owner could not read the 368 px pane: "446 calls", "100% of time" and "48 max" had no meaning on their own | Separate page per problem: no list beside it |
 | D27 | Everything above the problems in one row; Endpoint, Type and Period behind "Filters" beside the search (owner's request, 28 Dec 2026; ADR 0100) | Title, status and filters took three rows before the data, and "Filters" stood alone in the far corner | Filters always visible in a row of their own |
+| D28 | One path: a problem has fixes, a fix has tests, the plan holds the chosen fixes; one pair "Add to plan" and "Reject" under the fix; tabs To do, In plan, Fixed, Rejected; Suggestions and Verifications left the menu (owner's request after two usability sessions, 28 Dec 2026; ADR 0107) | Testers did not know what to press next: a fix was tested, accepted, planned and checked on five pages | Keep Accept as a step of the tech lead (a second yes to the same question) |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
@@ -1224,12 +1211,12 @@ Problems found and changes made:
 | US2.1 | SC2.2 | SCR-06 | - |
 | US2.2 | SC2.1 | SCR-05, SCR-06 | I-03 |
 | US2.4 | SC2.1 | SCR-05 | - |
-| US3.1, US3.2 | SC2.2 | SCR-06 | I-05, I-06 |
+| US3.1, US3.2 | SC2.2 | SCR-06 | I-05 |
 | US3.4 | - | SCR-06 (only if turned on) | - |
 | US4.1 | SC2.3, SC2.4 | SCR-07, SCR-08 | V-07 to V-09, ERR-05 to ERR-08, ERR-10, ERR-12, C-03, I-07 |
 | US4.2 | SC2.5, SC3.2 | SCR-09 | verdict texts |
 | US5.1 | SC2.1 | SCR-05 | E-03 to E-05, ERR-11 |
-| US5.2 | SC3.1-SC3.4 | SCR-09, SCR-10 | V-10, V-11, ERR-09, I-08, S-04, S-05, C-04 |
+| US5.2 | SC3.1-SC3.4 | SCR-06, SCR-09 | V-11, V-23, S-11 |
 | US5.3 | SC3.3 | SCR-09 (details) | - |
 | US6.1 | - | SCR-15 | - |
 | US7.1 | SC1.2-SC1.4 | SCR-02, SCR-03, SCR-04 | V-04, V-05, ERR-03, ERR-04, C-01, C-02, S-01 |

@@ -7,9 +7,10 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
+import { placeOf, useFixPlan } from '@/entities/fix-plan';
 import { ConnectionBanner, useConnection, useProjectId } from '@/entities/project';
-import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
+import type { ProblemSummary } from '@/shared/api';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
@@ -24,18 +25,14 @@ import {
   InlineError,
   SkeletonRows,
 } from '@/shared/ui';
-import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
-import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
+import { FixedList } from './FixedList';
+import { ListNext } from './ListNext';
+import { useFixCell } from './useFixCell';
+import { ProblemFullPage } from './ProblemPane';
+import { RejectedList } from './RejectedList';
 import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
-
-/** Short period names of the Calls column (ADR 0061). */
-const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
-  '24h': '24 h',
-  '7d': '7 days',
-  '30d': '30 days',
-};
 
 /** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
 export function ProblemsPage() {
@@ -52,7 +49,12 @@ export function ProblemsPage() {
   const { filters, update, clear, search } = useProblemFilters();
   const connection = useConnection(projectId);
   const problems = useProblems(projectId, filters.period);
+  const plan = useFixPlan(projectId);
+  const fixes = plan.data?.fixes;
+  // The analysis knows whether a problem is still found, the plan whether its fix waits or works.
+  const tabOf = useCallback((p: ProblemSummary) => placeOf(fixes, p), [fixes]);
   const endpoints = useEndpoints(projectId);
+  const fixFor = useFixCell(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
   const selectedId = problemId ? Number(problemId) : null;
   const fullPage = selectedId !== null && (!wide || params.get('view') === 'full');
@@ -72,8 +74,8 @@ export function ProblemsPage() {
 
   // Memoized: filtering and sorting run only when the data or the filters change, not on every pane update.
   const visible = useMemo(
-    () => applyProblemFilters(problems.data?.items ?? [], filters),
-    [problems.data, filters],
+    () => applyProblemFilters(problems.data?.items ?? [], filters, tabOf),
+    [problems.data, filters, tabOf],
   );
   // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
   // A filter change keeps focus on the filter (3.2.2); the new number of rows is announced instead (4.1.3).
@@ -90,14 +92,15 @@ export function ProblemsPage() {
     const items = problems.data?.items;
     if (!items) return undefined;
     const count = (status: ProblemFilters['status']) =>
-      applyProblemFilters(items, { ...filters, status }).length;
+      applyProblemFilters(items, { ...filters, status }, tabOf).length;
     return {
       OPEN: count('OPEN'),
+      IN_PLAN: count('IN_PLAN'),
       NOT_DETECTED: count('NOT_DETECTED'),
       WONT_FIX: count('WONT_FIX'),
       ALL: count('ALL'),
     };
-  }, [problems.data, filters]);
+  }, [problems.data, filters, tabOf]);
   const query = search ? `?${search}` : '';
   const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
   const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
@@ -119,10 +122,6 @@ export function ProblemsPage() {
     );
 
   const data = problems.data;
-  const top = visible[0];
-  const explainTop = top
-    ? () => void navigate(hrefFor(top.id), { state: { assistant: true } satisfies ProblemNavigationState })
-    : undefined;
   let body;
   if (problems.isError && !data) {
     body = (
@@ -155,6 +154,10 @@ export function ProblemsPage() {
         }
       />
     );
+  } else if (filters.status === 'NOT_DETECTED' && selectedId === null) {
+    body = <FixedList items={visible} fixes={fixes ?? []} hrefFor={hrefFor} />;
+  } else if (filters.status === 'WONT_FIX' && selectedId === null) {
+    body = <RejectedList items={visible} hrefFor={hrefFor} />;
   } else {
     body = (
       <ProblemsTable
@@ -167,7 +170,7 @@ export function ProblemsPage() {
         hrefFor={hrefFor}
         onOpen={open}
         onSort={onSort}
-        periodLabel={PERIOD_SHORT[filters.period]}
+        fixFor={fixFor}
       />
     );
   }
@@ -195,13 +198,17 @@ export function ProblemsPage() {
           onChange={update}
           onClear={clear}
           start={statusTabs}
-          end={data?.hasQueries && !paneOpen ? <ExplainTopButton onExplainTop={explainTop} /> : null}
         />
       </header>
       <ConnectionBanner projectId={projectId} connection={connection.data} />
       {data && !paneOpen ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
-      {data?.hasQueries && !paneOpen ? (
-        <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />
+      {data?.hasQueries && !paneOpen && (filters.status === 'OPEN' || filters.status === 'IN_PLAN') ? (
+        <ListNext
+          projectId={projectId}
+          items={visible}
+          planned={filters.status === 'IN_PLAN'}
+          hrefFor={hrefFor}
+        />
       ) : null}
       {data?.fullScanSkipped && !paneOpen ? (
         <Banner tone="info">

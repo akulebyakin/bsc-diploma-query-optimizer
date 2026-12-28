@@ -72,10 +72,10 @@ describe('ProblemDetails', () => {
       },
     };
     renderWithProviders(<ProblemDetails problem={traced} projectId={1} headingLevel={1} />);
-    expect(screen.getByRole('heading', { name: 'First / latest analysis' })).toBeInTheDocument();
+    expect(screen.getByText('First / latest analysis')).toBeInTheDocument();
     expect(screen.getByText('Fewer runs')).toBeInTheDocument();
-    expect(screen.getByRole('rowheader', { name: /First found/ })).toBeInTheDocument();
-    expect(screen.getByRole('rowheader', { name: /Latest/ })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /First found/, hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /Latest/, hidden: true })).toBeInTheDocument();
     expect(screen.getByText('19')).toBeInTheDocument();
     expect(screen.getByText('2.0')).toBeInTheDocument();
   });
@@ -107,7 +107,6 @@ describe('ProblemDetails', () => {
       'href',
       '/projects/1/problems/502',
     );
-    expect(screen.getByText('likely cause')).toBeInTheDocument();
   });
 
   it('shows no query for a setting, and one full stop after the reason', () => {
@@ -118,6 +117,7 @@ describe('ProblemDetails', () => {
           ...chatty,
           type: 'OPEN_SESSION_IN_VIEW',
           callPath: [],
+          facts: [],
           noSuggestionReason: 'it is a setting.',
         }}
         projectId={1}
@@ -125,7 +125,7 @@ describe('ProblemDetails', () => {
       />,
     );
     expect(screen.queryByText(/from owners/)).toBeNull();
-    expect(screen.getByText('This fix cannot be tested automatically: it is a setting.')).toBeInTheDocument();
+    expect(screen.getByText('No automatic fix: it is a setting.')).toBeInTheDocument();
   });
 
   it('shows no comparison before the first measured analysis', () => {

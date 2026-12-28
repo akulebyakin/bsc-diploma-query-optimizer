@@ -1,21 +1,26 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { AddToPlanButton } from '@/features/plan-fix';
-import { WontFixButton, WontFixNote } from '@/features/wont-fix';
+import { fixedBy, FixPath, pathStep, plannedFor, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
-import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { Banner } from '@/shared/ui';
+import { InfoTip } from '@/shared/ui';
 import { CodePlace } from './CodePlace';
+import { FixChooser } from './FixChooser';
+import { FixedCard } from './FixedCard';
 import { HowBad } from './HowBad';
-import { factText, headline } from './model';
+import { headline } from './model';
 import { RawNumbers } from './RawNumbers';
-import { Section } from './Section';
-import { SuggestionCard } from './SuggestionCard';
-import { TopQueries } from './TopQueries';
 import { TraceCompare } from './TraceCompare';
 import styles from './ProblemDetails.module.css';
+
+/** Why it happens, in one sentence. */
+const WHY: Partial<Record<ProblemDetail['type'], string>> = {
+  N_PLUS_ONE: 'The code loads a list first and then asks the database again for every item in it.',
+  FULL_SCAN: 'There is no index for this condition, so PostgreSQL has to check every row.',
+  CHATTY_REQUEST: 'The time goes into many small trips to the database.',
+  UNBOUNDED_RESULT: 'The query has no limit, so it loads more as the table grows.',
+};
 
 interface Props {
   problem: ProblemDetail;
@@ -53,88 +58,45 @@ export function ProblemDetails({
     shown.current = { id: p.id, status: p.status };
     if (changed && document.activeElement === document.body) title.current?.focus();
   }, [p.id, p.status]);
-  const wontFix = p.status === 'WONT_FIX';
-  const advice = factText(p, 'advice');
-  const addAdvice = wontFix ? null : (
-    <span>
-      <AddToPlanButton projectId={projectId} problemId={p.id} title={p.title} />
-    </span>
+  const plan = useFixPlan(projectId);
+  const planned = plannedFor(plan.data?.fixes, p.id);
+  const fixed = planned || p.status === 'WONT_FIX' ? undefined : fixedBy(plan.data?.fixes, p);
+  const fixes = fixed ? (
+    <FixedCard fix={fixed} projectId={projectId} level={level} />
+  ) : (
+    <FixChooser problem={p} projectId={projectId} level={level} />
   );
-  // A chatty request is fixed query by query: its fixes stand in the rows of "Where they come from".
-  const fixes =
-    p.type === 'CHATTY_REQUEST' && p.suggestions.length === 0 ? (
-      p.topQueries.some((q) => q.problem ?? q.suggestion) || !advice ? null : (
-        <Section title="How to fix it" level={level}>
-          <p>{advice}</p>
-          {addAdvice}
-        </Section>
-      )
-    ) : (
-      <Section
-        title="How to fix it"
-        info={
-          p.suggestions.length > 0
-            ? 'A fix is tested on a copy of your database, your data is not changed.'
-            : undefined
-        }
-        level={level}
-      >
-        {advice ? <p>{advice}</p> : null}
-        {p.suggestions.length === 0 ? (
-          <>
-            <Banner tone="info">{I.I05(p.noSuggestionReason ?? 'no rule matches this query')}</Banner>
-            {addAdvice}
-          </>
-        ) : (
-          p.suggestions.map((s) => (
-            <SuggestionCard
-              key={s.id}
-              suggestion={s}
-              projectId={projectId}
-              problemId={p.id}
-              plannable={!wontFix}
-              headingLevel={headingLevel === 1 ? 3 : 4}
-            />
-          ))
-        )}
-      </Section>
-    );
-  const aside = split && fixes !== null;
+  const noTest = p.suggestions.length === 0 || p.suggestions.every((s) => s.changesData);
   return (
     <div className={styles.details}>
       <header className={styles.head}>
         <div className={styles.headRow}>
           <ProblemTypeChip type={p.type} />
-          {p.status === 'OPEN' ? null : <ProblemStatusChip status={p.status} />}
+          {p.status === 'NOT_DETECTED' ? <ProblemStatusChip status={p.status} /> : null}
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
-          {actions ? (
-            <span className={styles.actions}>
-              <WontFixButton key={p.id} problem={p} />
-              {actions}
-            </span>
-          ) : null}
+          {actions ? <span className={styles.actions}>{actions}</span> : null}
         </div>
-        <Title
-          ref={title}
-          className={styles.title}
-          tabIndex={-1}
-          data-page-title={headingLevel === 1 ? true : undefined}
-          data-pane-title
-        >
-          {headline(p)}
-        </Title>
-        {actions ? null : (
-          <div className={styles.below}>
-            {below}
-            <WontFixButton key={p.id} problem={p} />
-          </div>
-        )}
+        <div className={styles.titleRow}>
+          <Title
+            ref={title}
+            className={styles.title}
+            tabIndex={-1}
+            data-page-title={headingLevel === 1 ? true : undefined}
+            data-pane-title
+          >
+            {fixed ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ') : headline(p)}
+          </Title>
+          {WHY[p.type] ? <InfoTip label="Why it happens">{WHY[p.type]}</InfoTip> : null}
+        </div>
+        {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
-      <WontFixNote key={p.id} problem={p} />
-      <div className={aside ? styles.split : styles.contents}>
-        <div className={aside ? styles.column : styles.contents}>
-          <HowBad problem={p} level={level} />
-          <TopQueries problem={p} projectId={projectId} level={level} />
+      {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
+        <FixPath now={fixed || p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
+      )}
+      <div className={split ? styles.split : styles.contents}>
+        <div className={split ? styles.column : styles.contents}>
+          {fixed ? fixes : null}
+          <HowBad problem={p} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
               <span>Same cause:</span>
@@ -142,22 +104,19 @@ export function ProblemDetails({
                 {p.sameQuery.map((other) => (
                   <li key={other.id}>
                     <Link to={paths.problem(projectId, other.id)}>{other.title}</Link>
-                    {other.likelyCause ? <span className={styles.cause}> likely cause</span> : null}
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          {aside ? null : fixes}
-          {p.trace ? <TraceCompare trace={p.trace} headingLevel={level} /> : null}
-          {p.callPath.length > 0 ? (
-            <Section title="Where in the code" level={level}>
-              <CodePlace problemId={p.id} frames={p.callPath} />
-            </Section>
-          ) : null}
-          <RawNumbers problem={p} />
+          {split || fixed ? null : fixes}
+          <div className={styles.more}>
+            {p.callPath.length > 0 ? <CodePlace problemId={p.id} frames={p.callPath} level={level} /> : null}
+            {p.trace ? <TraceCompare trace={p.trace} /> : null}
+            <RawNumbers problem={p} />
+          </div>
         </div>
-        {aside ? <div className={styles.column}>{fixes}</div> : null}
+        {split ? <div className={styles.column}>{fixes}</div> : null}
       </div>
     </div>
   );

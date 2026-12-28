@@ -177,7 +177,7 @@ the mock server only):
 | E-mail | Shows |
 |---|---|
 | `developer@example.org` | Problems, Verify, own verifications |
-| `tech.lead@example.org` | Decision panel (Accept, Reject, Reopen) |
+| `tech.lead@example.org` | "Reject" and "Back to To do" of a problem |
 | `dba@example.org` | Add and delete database copies |
 | `admin@example.org` | Register project, access keys, Administration |
 

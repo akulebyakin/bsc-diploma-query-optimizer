@@ -435,6 +435,35 @@ const cases: Case[] = [
     status: 422,
   },
   {
+    operationId: 'undoCodeChanged',
+    path: '/projects/1/fix-plan/fixes/1/code-changed',
+    as: 'developer',
+    before: [
+      {
+        operationId: 'addPlannedFix',
+        path: '/projects/1/fix-plan/fixes',
+        as: 'developer',
+        body: { suggestionId: 204 },
+        status: 200,
+      },
+      {
+        operationId: 'markCodeChanged',
+        path: '/projects/1/fix-plan/code-changed',
+        as: 'developer',
+        body: { fixIds: [1] },
+        status: 200,
+      },
+    ],
+    status: 200,
+  },
+  {
+    operationId: 'setApplicationUrl',
+    path: '/projects/1/fix-plan/application-url',
+    as: 'developer',
+    body: { applicationUrl: 'http://localhost:8080' },
+    status: 200,
+  },
+  {
     operationId: 'createPullRequest',
     path: '/projects/1/fix-plan/pull-request',
     as: 'developer',

@@ -1,35 +1,73 @@
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useRemovePlannedFix } from '@/entities/fix-plan';
+import { effect, useRemovePlannedFix, useUndoCodeChanged } from '@/entities/fix-plan';
+import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
+import { TestProgress } from '@/entities/verification';
+import { useTestFix } from '@/features/plan-fix';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { Chip, CodeLine, IconButton } from '@/shared/ui';
-import { effect } from './model';
+import { cx } from '@/shared/lib/cx';
+import { Button, ButtonLink, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
 import styles from './FixPlanPage.module.css';
 
 /** One fix: what it changes, the number it is about, and where it stands. */
-export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
+export function FixRow({
+  projectId,
+  fix,
+  chosen,
+  onChoose,
+  checked,
+  locked,
+  onRemoved,
+  waiting,
+  children,
+}: {
+  projectId: number;
+  fix: PlannedFix;
+  chosen?: boolean;
+  onChoose?: () => void;
+  /** In "Check live": the code was changed, with the way back. */
+  checked?: boolean;
+  /** In an open pull request: the fix leaves the plan only with it. */
+  locked?: boolean;
+  onRemoved?: (fix: PlannedFix) => void;
+  /** Merged, but the application has not started again. */
+  waiting?: boolean;
+  children?: ReactNode;
+}) {
   const s = fix.suggestion;
   const user = useCurrentUser();
   const remove = useRemovePlannedFix(projectId);
+  const [asking, setAsking] = useState(false);
+  const live = fix.step === 'CHECK_LIVE';
+  const mayChange = can(user, 'verify');
+  const undo = useUndoCodeChanged(projectId);
+  const drop = () => remove.mutate(fix.id, { onSuccess: () => onRemoved?.(fix) });
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
-    <li className={styles.fix}>
+    <li
+      className={cx(
+        styles.fix,
+        children || fix.step === 'TESTING' ? styles.tall : null,
+        onChoose && !chosen && styles.off,
+      )}
+    >
+      {onChoose ? (
+        <label className={styles.tick}>
+          <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
+        </label>
+      ) : null}
       <div className={styles.fixText}>
         <Link
-          to={test ? paths.verification(projectId, test) : paths.problem(projectId, fix.problemId)}
+          to={paths.problem(projectId, fix.problemId)}
+          title={fix.problemTitle}
           className={styles.fixTitle}
         >
           {fix.title}
         </Link>
-        {fix.placeInCode ? (
-          <code>{fix.placeInCode}</code>
-        ) : (
-          <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />
-        )}
-        {s ? <span className={styles.problem}>{fix.problemTitle}</span> : null}
+        {checked ? <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} /> : null}
       </div>
       <div className={styles.fixState}>
         {numbers ? (
@@ -38,60 +76,90 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
             {numbers.unit}
           </span>
         ) : null}
-        <FixChip fix={fix} />
-        {can(user, 'verify') ? (
+        {waiting ? (
+          <Chip label="Not running yet" tone="neutral" icon="circle" />
+        ) : test ? (
+          <Link to={paths.verification(projectId, test)} className={styles.testLink}>
+            <FixChip fix={fix} />
+          </Link>
+        ) : (
+          <FixChip fix={fix} />
+        )}
+        {checked && mayChange ? (
+          <Button loading={undo.isPending} onClick={() => undo.mutate(fix.id)}>
+            Not in the code yet
+          </Button>
+        ) : null}
+        {fix.step === 'TEST' && mayChange ? <StartTest projectId={projectId} fix={fix} /> : null}
+        {fix.step === 'NO_EFFECT' ? (
+          <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
+        ) : null}
+        {mayChange && !locked ? (
           <IconButton
             icon="x"
             label={`Remove from plan: ${fix.title}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(fix.id)}
+            onClick={() => (live ? setAsking(true) : drop())}
           />
         ) : null}
+        <ConfirmDialog
+          open={asking}
+          title="Stop checking this fix?"
+          text="It leaves the plan. Your code does not change."
+          confirmLabel="Remove from plan"
+          cancelLabel="Keep"
+          loading={remove.isPending}
+          onCancel={() => setAsking(false)}
+          onConfirm={drop}
+        />
       </div>
+      {fix.step === 'TESTING' && fix.runningVerificationId ? (
+        <TestProgress id={fix.runningVerificationId} />
+      ) : null}
+      {children}
     </li>
   );
 }
 
+/** A fix whose test did not start by itself or has failed. */
+function StartTest({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
+  const s = fix.suggestion;
+  const test = useTestFix();
+  const noCopy = useProject(projectId).data?.hasSnapshot === false;
+  if (!s) return null;
+  if (noCopy) return <ButtonLink to={paths.snapshots(projectId)}>Add a database copy</ButtonLink>;
+  return (
+    <Button loading={test.isPending} onClick={() => test.mutate(s.id)}>
+      {s.lastVerificationId ? 'Try again' : 'Test now'}
+    </Button>
+  );
+}
+
+/** The result of the test in every step of the plan; the step itself is the heading above. */
 function FixChip({ fix }: { fix: PlannedFix }) {
   const s = fix.suggestion;
-  switch (fix.step) {
-    case 'TEST':
-      return s?.lastVerificationId ? (
-        <Chip label="Test failed" tone="danger" icon="circle-x" />
-      ) : (
-        <Chip label="Not tested yet" tone="neutral" icon="circle" />
-      );
-    case 'TESTING':
-      return <Chip label="Testing" tone="info" icon="loader-circle" />;
-    case 'CANNOT_TEST':
-      return <Chip label="Cannot be tested" tone="neutral" icon="circle-minus" />;
-    case 'ACCEPT':
-      return s?.speedup ? (
-        <Chip
-          label={`${s.speedup.toFixed(s.speedup < 1.1 ? 2 : 1)}× faster`}
-          tone="success"
-          icon="circle-check"
-        />
-      ) : (
-        <VerdictChip verdict="IMPROVES" />
-      );
-    case 'NO_EFFECT':
-      return s?.verdict ? <VerdictChip verdict={s.verdict} /> : null;
-    case 'CHECK_LIVE':
-      return fix.live === 'NO_CHANGE' ? (
-        <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
-      ) : (
-        <Chip label="In the code" tone="info" icon="circle-check" />
-      );
-    case 'DONE':
-      return (
-        <Chip
-          label={fix.live === 'WORKS' ? 'Works live' : 'In the code'}
-          tone="success"
-          icon="circle-check"
-        />
-      );
-    default:
-      return s ? <SuggestionStatusChip status={s.status} /> : null;
-  }
+  if (fix.step === 'CHECK_LIVE')
+    return fix.live === 'NO_CHANGE' ? (
+      <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
+    ) : (
+      <Chip label="Needs requests" tone="neutral" icon="clock" />
+    );
+  if (fix.step === 'TESTING') return <Chip label="Testing" tone="info" icon="loader-circle" />;
+  if (fix.step === 'TEST')
+    return s?.lastVerificationId ? (
+      <Chip label="Test failed" tone="danger" icon="circle-x" />
+    ) : (
+      <Chip label="Not tested" tone="neutral" icon="circle" />
+    );
+  if (s?.verdict === 'IMPROVES')
+    return <Chip label={`Test: ${s.speedup?.toFixed(1)}× faster`} tone="success" icon="circle-check" />;
+  if (s?.verdict)
+    return (
+      <Chip
+        label={s.verdict === 'DEGRADES' ? 'Test: slower' : 'Test: no clear gain'}
+        tone="warning"
+        icon="circle-minus"
+      />
+    );
+  return <Chip label="No test" tone="neutral" icon="monitor" />;
 }

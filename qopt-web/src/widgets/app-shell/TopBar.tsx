@@ -1,6 +1,7 @@
+import { useLocation } from 'react-router';
 import { Icon } from '@/shared/ui';
 import { AccountMenu } from './AccountMenu';
-import { tabItems, useNavItems } from './nav-items';
+import { belongsTo, tabItems, useNavItems } from './nav-items';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { SectionLink } from './SectionLink';
 import styles from './TopBar.module.css';
@@ -11,6 +12,7 @@ import styles from './TopBar.module.css';
  */
 export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
   const { items, projectId } = useNavItems();
+  const { pathname } = useLocation();
   return (
     <header className={styles.bar} aria-label="Main menu">
       <div className={styles.row}>
@@ -28,6 +30,7 @@ export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
                 <SectionLink
                   to={item.to}
                   className={styles.icon}
+                  marked={belongsTo(item, pathname)}
                   aria-label={item.label}
                   title={item.label}
                   data-tour={item.tour}

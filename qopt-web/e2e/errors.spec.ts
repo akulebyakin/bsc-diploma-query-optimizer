@@ -55,10 +55,10 @@ test('404: an unknown problem and an unknown address show "Page not found"', asy
 });
 
 test('401: a guest is sent to sign in and returns to the page asked for', async ({ page }) => {
-  await page.goto('/projects/1/verifications');
+  await page.goto('/projects/1/fix-plan');
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await new SignInPage(page).signIn(accounts.developer);
-  await expect(new AppShell(page).title('Verifications')).toBeVisible();
+  await expect(new AppShell(page).title('Fix plan')).toBeVisible();
 });
 
 test('I-01: signing out returns to the sign-in page with a notice', async ({ page }) => {

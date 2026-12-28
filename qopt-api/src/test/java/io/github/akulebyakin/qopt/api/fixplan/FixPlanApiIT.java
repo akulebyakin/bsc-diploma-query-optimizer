@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -58,11 +59,8 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].after").value(nullValue()));
         add(fix).andExpect(jsonPath("$.fixes", hasSize(1)));
 
-        FIXTURES.finishedVerification(project, fix, "IMPROVES", 0.25);
-        plan().andExpect(jsonPath("$.fixes[0].step").value("ACCEPT"));
         codeChanged(fix).andExpect(status().isUnprocessableContent());
-
-        accept();
+        FIXTURES.finishedVerification(project, fix, "IMPROVES", 0.25);
         plan().andExpect(jsonPath("$.fixes[0].step").value("CHANGE_CODE"))
                 .andExpect(jsonPath("$.instructions").value(containsString("## Fix " + fixId(fix) + ": Load visits in batches")))
                 .andExpect(jsonPath("$.instructions").value(containsString("Change: @BatchSize(size = 20) on Pet.visits")))
@@ -71,6 +69,9 @@ class FixPlanApiIT extends AbstractApiIT {
         codeChanged(fix).andExpect(status().isOk())
                 .andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"))
                 .andExpect(jsonPath("$.fixes[0].live").value("WAITING"))
+                .andExpect(jsonPath("$.fixes[0].liveSeen").value(0))
+                .andExpect(jsonPath("$.fixes[0].liveNeeded").value(1))
+                .andExpect(jsonPath("$.fixes[0].codeChangedBy").value("D. E."))
                 .andExpect(jsonPath("$.instructions").value(nullValue()));
 
         requestAfter("1 second", false, true, true, true);
@@ -81,12 +82,27 @@ class FixPlanApiIT extends AbstractApiIT {
         FIXTURES.jdbc().update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, "
                 + "collector_version, entity_count, report) VALUES (?, now() + interval '5 seconds', now(), 'app', '1', "
                 + "0, '{}')", project.id());
-        plan().andExpect(jsonPath("$.fixes[0].live").value("WAITING"));
+        plan().andExpect(jsonPath("$.fixes[0].live").value("WAITING"))
+                .andExpect(jsonPath("$.fixes[0].restartedAt").isString());
         requestAfter("10 seconds", false, true);
         plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"))
                 .andExpect(jsonPath("$.fixes[0].live").value("WORKS"))
                 .andExpect(jsonPath("$.fixes[0].before.queriesPerRequest").value(4.0))
+                .andExpect(jsonPath("$.fixes[0].after.queriesPerRequest").value(2.0))
+                .andExpect(jsonPath("$.fixes[0].fixedAt").isString())
+                .andExpect(jsonPath("$.fixes[0].mergedPullRequest").value(nullValue()));
+
+        // the result stays when the traffic it was seen in is gone, and "Won't fix" does not remove it
+        FIXTURES.jdbc().update("DELETE FROM statement_event WHERE project_id = ? AND started_at > now()", project.id());
+        plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"))
                 .andExpect(jsonPath("$.fixes[0].after.queriesPerRequest").value(2.0));
+
+        send(delete(PLAN + "/fixes/{id}/code-changed", project.id(), fixId(fix))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fixes[0].step").value("CHANGE_CODE"))
+                .andExpect(jsonPath("$.fixes[0].codeChangedAt").value(nullValue()))
+                .andExpect(jsonPath("$.fixes[0].fixedAt").value(nullValue()))
+                .andExpect(jsonPath("$.fixes[0].after").value(nullValue()));
+        codeChanged(fix).andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
 
         send(delete(PLAN + "/fixes/{id}", project.id(), fixId(fix))).andExpect(jsonPath("$.fixes", hasSize(0)));
     }
@@ -122,6 +138,49 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
         requestAfter("1 second", false, true);
         plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"));
+    }
+
+    /** Nothing in the requests shows it, so the start of the new version does. */
+    @Test
+    void aFixThatNoRequestCanShowWaitsForTheNextStart() throws Exception {
+        FIXTURES.jdbc().update("UPDATE problem SET endpoint_id = NULL WHERE id = ?", problem);
+        FIXTURES.jdbc().update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, "
+                + "collector_version, entity_count, report) VALUES (?, now() - interval '1 hour', now(), 'app', '1', 0, "
+                + "'{}')", project.id());
+        add("{\"problemId\":" + problem + "}");
+        long planned = FIXTURES.jdbc().queryForObject("SELECT id FROM fix_plan_item WHERE problem_id = ?", Long.class,
+                problem);
+        send(post(PLAN + "/code-changed", project.id()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fixIds\":[" + planned + "]}")).andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
+        FIXTURES.jdbc().update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, "
+                + "collector_version, entity_count, report) VALUES (?, now() + interval '1 second', now(), 'app', '1', 0, "
+                + "'{}')", project.id());
+        plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"));
+    }
+
+    @Test
+    void aProblemIsEitherInThePlanOrRejected() throws Exception {
+        add(fix).andExpect(jsonPath("$.fixes", hasSize(1)));
+        mvc.perform(put("/api/v1/problems/{id}/wont-fix", problem).with(SignedIn.as(lead, PlatformRole.TECH_LEAD))
+                .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Runs once a year\"}")).andExpect(status().isOk());
+        plan().andExpect(jsonPath("$.fixes", hasSize(0)));
+        add(fix).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void theAddressOfTheApplicationMakesLinks() throws Exception {
+        address("\"http://localhost:8080/ \"").andExpect(status().isUnprocessableContent());
+        address("\"javascript:alert(1)\"").andExpect(status().isUnprocessableContent());
+        address("\"http://localhost:8080/\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationUrl").value("http://localhost:8080"));
+        plan().andExpect(jsonPath("$.applicationUrl").value("http://localhost:8080"));
+        address("null").andExpect(status().isOk()).andExpect(jsonPath("$.applicationUrl").value(nullValue()));
+    }
+
+    private ResultActions address(String url) throws Exception {
+        return send(put(PLAN + "/application-url", project.id()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicationUrl\":" + url + "}"));
     }
 
     /** A held connection is judged by the time it was kept, not by the change of the code alone (ADR 0098). */
@@ -181,13 +240,6 @@ class FixPlanApiIT extends AbstractApiIT {
         mvc.perform(post(PLAN + "/fixes", project.id()).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR))
                 .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"suggestionId\":" + fix + "}")).andExpect(status().isForbidden());
-    }
-
-    private void accept() throws Exception {
-        mvc.perform(post("/api/v1/suggestions/{id}/decision", fix).with(SignedIn.as(lead, PlatformRole.TECH_LEAD))
-                        .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"decision\":\"ACCEPT\",\"expectedStatus\":\"VERIFIED\"}"))
-                .andExpect(status().isOk());
     }
 
     private ResultActions plan() throws Exception {

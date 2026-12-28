@@ -1,13 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { problemTypes } from '@/entities/problem';
 import type { ProblemDetail } from '@/shared/api';
-import { describeShare, formatCount, formatMs, formatQueries } from '@/shared/lib/format';
+import { describeShare, formatCount, formatQueries } from '@/shared/lib/format';
 import { describeStatement } from '@/shared/lib/statement';
 import { toneColor } from '@/shared/ui';
 import { Bar } from './Bar';
-import { factNumber, statementNoun, timePerRequest } from './model';
+import { factNumber, statementNoun } from './model';
 import { RequestStrip } from './RequestStrip';
-import { Section } from './Section';
 import styles from './ProblemDetails.module.css';
 
 const at = (share: number) => `${Math.max(0, Math.min(1, share)) * 100}%`;
@@ -63,19 +62,12 @@ function Compare({ rows, color }: { rows: { label: string; value: number }[]; co
 }
 
 /** "Half of the database time, 49 of 96 ms": the share of the endpoint's time and what it means per request. */
-function ShareLine({ p, color }: { p: ProblemDetail; color: string }) {
+function ShareLine({ p }: { p: ProblemDetail }) {
   if (p.shareOfTime === null || p.shareOfTime <= 0) return null;
-  const own = timePerRequest(p);
   return (
-    <div className={styles.shareLine} style={{ '--bar-height': '0.875rem' } as CSSProperties}>
-      <Bar value={p.shareOfTime} color={color} />
-      <span>
-        <b>{describeShare(p.shareOfTime)}</b> of the database time
-        {own === null || own >= 1000
-          ? null
-          : `, ${formatMs(own).replace(' ms', '')} of ${formatMs(own / p.shareOfTime)}`}
-      </span>
-    </div>
+    <p className={styles.shareLine}>
+      <span>{describeShare(p.shareOfTime)} of the database time</span>
+    </p>
   );
 }
 
@@ -167,17 +159,17 @@ function picture(p: ProblemDetail, color: string): { content: ReactNode; info?: 
 }
 
 /** "How bad is it": the number of the headline as a picture, then the share of the database time (ADR 0081). */
-export function HowBad({ problem: p, level }: { problem: ProblemDetail; level: 2 | 3 }) {
+export function HowBad({ problem: p }: { problem: ProblemDetail }) {
   const color =
     p.type === 'N_PLUS_ONE' ? 'var(--color-chart-repeated)' : toneColor(problemTypes[p.type].tone);
-  const { content, info } = picture(p, color);
+  const { content } = picture(p, color);
   // The share of a chatty request is always the whole endpoint, so it says nothing.
   const share = p.type !== 'CHATTY_REQUEST' && p.shareOfTime !== null && p.shareOfTime > 0;
   if (!content && !share) return null;
   return (
-    <Section title="How bad is it" info={info} level={level}>
+    <section className={styles.section} aria-label="How bad is it">
       {content}
-      {share ? <ShareLine p={p} color={color} /> : null}
-    </Section>
+      {share ? <ShareLine p={p} /> : null}
+    </section>
   );
 }

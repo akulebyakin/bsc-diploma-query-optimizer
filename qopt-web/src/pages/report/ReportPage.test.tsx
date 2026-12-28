@@ -6,10 +6,10 @@ import { renderApp } from '@/test/render';
 describe('ReportPage (ADR 0045)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('is opened from the Verifications page and lists problems, suggestions and verifications of the period', async () => {
+  it('is opened from the Fix plan and lists problems, suggestions and verifications of the period', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/verifications', { as: 'developer@example.org' });
-    await user.click(await screen.findByRole('link', { name: 'Project report' }));
+    renderApp('/projects/1/fix-plan', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('link', { name: 'Report' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Project report' })).toBeInTheDocument();
     const totals = await screen.findByLabelText('Totals');
     expect(within(totals).getByText('Problems')).toBeInTheDocument();

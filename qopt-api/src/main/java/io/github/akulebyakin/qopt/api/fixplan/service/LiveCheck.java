@@ -10,8 +10,10 @@ import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
  * Requests of the fix's endpoint before and after the change of the code.
  *
  * @param after null before the code was changed and while no new request came
+ * @param seen  new requests, or for an index new executions of the statement, that count
+ * @param needed how many of them the result needs
  */
-public record LiveCheck(Load before, Load after, Result result) {
+public record LiveCheck(Load before, Load after, Result result, long seen, long needed) {
 
     /** A change of at least 10 % counts, as in the trace of a problem (ADR 0065). */
     static final double QUERIES_TOLERANCE = 0.10;
@@ -57,7 +59,9 @@ public record LiveCheck(Load before, Load after, Result result) {
     static LiveCheck of(RecommendationKind kind, EndpointLoad before, Instant since, EndpointLoad after) {
         Load b = Load.of(before, null);
         Load a = since == null ? null : Load.of(after, null);
-        return new LiveCheck(b, a, b == null || a == null ? Result.WAITING : judge(kind, b, after, a));
+        boolean index = kind == RecommendationKind.CREATE_INDEX;
+        return new LiveCheck(b, a, b == null || a == null ? Result.WAITING : judge(kind, b, after, a),
+                a == null ? 0 : index ? after.executions() : after.requests(), index ? MIN_EXECUTIONS : 1);
     }
 
     /**
@@ -68,14 +72,24 @@ public record LiveCheck(Load before, Load after, Result result) {
     static LiveCheck ofHeldConnection(EndpointLoad before, HeldTime heldBefore, Instant since, EndpointLoad after,
                                       HeldTime heldAfter) {
         return new LiveCheck(Load.of(before, heldBefore), since == null ? null : Load.of(after, heldAfter),
-                since == null ? Result.WAITING : judge(heldBefore, heldAfter));
+                since == null ? Result.WAITING : judge(heldBefore, heldAfter),
+                since == null ? 0 : heldAfter.runs(), runsNeeded(heldBefore));
+    }
+
+    /** A fix that was seen to work, with the numbers of that moment. */
+    static LiveCheck worked(EndpointLoad before, HeldTime heldBefore, EndpointLoad after, HeldTime heldAfter) {
+        return new LiveCheck(Load.of(before, heldBefore), Load.of(after, heldAfter), Result.WORKS, after.requests(),
+                after.requests());
+    }
+
+    private static long runsNeeded(HeldTime before) {
+        double longShare = (double) before.longHolds() / before.runs();
+        return longShare == 0 ? MIN_RUNS : Math.max(MIN_RUNS, (long) Math.ceil(EXPECTED_LONG_HOLDS / longShare));
     }
 
     private static Result judge(HeldTime before, HeldTime after) {
         double longShare = (double) before.longHolds() / before.runs();
-        long needed = longShare == 0 ? MIN_RUNS
-                : Math.max(MIN_RUNS, (long) Math.ceil(EXPECTED_LONG_HOLDS / longShare));
-        if (after.runs() < needed) {
+        if (after.runs() < runsNeeded(before)) {
             return Result.WAITING;
         }
         // where most runs keep it long, the usual time has to fall; where few do, there have to be half as many

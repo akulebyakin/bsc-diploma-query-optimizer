@@ -38,41 +38,11 @@
 }
 
 .wontFix .titleLine > :first-child,
-.wontFix .spark,
 .wontFix .share {
   filter: grayscale(1);
 }
 
-/* Calls with the sparkline of the period before them (ADR 0062). */
-.calls {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.625rem;
-}
-
-.callsValue {
-  min-width: 2.75rem;
-}
-
-.placeSub {
-  display: none;
-}
-
 /* Tablet (ADR 0061): place in code moves under the title, so type, title and share fit on one row. */
-@container table (width < 56rem) {
-  .placeCol {
-    display: none !important;
-  }
-
-  .placeSub {
-    display: block;
-  }
-
-  .spark {
-    display: none;
-  }
-}
 
 /* Phone list as in the mockup (ADR 0061): type and title on one line, then the share bar. Place in code and calls
    stay in the problem's own page. */
@@ -161,6 +131,24 @@
   flex: none;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* Other findings of the query above: one quiet line under it. */
+.short .shortFollower {
+  padding: 0 0.875rem 0.625rem 2.5rem;
+}
+
+.short:has(+ .short .shortFollower) td {
+  border-bottom: 0;
+}
+
+.shortFollower .shortIcon {
+  display: none;
+}
+
+.shortFollower .shortTitle {
+  font: 400 0.8125rem/1.25rem var(--font-sans);
+  color: var(--color-text-secondary);
 }
 
 /* A laptop: the number goes under the text, so the title keeps the width. */

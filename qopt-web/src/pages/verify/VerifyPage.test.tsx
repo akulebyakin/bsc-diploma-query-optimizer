@@ -101,7 +101,7 @@ describe('VerifyPage (SCR-07, SC2.3, SC2.4)', () => {
     const user = await openVerify();
     await user.click(await screen.findByRole('button', { name: 'Start verification' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Verification progress' }),
+      await screen.findByRole('heading', { level: 1, name: 'Add an index on visits.pet_id' }),
     ).toBeInTheDocument();
     const started = db.verifications.find((v) => v.suggestionId === 206);
     expect(started?.repetitions).toBe(10);

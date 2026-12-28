@@ -33,17 +33,17 @@ End-to-end tests: `qopt-web/e2e/sc2-problem-to-result.spec.ts`.
 | SC2.4 | `/projects/:id/verifications/:vid` while queued or running | Steps 1-4 with "In progress", progress bar, time left, "Cancel verification" (C-03); polled every 5 s; ERR-10, ERR-12, I-07 |
 | SC2.5 | Same address when finished | Switches to the result in place and announces "Verification finished. Verdict: ..." |
 
-## SC3. Tech lead decides on a tested suggestion
-Flow diagram: [`docs/ux/diagrams/sc3-decide.png`](../ux/diagrams/sc3-decide.png). Actor: Tech lead.
-Tests: `e2e/sc2-problem-to-result.spec.ts` (accept), `src/features/decide-suggestion/ui/DecisionPanel.test.tsx`
-(I-08, V-10, ERR-09, role).
+## SC3. A fix goes into the plan, or the problem is rejected
+ADR 0107. Actor: Tech lead; a developer can do everything but "Reject". Tests: `e2e/sc3-decision.spec.ts`,
+`e2e/fix-plan.spec.ts`.
 
 | Step | Route or element | What the application does |
 |---|---|---|
-| SC3.1 | `/projects/:id/suggestions?status=VERIFIED` | The decision queue: tested suggestions with verdict and speedup |
-| SC3.2 | `/projects/:id/verifications/:vid` | Verdict and speedup first, then the decision and the evidence |
+| SC3.1 | `/projects/:id/problems`, tabs To do, In plan, Fixed, Rejected | "Start here" names the problem with the best tested fix |
+| SC3.2 | "Details" beside a test: `/projects/:id/verifications/:vid` | Verdict and speedup first, then the next step and the evidence |
 | SC3.3 | Tabs "Numbers", "What changed", "Conditions", "History" (sections on a phone) | Change in place, `?show=` in the URL |
-| SC3.4 | Decision panel | Accept (note up to 500, S-04), Reject (reason 10-500, V-10, V-11, S-05), Reopen (C-04); no Accept unless "Improves" (I-08 behind the "i"); ERR-09 if someone else decided |
+| SC3.4 | "Add to plan" or "Reject" | The plan starts a missing test; Reject asks for the reason (10-500, V-23, V-11, S-11) |
+| SC3.5 | `/projects/:id/fix-plan` | Change the code, "Check live" (asks first, can be taken back), then the tab "Fixed" |
 
 ## Error and alternative paths covered by tests
 | Path | Test |

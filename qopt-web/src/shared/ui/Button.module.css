@@ -59,6 +59,26 @@
   background: var(--color-danger-text);
 }
 
+.success {
+  background: var(--color-success-strong);
+  color: var(--color-text-on-action);
+}
+
+.success:hover:not(:disabled) {
+  background: var(--color-success-text);
+}
+
+/* The "no" next to a "yes": red, but the green button stays the one that leads. */
+.reject {
+  background: var(--color-bg-surface);
+  border-color: var(--color-danger-strong);
+  color: var(--color-danger-text);
+}
+
+.reject:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+}
+
 .ghost {
   background: transparent;
   color: var(--color-text-primary);

@@ -4,7 +4,7 @@ import { cx } from '@/shared/lib/cx';
 import styles from './Button.module.css';
 import { Icon, type IconName } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'success' | 'danger' | 'reject' | 'ghost';
 
 interface CommonProps {
   variant?: ButtonVariant;
@@ -23,6 +23,9 @@ function classes({ variant = 'secondary', size = 'default', block }: CommonProps
   return cx(styles.button, styles[variant], size === 'large' && styles.large, block && styles.block, extra);
 }
 
+const leads = (variant?: ButtonVariant) =>
+  variant === 'primary' || variant === 'success' || variant === 'danger';
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant, size, icon, block, loading = false, disabled, className, children, type = 'button', ...rest },
   ref,
@@ -34,7 +37,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={classes({ variant, size, block }, className)}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      data-action={variant === 'primary' || variant === 'danger' ? '' : undefined}
+      data-action={leads(variant) ? '' : undefined}
       {...rest}
     >
       {loading ? <Icon name="loader-circle" /> : icon ? <Icon name={icon} /> : null}
@@ -56,7 +59,7 @@ export function ButtonLink({
   return (
     <Link
       className={classes({ variant, size, block }, className)}
-      data-action={variant === 'primary' || variant === 'danger' ? '' : undefined}
+      data-action={leads(variant) ? '' : undefined}
       {...rest}
     >
       {icon ? <Icon name={icon} /> : null}

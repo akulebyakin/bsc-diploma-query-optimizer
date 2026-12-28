@@ -10,14 +10,12 @@ public enum FixStep {
     CANNOT_TEST,
     /** The test did not show an improvement. */
     NO_EFFECT,
-    /** The test shows an improvement; a tech lead decides. */
-    ACCEPT,
     /** Rejected by a tech lead. */
     REJECTED,
-    /** Accepted; the code has to be changed. */
+    /** The test shows an improvement, or a tech lead accepted it before ADR 0107; the code has to be changed. */
     CHANGE_CODE,
     /** The code was changed; the platform waits for new requests or they show no effect yet. */
     CHECK_LIVE,
-    /** New requests show the effect, or the statements of an endpoint cannot show it. */
+    /** New requests showed the effect, or the application runs the new code and no request can show it. */
     DONE
 }

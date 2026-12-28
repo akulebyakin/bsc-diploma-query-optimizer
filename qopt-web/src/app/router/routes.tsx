@@ -66,7 +66,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'suggestions',
-            lazy: () => import('@/pages/suggestions').then((m) => ({ Component: m.SuggestionsPage })),
+            element: <Navigate to="../problems" relative="path" replace />,
           },
           {
             path: 'fix-plan',
@@ -85,7 +85,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'verifications',
-            lazy: () => import('@/pages/verifications').then((m) => ({ Component: m.VerificationsPage })),
+            element: <Navigate to="../fix-plan" relative="path" replace />,
           },
           {
             path: 'versions',

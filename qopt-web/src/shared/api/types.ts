@@ -59,6 +59,7 @@ export type PlannedFix = S['PlannedFix'];
 export type FixStep = S['FixStep'];
 export type EndpointLoad = S['EndpointLoad'];
 export type AddPlannedFixRequest = S['AddPlannedFixRequest'];
+export type ApplicationUrlRequest = S['ApplicationUrlRequest'];
 export type CodeChangedRequest = S['CodeChangedRequest'];
 export type PullRequest = S['PullRequest'];
 export type PullRequestFailure = S['PullRequestFailure'];

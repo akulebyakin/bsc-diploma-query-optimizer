@@ -103,10 +103,7 @@ export function ReportPage() {
             ? `${name}, ${formatDateTime(report.from.toISOString())} to ${formatDateTime(report.to.toISOString())}`
             : name
         }
-        breadcrumbs={[
-          { label: 'Verifications', to: paths.verifications(projectId) },
-          { label: 'Project report' },
-        ]}
+        breadcrumbs={[{ label: 'Fix plan', to: paths.fixPlan(projectId) }, { label: 'Project report' }]}
         actions={
           <div className={styles.actions}>
             <Button

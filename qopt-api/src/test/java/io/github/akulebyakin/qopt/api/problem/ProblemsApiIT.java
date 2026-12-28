@@ -131,6 +131,12 @@ class ProblemsApiIT extends AbstractApiIT {
                         (int) oldProblem)));
         mvc.perform(list(project.id()).param("type", "FULL_SCAN").param("period", "30d"))
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem, (int) oldProblem)));
+        // a problem with a fix in the plan stays in the list of every period (ADR 0107)
+        FIXTURES.jdbc().update("INSERT INTO fix_plan_item (project_id, problem_id) VALUES (?, ?)", project.id(),
+                oldProblem);
+        mvc.perform(list(project.id()).param("period", "24h"))
+                .andExpect(jsonPath("$.items[*].id").value(hasItem((int) oldProblem)));
+        FIXTURES.jdbc().update("DELETE FROM fix_plan_item WHERE problem_id = ?", oldProblem);
         mvc.perform(list(project.id()).param("endpoint", project.endpoint()))
                 .andExpect(jsonPath("$.items", hasSize(2)));
         mvc.perform(list(project.id()).param("endpoint", "GET /nowhere"))
@@ -405,7 +411,14 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) other)));
         mvc.perform(list(own.id()).param("status", "WONT_FIX"))
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) problem)))
-                .andExpect(jsonPath("$.items[0].status").value("WONT_FIX"));
+                .andExpect(jsonPath("$.items[0].status").value("WONT_FIX"))
+                .andExpect(jsonPath("$.items[0].wontFix.reason").value("Runs once a year for the audit"))
+                .andExpect(jsonPath("$.items[0].wontFix.markedBy").value("P. V."));
+        // a decision does not end with the period
+        FIXTURES.jdbc().update("UPDATE problem SET first_detected_at = now() - interval '40 days', "
+                + "last_detected_at = now() - interval '40 days' WHERE id = ?", problem);
+        mvc.perform(list(own.id()).param("status", "WONT_FIX").param("period", "24h"))
+                .andExpect(jsonPath("$.items", hasSize(1)));
         mvc.perform(get("/api/v1/projects/{projectId}", own.id()).with(viewer()))
                 .andExpect(jsonPath("$.openProblems").value(1));
 

@@ -1,1 +1,0 @@
-export { VerificationsPage } from './VerificationsPage';

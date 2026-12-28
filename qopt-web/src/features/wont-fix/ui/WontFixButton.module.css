@@ -1,0 +1,4 @@
+.note {
+  margin-bottom: var(--spacing-16);
+  color: var(--color-text-secondary);
+}

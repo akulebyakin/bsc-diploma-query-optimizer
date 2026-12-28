@@ -36,6 +36,7 @@ public record ProblemDetail(
         @JsonInclude(JsonInclude.Include.NON_NULL) ProblemMeasure measure,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
                 schema = @Schema(minimum = "0")) List<Integer> activity,
+        @JsonInclude(JsonInclude.Include.NON_NULL) WontFix wontFix,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Normalized SQL without values")
         String query,
@@ -51,8 +52,7 @@ public record ProblemDetail(
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
         List<RelatedProblem> sameQuery,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<TopQuery> topQueries,
-        @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace,
-        @JsonInclude(JsonInclude.Include.NON_NULL) WontFix wontFix) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
 
     public ProblemDetail {
         activity = List.copyOf(activity);

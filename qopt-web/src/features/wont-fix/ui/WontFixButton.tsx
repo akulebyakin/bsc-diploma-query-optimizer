@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { plannedFor, useFixPlan } from '@/entities/fix-plan';
 import { useMarkWontFix } from '@/entities/problem';
 import { can, useCurrentUser } from '@/entities/session';
 import type { ProblemDetail } from '@/shared/api';
@@ -8,11 +9,14 @@ import { S } from '@/shared/config/messages';
 import { Button, Dialog, TextArea, toast } from '@/shared/ui';
 import { errorText } from '../model/error-text';
 import { wontFixSchema } from '../model/schema';
+import styles from './WontFixButton.module.css';
 
-/** "Won't fix" of an open problem, for a tech lead: asks for the reason (ADR 0099). */
-export function WontFixButton({ problem }: { problem: ProblemDetail }) {
+/** "Reject" of an open problem, for a tech lead: asks for the reason (ADR 0099, ADR 0107). */
+export function WontFixButton({ problem, projectId }: { problem: ProblemDetail; projectId: number }) {
   const user = useCurrentUser();
   const mark = useMarkWontFix(problem.id);
+  const plan = useFixPlan(projectId);
+  const planned = plannedFor(plan.data?.fixes, problem.id);
   const [asking, setAsking] = useState(false);
   const form = useForm({
     resolver: zodResolver(wontFixSchema),
@@ -34,21 +38,24 @@ export function WontFixButton({ problem }: { problem: ProblemDetail }) {
 
   return (
     <>
-      <Button onClick={() => setAsking(true)}>Won&apos;t fix</Button>
+      <Button variant="reject" onClick={() => setAsking(true)}>
+        Reject
+      </Button>
       <Dialog
         open={asking}
-        title="Leave this problem as it is?"
+        title="Reject this problem?"
         onClose={() => setAsking(false)}
         footer={
           <>
             <Button onClick={() => setAsking(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" form="wont-fix-form" loading={mark.isPending}>
-              Won&apos;t fix
+            <Button variant="danger" type="submit" form="wont-fix-form" loading={mark.isPending}>
+              Reject
             </Button>
           </>
         }
       >
         <form id="wont-fix-form" noValidate onSubmit={(e) => void form.handleSubmit(send)(e)}>
+          {planned ? <p className={styles.note}>Its fix leaves the plan too.</p> : null}
           <TextArea
             label="Reason"
             counterMax={500}

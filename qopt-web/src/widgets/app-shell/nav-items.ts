@@ -4,7 +4,7 @@ import { paths } from '@/shared/config/routes';
 import type { TourTarget } from '@/features/product-tour';
 import type { IconName } from '@/shared/ui';
 
-export type NavCount = 'problems' | 'fixPlan' | 'suggestions' | 'verifications' | 'problemTypes';
+export type NavCount = 'problems' | 'fixPlan' | 'problemTypes';
 
 export interface NavItem {
   to: string;
@@ -55,24 +55,10 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       label: 'Fix plan',
       shortLabel: 'Fix plan',
       icon: 'list-checks',
+      tour: 'fix-plan',
       count: 'fixPlan',
     },
-    {
-      to: inProject(paths.suggestions),
-      label: 'Suggestions',
-      shortLabel: 'Suggestions',
-      icon: 'lightbulb',
-      tour: 'suggestions',
-      count: 'suggestions',
-    },
-    {
-      to: inProject(paths.verifications),
-      label: 'Verifications',
-      shortLabel: 'Verifications',
-      icon: 'flask-conical',
-      tour: 'verifications',
-      count: 'verifications',
-    },
+    { to: inProject(paths.live), label: 'Live', shortLabel: 'Live', icon: 'clock' },
     {
       to: inProject(paths.versions),
       label: 'Versions',
@@ -90,6 +76,12 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   if (can(user, 'administer'))
     items.push({ to: '/admin', label: 'Administration', shortLabel: 'Admin', icon: 'users', tour: 'admin' });
   return { items, projectId };
+}
+
+/** The section a page without its own menu item belongs to: a test to Problems, the report to the Fix plan. */
+export function belongsTo(item: NavItem, pathname: string): boolean {
+  if (item.count === 'problems') return /^\/projects\/\d+\/(suggestions|verifications)\//.test(pathname);
+  return item.count === 'fixPlan' && /^\/projects\/\d+\/report$/.test(pathname);
 }
 
 /** At most six tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */

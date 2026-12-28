@@ -22,6 +22,20 @@ export const screens: Screen[] = [
     ready: 'Problems',
   },
   {
+    id: 'scr-05-fixed',
+    name: 'SCR-05 Problems, Fixed',
+    account: 'techLead',
+    path: '/projects/1/problems?status=NOT_DETECTED',
+    ready: 'Problems',
+  },
+  {
+    id: 'scr-05-rejected',
+    name: 'SCR-05 Problems, Rejected',
+    account: 'techLead',
+    path: '/projects/1/problems?status=WONT_FIX',
+    ready: 'Problems',
+  },
+  {
     id: 'scr-06',
     name: 'SCR-06 Problem details',
     account: 'developer',

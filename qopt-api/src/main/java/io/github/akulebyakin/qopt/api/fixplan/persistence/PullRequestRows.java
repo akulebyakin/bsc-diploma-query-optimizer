@@ -77,7 +77,8 @@ public class PullRequestRows {
     /** The newest pull request of the project. */
     public Optional<PullRequestRow> latest(long projectId) {
         return jdbc.sql("""
-                SELECT r.*, ARRAY(SELECT i.fix_plan_item_id FROM fix_pull_request_item i
+                SELECT r.*, (SELECT u.full_name_masked FROM v_user_account_masked u
+                              WHERE u.id = r.started_by_user_id) AS started_by, ARRAY(SELECT i.fix_plan_item_id FROM fix_pull_request_item i
                                    WHERE i.pull_request_id = r.id ORDER BY 1) AS fixes
                   FROM fix_pull_request r WHERE r.project_id = :project ORDER BY r.id DESC LIMIT 1""")
                 .param("project", projectId).query(PullRequestRows::row).optional();
@@ -140,6 +141,7 @@ public class PullRequestRows {
                 rs.getString("branch"), rs.getString("status"), rs.getString("failure"), rs.getString("checks"),
                 rs.getObject("run_id", Long.class), rs.getObject("number", Integer.class), rs.getString("url"),
                 rs.getTimestamp("started_at").toInstant(), rs.getObject("started_by_user_id", Long.class),
+                rs.getString("started_by"),
                 finished == null ? null : finished.toInstant(),
                 Arrays.asList((Long[]) rs.getArray("fixes").getArray()));
     }

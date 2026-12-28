@@ -19,7 +19,7 @@ final class FixInstructions {
     static String of(List<PlannedFix> fixes) {
         return fixes.isEmpty() ? null : text(fixes, "When the tests pass, call the qopt tool mark_code_changed with "
                 + "fixIds [" + fixes.stream().map(f -> String.valueOf(f.id())).collect(Collectors.joining(", "))
-                + "]. Without the qopt MCP server, press \"Code is changed\" in Fix plan.");
+                + "]. Without the qopt MCP server, press \"Check live\" in Fix plan.");
     }
 
     /** For the workflow run that commits and pushes by itself (ADR 0092). */
@@ -47,7 +47,7 @@ final class FixInstructions {
             line(text, "Advice", fix.advice());
             line(text, "Tested", fix.step() == FixStep.CANNOT_TEST
                     ? "no, the query changes data; check the behaviour with extra care"
-                    : "yes, on a copy of the database, and accepted");
+                    : "yes, on a copy of the database");
             line(text, "Effect", suggestion.expectedEffect());
             // of an N+1 fix the diff lists alternatives, and of an index or a setting it repeats the change
             if (suggestion.summary().kind() == RecommendationKind.QUERY_REWRITE && suggestion.diff() != null) {

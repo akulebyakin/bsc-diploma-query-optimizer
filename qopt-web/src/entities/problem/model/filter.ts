@@ -2,7 +2,7 @@ import type { ProblemSummary, ProblemType } from '@/shared/api/types';
 
 import { problemTypeValues } from './labels';
 
-export type StatusFilter = 'OPEN' | 'NOT_DETECTED' | 'WONT_FIX' | 'ALL';
+export type StatusFilter = 'OPEN' | 'IN_PLAN' | 'NOT_DETECTED' | 'WONT_FIX' | 'ALL';
 export type PeriodFilter = '24h' | '7d' | '30d';
 export type SortKey = 'share' | 'calls';
 
@@ -34,7 +34,11 @@ export function filtersFromParams(params: URLSearchParams): ProblemFilters {
   return {
     endpoint: params.get('endpoint') ?? '',
     type: pick<ProblemType | 'ALL'>(params.get('type'), ['ALL', ...problemTypeValues], 'ALL'),
-    status: pick(params.get('status'), ['OPEN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const, 'OPEN'),
+    status: pick(
+      params.get('status'),
+      ['OPEN', 'IN_PLAN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const,
+      'OPEN',
+    ),
     period: pick(params.get('period'), ['24h', '7d', '30d'] as const, '24h'),
     q: params.get('q') ?? '',
     sort: pick(params.get('sort'), ['share', 'calls'] as const, 'share'),
@@ -83,6 +87,8 @@ function groupByLead(sorted: Row[]): Row[] {
 export function applyProblemFilters(
   items: readonly ProblemSummary[],
   filters: ProblemFilters,
+  /** The tab of a problem; the fix plan moves an open one to "In plan" or "Fixed" (ADR 0107). */
+  tabOf: (p: ProblemSummary) => StatusFilter = (p) => p.status,
 ): ProblemSummary[] {
   const q = filters.q.trim().toLowerCase();
   const direction = filters.order === 'asc' ? 1 : -1;
@@ -91,7 +97,7 @@ export function applyProblemFilters(
   const sorted = items
     .filter((p) => !filters.endpoint || p.endpoint === filters.endpoint)
     .filter((p) => filters.type === 'ALL' || p.type === filters.type)
-    .filter((p) => filters.status === 'ALL' || p.status === filters.status)
+    .filter((p) => filters.status === 'ALL' || tabOf(p) === filters.status)
     .filter(
       (p) =>
         !q ||

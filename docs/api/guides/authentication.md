@@ -156,6 +156,8 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `addPlannedFix` | `POST /projects/{projectId}/fix-plan/fixes` | - | yes | yes | yes | - |
 | `removePlannedFix` | `DELETE /projects/{projectId}/fix-plan/fixes/{fixId}` | - | yes | yes | yes | - |
 | `markCodeChanged` | `POST /projects/{projectId}/fix-plan/code-changed` | - | yes | yes | yes | - |
+| `undoCodeChanged` | `DELETE /projects/{projectId}/fix-plan/fixes/{fixId}/code-changed` | - | yes | yes | yes | - |
+| `setApplicationUrl` | `PUT /projects/{projectId}/fix-plan/application-url` | - | yes | yes | yes | - |
 | `createPullRequest` | `POST /projects/{projectId}/fix-plan/pull-request` | - | yes | yes | yes | - |
 | `getRepository` | `GET /projects/{projectId}/repository` | - | yes | yes | yes | yes |
 | `connectRepository` | `PUT /projects/{projectId}/repository` | - | yes | yes | yes | yes |

@@ -12,7 +12,8 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param endpoint     exact endpoint name, e.g. {@code GET /owners}
  * @param type         problem type
  * @param status       problem status; null = every status
- * @param detectedFrom only problems last detected at or after this time (the period)
+ * @param detectedFrom only open problems last detected at or after this time (the period); the
+ *                     planned, fixed and rejected ones are always there (ADR 0107)
  * @param search       text searched case-insensitively in the query text, the endpoint and the place in code
  * @param sort         sort key
  * @param ascending    sort direction

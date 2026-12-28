@@ -201,7 +201,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
             Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
             Map.entry("fix_plan_item", new Rights(
-                    "SELECT INSERT DELETE UPDATE(code_changed_at,code_changed_by_user_id)", NONE, NONE)),
+                    "SELECT INSERT DELETE UPDATE(after_duration_ns,after_executions,after_held_max_ns,"
+                            + "after_held_median_ns,after_requests,after_statements,code_changed_at,"
+                            + "code_changed_by_user_id,fixed_at)", NONE, NONE)),
             Map.entry("github_app", new Rights("SELECT INSERT UPDATE", NONE, NONE)),
             Map.entry("repository_connection", new Rights("SELECT INSERT UPDATE DELETE", NONE, NONE)),
             Map.entry("fix_pull_request", new Rights("SELECT INSERT UPDATE(branch,checks,failure,finished_at,"

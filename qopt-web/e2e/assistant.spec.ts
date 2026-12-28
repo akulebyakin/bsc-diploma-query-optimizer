@@ -48,7 +48,9 @@ const stubs: [string, RegExp, number, string][] = [
   ['GET', /^\/projects\/1\/endpoints$/, 200, 'listEndpoints/200-endpoints.json'],
   ['GET', /^\/projects\/1\/problems$/, 200, 'listProblems/200-last-7-days.json'],
   ['GET', /^\/problems\/3$/, 200, 'getProblem/200-n-plus-one.json'],
-  // The main menu counts suggestions and verifications (ADR 0061).
+  // The place in the code opens in GitHub (ADR 0106).
+  ['GET', /^\/problems\/3\/code-place$/, 200, 'getCodePlace/200-line.json'],
+  // The list of problems shows the best tested fix (ADR 0107).
   ['GET', /^\/projects\/1\/suggestions$/, 200, 'listSuggestions/200-suggestions.json'],
   ['GET', /^\/projects\/1\/verifications$/, 200, 'listVerifications/200-verifications.json'],
   // ... the fix plan (ADR 0091)

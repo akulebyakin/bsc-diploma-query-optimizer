@@ -1,4 +1,4 @@
-import { memo, useCallback, type KeyboardEvent } from 'react';
+import { memo, useCallback, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   MeasureValue,
@@ -10,14 +10,8 @@ import {
 } from '@/entities/problem';
 import type { ProblemSummary } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { formatCount } from '@/shared/lib/format';
-import { Icon, SortHeader, Sparkline, Table, tableStyles, toneColor } from '@/shared/ui';
+import { Icon, SortHeader, Table, tableStyles } from '@/shared/ui';
 import styles from './ProblemsTable.module.css';
-
-const NOT_IN_CODE: Partial<Record<ProblemSummary['type'], string>> = {
-  DUPLICATE_INDEX: 'Database schema',
-  OPEN_SESSION_IN_VIEW: 'Application setting',
-};
 
 interface Props {
   items: ProblemSummary[];
@@ -33,10 +27,13 @@ interface Props {
   onSort: (sort: ProblemFilters['sort']) => void;
   /** Short name of the period, e.g. "24 h", shown in the Calls header (ADR 0061). */
   periodLabel?: string;
+  fixFor?: (p: ProblemSummary) => ReactNode;
 }
 
 interface RowProps {
   p: ProblemSummary;
+  /** What is known about the fixes of the problem. */
+  fix?: ReactNode;
   /** Another finding of the query in the row above (ADR 0074). */
   follower: boolean;
   selected: boolean;
@@ -46,7 +43,7 @@ interface RowProps {
   onKey: (e: KeyboardEvent<HTMLTableRowElement>, id: number) => void;
 }
 
-const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen, onKey }: RowProps) {
+const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen, onKey, fix }: RowProps) {
   return (
     <tr
       data-problem-id={p.id}
@@ -77,27 +74,15 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
               {follower ? 'Same cause as above' : p.endpoint}
             </span>
           ) : null}
-          {p.placeInCode ? (
-            <span className={cx(tableStyles.code, styles.placeSub, styles.phoneHidden)}>{p.placeInCode}</span>
-          ) : null}
         </div>
       </td>
-      <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
-        {p.placeInCode ?? NOT_IN_CODE[p.type] ?? 'No application frame'}
-      </td>
-      <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Calls">
-        <span className={styles.calls}>
-          <Sparkline
-            values={p.activity}
-            color={toneColor(problemTypes[p.type].tone)}
-            className={styles.spark}
-          />
-          <span className={styles.callsValue}>{formatCount(p.calls)}</span>
-        </span>
+      <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Found">
+        <b>{p.measure ? <MeasureValue measure={p.measure} /> : '–'}</b>
       </td>
       <td className={cx(tableStyles.num, styles.share)} data-label="Share of time">
         <ShareBar share={p.shareOfTime} type={p.type} />
       </td>
+      <td data-label="Fix">{fix}</td>
       {showStatus ? (
         <td data-label="Status">
           <ProblemStatusChip status={p.status} />
@@ -118,13 +103,8 @@ const ShortRow = memo(function ShortRow({
   onKey,
 }: RowProps) {
   const type = problemTypes[p.type];
-  // The strong warning colour is for bars; as text it is too light.
   const wontFix = p.status === 'WONT_FIX';
-  const color = wontFix
-    ? 'var(--color-text-secondary)'
-    : type.tone === 'warning'
-      ? 'var(--color-warning-text)'
-      : toneColor(type.tone);
+  const color = wontFix ? 'var(--color-text-secondary)' : 'var(--color-text-primary)';
   return (
     <tr
       data-problem-id={p.id}
@@ -138,7 +118,7 @@ const ShortRow = memo(function ShortRow({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td className={cx(follower && styles.follower)}>
+      <td className={cx(follower && styles.shortFollower)}>
         <span className={styles.shortBody}>
           <span className={styles.shortIcon} style={{ color }} title={type.long}>
             <Icon name={type.icon} />
@@ -152,14 +132,16 @@ const ShortRow = memo(function ShortRow({
             >
               {p.title}
             </Link>
-            {follower || p.endpoint ? (
-              <span className={styles.shortEndpoint}>{follower ? 'Same cause as above' : p.endpoint}</span>
+            {follower ? (
+              <span className="visually-hidden">Same cause as above</span>
+            ) : p.endpoint ? (
+              <span className={styles.shortEndpoint}>{p.endpoint}</span>
             ) : null}
             {showStatus && p.status !== 'OPEN' ? (
-              <span className={styles.shortEndpoint}>{wontFix ? "Won't fix" : 'No longer found'}</span>
+              <span className={styles.shortEndpoint}>{wontFix ? 'Rejected' : 'Fixed'}</span>
             ) : null}
           </span>
-          {p.measure ? (
+          {p.measure && !follower ? (
             <span className={styles.shortValue} style={{ color }}>
               <MeasureValue measure={p.measure} />
             </span>
@@ -181,7 +163,7 @@ export function ProblemsTable({
   hrefFor,
   onOpen,
   onSort,
-  periodLabel,
+  fixFor,
 }: Props) {
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLTableRowElement>, id: number) => {
@@ -206,6 +188,7 @@ export function ProblemsTable({
     href: hrefFor(p.id),
     onOpen,
     onKey,
+    fix: fixFor?.(p),
   }));
 
   if (compact)
@@ -231,16 +214,9 @@ export function ProblemsTable({
       <thead>
         <tr>
           <th scope="col">Problem</th>
-          <th scope="col" className={styles.placeCol}>
-            Place in code
+          <th scope="col" className={cx(tableStyles.num, styles.phoneHidden)}>
+            In one request
           </th>
-          <SortHeader
-            label={periodLabel ? `Calls, ${periodLabel}` : 'Calls'}
-            align="right"
-            active={sort === 'calls'}
-            direction={order}
-            onSort={() => onSort('calls')}
-          />
           <SortHeader
             label="Share of time"
             align="right"
@@ -248,6 +224,7 @@ export function ProblemsTable({
             direction={order}
             onSort={() => onSort('share')}
           />
+          <th scope="col">Fix</th>
           {showStatus ? <th scope="col">Status</th> : null}
         </tr>
       </thead>

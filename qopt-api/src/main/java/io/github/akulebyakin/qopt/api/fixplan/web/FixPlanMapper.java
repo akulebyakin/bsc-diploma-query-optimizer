@@ -5,6 +5,7 @@ import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck;
 import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestView;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.FixPlan;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.MergedPullRequest;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.PlannedFix;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.PullRequest;
 import io.github.akulebyakin.qopt.api.suggestion.web.SuggestionMapper;
@@ -17,20 +18,23 @@ final class FixPlanMapper {
 
     static FixPlan toPlan(FixPlanView view) {
         return new FixPlan(view.fixes().stream().map(FixPlanMapper::toFix).toList(), view.instructions(),
-                view.repository(), toPullRequest(view.pullRequest()));
+                view.repository(), view.applicationUrl(), toPullRequest(view.pullRequest()));
     }
 
     private static PullRequest toPullRequest(PullRequestView p) {
         return p == null ? null : new PullRequest(p.status(), p.failure(), p.checks(), p.number(), p.url(), p.startedAt(),
-                p.fixIds());
+                p.startedBy(), p.fixIds());
     }
 
     private static PlannedFix toFix(io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix fix) {
         return new PlannedFix(fix.id(), fix.problemId(), fix.problemTitle(), fix.title(),
                 fix.suggestion() == null ? null : SuggestionMapper.toSummary(fix.suggestion().summary()), fix.step(),
                 fix.change(), fix.endpoint(), fix.placeInCode(),
-                fix.suggestion() == null ? null : fix.suggestion().runningVerificationId(), fix.addedAt(), fix.codeChangedAt(),
-                toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result());
+                fix.suggestion() == null ? null : fix.suggestion().runningVerificationId(), fix.addedAt(),
+                fix.codeChangedAt(), fix.codeChangedBy(), fix.restartedAt(), fix.mergedPull() == null ? null
+                        : new MergedPullRequest(fix.mergedPull().number(), fix.mergedPull().url()), fix.fixedAt(),
+                toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result(),
+                fix.live().seen(), fix.live().needed());
     }
 
     private static EndpointLoad toLoad(LiveCheck.Load load) {

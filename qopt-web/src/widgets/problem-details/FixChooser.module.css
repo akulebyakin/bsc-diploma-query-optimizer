@@ -1,0 +1,250 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  min-width: 0;
+}
+
+.block > h2,
+.block > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: 600 1rem/1.5rem var(--font-sans);
+}
+
+.fixes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+.fix {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+.on {
+  border-color: var(--color-action-primary);
+  background: var(--color-bg-subtle);
+}
+
+.fix > :not(label) {
+  max-width: 100%;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: 600 0.9375rem/1.375rem var(--font-sans);
+}
+
+.title input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-action-primary);
+}
+
+.advice {
+  margin: 0;
+}
+
+.test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--spacing-12);
+}
+
+.label,
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.result {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.result svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.good,
+.good svg {
+  color: var(--color-success-text);
+}
+
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-16);
+}
+
+.pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+  padding: var(--spacing-12) var(--spacing-16);
+  border-radius: var(--radius-card);
+}
+
+.state > span:first-child > svg {
+  display: inline-block;
+}
+
+.state > span:first-child {
+  flex: 1 1 14rem;
+}
+
+.state > span > svg {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.375rem;
+  vertical-align: -0.1875rem;
+  color: var(--color-success-text);
+}
+
+.yes {
+  background: var(--color-success-bg);
+}
+
+.no {
+  background: var(--color-neutral-bg);
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8rem;
+  align-items: center;
+  gap: var(--spacing-16);
+  min-height: 3rem;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.where {
+  text-align: right;
+}
+
+@media (--mobile-only) {
+  .parts li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--spacing-8) 0;
+  }
+
+  .parts .muted {
+    display: none;
+  }
+}
+
+.fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-success-strong);
+  border-radius: var(--radius-card);
+}
+
+.fixed h2 svg,
+.fixed h3 svg {
+  color: var(--color-success-text);
+}
+
+.big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: 600 1.75rem/2.25rem var(--font-sans);
+}
+
+.big s {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.big b {
+  color: var(--color-success-text);
+}
+
+.big span {
+  color: var(--color-text-secondary);
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.how {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fixed h2,
+.fixed h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.when,
+.when a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem var(--spacing-12);
+}
+
+.when a {
+  gap: 0.375rem;
+}
+
+/* 44 px targets on touch screens (ADR 0014) */
+@media (--touch) {
+  label.title:has(input),
+  .test a,
+  .linkButton,
+  .parts a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

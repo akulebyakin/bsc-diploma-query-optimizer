@@ -18,6 +18,8 @@ public record PullRequest(
         @Schema(types = {"string", "null"}, format = "uri", description = "The pull request, or the workflow run "
                 + "before there is one") String url,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant startedAt,
+        @Schema(types = {"string", "null"}, description = "Masked name; null = the account was deleted")
+        String startedBy,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Long> fixIds) {
 
     public PullRequest {

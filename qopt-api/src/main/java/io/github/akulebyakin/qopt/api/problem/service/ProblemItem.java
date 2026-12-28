@@ -14,13 +14,18 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param leadProblemId the finding closest to the cause of the same query or the same missing index; the own id for a finding that leads
  * @param measure       how large the problem is (ADR 0081); null when its type has no such number
  * @param activity executions of the problem's statement per part of the window, oldest first (ADR 0062)
+ * @param wontFix  why the team will not fix it (ADR 0099); null without the mark
  */
 public record ProblemItem(long id, ProblemType type, ProblemStatus status, String title, String summary,
         String endpoint, String placeInCode, long calls, Double shareOfTime, double totalDurationMs,
         Instant lastDetectedAt, long leadProblemId, ProblemMeasure measure,
-        List<Integer> activity) {
+        List<Integer> activity, WontFix wontFix) {
 
     public ProblemItem {
         activity = List.copyOf(activity);
+    }
+
+    /** @param markedBy masked name, null after the account was deleted */
+    public record WontFix(String reason, Instant markedAt, String markedBy) {
     }
 }

@@ -12,10 +12,10 @@ import { renderApp } from '@/test/render';
 describe('App routing and guards (UX spec 3.3, 3.4)', () => {
   it('sends a guest to sign in and returns to the page asked for after sign-in', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/verifications');
+    renderApp('/projects/1/fix-plan');
     expect(await screen.findByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/sign-in');
-    expect(new URLSearchParams(window.location.search).get('next')).toBe('/projects/1/verifications');
+    expect(new URLSearchParams(window.location.search).get('next')).toBe('/projects/1/fix-plan');
 
     // The demo stand-in for the Keycloak login page (ADR 0019).
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -24,8 +24,8 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     await user.type(screen.getByLabelText('Password'), 'demo');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Verifications' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/projects/1/verifications');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fix plan' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/projects/1/fix-plan');
     expect(sessionStorage.getItem('qopt.signIn.next')).toBeNull();
   });
 
@@ -68,21 +68,21 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
 
     it('leads to the Keycloak authorization address and keeps the page asked for', async () => {
       setIdentityGateway(serverIdentity);
-      renderApp('/projects/1/verifications');
+      renderApp('/projects/1/fix-plan');
       const link = await screen.findByRole('link', { name: 'Sign in' });
       expect(link).toHaveAttribute('href', SIGN_IN_URL);
       // A full page load: React Router leaves it to the browser (reloadDocument), jsdom does not navigate.
       link.addEventListener('click', (e) => e.preventDefault());
       await userEvent.setup().click(link);
-      expect(sessionStorage.getItem('qopt.signIn.next')).toBe('/projects/1/verifications');
+      expect(sessionStorage.getItem('qopt.signIn.next')).toBe('/projects/1/fix-plan');
     });
 
     it('opens the saved page when the browser comes back signed in', async () => {
       setIdentityGateway(serverIdentity);
-      sessionStorage.setItem('qopt.signIn.next', '/projects/2/verifications');
+      sessionStorage.setItem('qopt.signIn.next', '/projects/2/fix-plan');
       renderApp('/', { as: 'developer@example.org' });
-      expect(await screen.findByRole('heading', { level: 1, name: 'Verifications' })).toBeInTheDocument();
-      expect(window.location.pathname).toBe('/projects/2/verifications');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Fix plan' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/projects/2/fix-plan');
       expect(sessionStorage.getItem('qopt.signIn.next')).toBeNull();
     });
 
@@ -203,8 +203,8 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
 
 describe('App: global handling of failed API calls (UX spec section 7)', () => {
   it('ends the session on 401 and shows I-02 on the sign-in page', async () => {
-    renderApp('/projects/1/suggestions', { as: 'developer@example.org' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Suggestions' })).toBeInTheDocument();
+    renderApp('/projects/1/fix-plan', { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fix plan' })).toBeInTheDocument();
     // The menu's counts have already loaded the problems (ADR 0061), so the first call only the Problems page makes,
     // its endpoint list, returns 401.
     server.use(
@@ -306,13 +306,13 @@ describe('App shell', () => {
 
   it('switches the project and keeps the section', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/verifications', { as: 'developer@example.org' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Verifications' })).toBeInTheDocument();
+    renderApp('/projects/1/fix-plan', { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fix plan' })).toBeInTheDocument();
     const switcher = screen.getByRole('button', { name: /Project/ });
     await waitFor(() => expect(switcher).toHaveTextContent('Spring PetClinic'));
     await user.click(switcher);
     await user.click(screen.getByRole('link', { name: 'Visits Service' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/projects/2/verifications'));
+    await waitFor(() => expect(window.location.pathname).toBe('/projects/2/fix-plan'));
     expect(localStorage.getItem('qopt.lastProject')).toBe('2');
   });
 
@@ -332,7 +332,7 @@ describe('App shell', () => {
         within(tabs)
           .getAllByRole('link')
           .map((a) => a.getAttribute('aria-label')),
-      ).toEqual(['Problems', 'Fix plan', 'Suggestions', 'Verifications', 'Versions', 'Project settings']);
+      ).toEqual(['Problems', 'Fix plan', 'Live', 'Versions', 'Project settings']);
       expect(within(tabs).getByRole('link', { name: 'Problems' })).toHaveAttribute('aria-current', 'page');
       expect(screen.queryByRole('complementary', { name: 'Main menu' })).not.toBeInTheDocument();
     });

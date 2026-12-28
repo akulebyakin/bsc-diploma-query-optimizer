@@ -206,7 +206,8 @@ test('the N+1 suggestion written by the worker opens and can be verified', async
   const details = ProblemDetails.fullPage(page);
   await expect(details.title).toBeVisible();
   await expect(details.root).toContainText('@BatchSize(size = 32) on pets -> visits.pet_id');
-  await details.verify.click();
+  await expect(details.addToPlan).toBeVisible();
+  await page.goto(`/projects/${project.id}/suggestions/${suggestionId}/verify`);
   await expect(new VerifyPage(page).heading).toBeVisible();
 });
 
@@ -224,7 +225,11 @@ test('a verification of the index suggestion reaches a final status', async () =
   await page.goto(`/projects/${project.id}/problems/${count!.id}?view=full`);
   const problem = ProblemDetails.fullPage(page);
   await expect(problem.title).toBeVisible();
-  await problem.verify.click();
+  await expect(problem.testNow).toBeVisible();
+  const suggestion = (
+    await api.get<ProblemDetail & { suggestions: { id: number }[] }>(`/problems/${count!.id}`)
+  ).suggestions[0];
+  await page.goto(`/projects/${project.id}/suggestions/${suggestion.id}/verify`);
 
   const verify = new VerifyPage(page);
   await expect(verify.heading).toBeVisible();

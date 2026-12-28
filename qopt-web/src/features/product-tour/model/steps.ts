@@ -1,8 +1,7 @@
 import { paths } from '@/shared/config/routes';
 
 /** Value of the `data-tour` attribute that marks what a step points at. */
-export type TourTarget =
-  'project' | 'problems' | 'suggestions' | 'verifications' | 'settings' | 'admin' | 'account';
+export type TourTarget = 'project' | 'problems' | 'fix-plan' | 'settings' | 'admin' | 'account';
 
 export interface TourStep {
   id: string;
@@ -53,21 +52,15 @@ export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {
       title: 'Problems',
       text:
         'Queries that cost the most time: N+1 queries, full table scans and other patterns. Open one to see ' +
-        'where it comes from in the code and to ask the AI assistant.',
+        'where it comes from in the code and to choose a fix.',
     },
     {
-      id: 'suggestions',
-      target: 'suggestions',
-      title: 'Suggestions',
-      text: 'Proposed fixes, such as an index or a fetch join. A tech lead accepts or rejects each one.',
-    },
-    {
-      id: 'verifications',
-      target: 'verifications',
-      title: 'Verifications',
+      id: 'fix-plan',
+      target: 'fix-plan',
+      title: 'Fix plan',
       text:
-        'Checks of a fix: the recorded queries are replayed on a database copy before and after the change, ' +
-        'and the measured difference decides.',
+        'The fixes you chose. Each one is tested on a copy of your database, goes into your code and is then checked ' +
+        'in the running application.',
     },
     {
       id: 'connect',

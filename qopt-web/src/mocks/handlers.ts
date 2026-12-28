@@ -22,6 +22,7 @@ import type {
   Profile,
   ProfileUpdate,
   AddPlannedFixRequest,
+  ApplicationUrlRequest,
   CodeChangedRequest,
   CodePlace,
   ConnectRepositoryRequest,
@@ -349,6 +350,8 @@ function toFixPlan(projectId: number): FixPlan {
       const step = stepOf(s, item.codeChangedAt);
       const calls = p.nPlusOne?.repeated ?? 1;
       const before = { requests: 40, queriesPerRequest: calls + 3, problemQueriesPerRequest: calls };
+      const age = item.codeChangedAt ? Date.now() - Date.parse(item.codeChangedAt) : 0;
+      const needed = s?.kind === 'CREATE_INDEX' ? 5 : 1;
       const time = { before: s?.beforeMedianMs ?? 9.6, after: s?.afterMedianMs ?? 1.2 };
       return [
         {
@@ -364,6 +367,10 @@ function toFixPlan(projectId: number): FixPlan {
           runningVerificationId: s?.runningVerificationId ?? null,
           addedAt: item.addedAt,
           codeChangedAt: item.codeChangedAt,
+          codeChangedBy: item.codeChangedBy ?? null,
+          restartedAt: age > 2000 ? item.codeChangedAt : null,
+          mergedPullRequest: item.mergedPullRequest ?? null,
+          fixedAt: step === 'DONE' ? item.codeChangedAt : null,
           before: {
             ...before,
             problemQueryMs: time.before,
@@ -379,6 +386,8 @@ function toFixPlan(projectId: number): FixPlan {
                 }
               : null,
           live: step === 'DONE' ? 'WORKS' : 'WAITING',
+          liveSeen: step === 'DONE' ? 12 : age > 2000 ? Math.floor(needed / 2) : 0,
+          liveNeeded: needed,
         },
       ];
     });
@@ -392,6 +401,7 @@ function toFixPlan(projectId: number): FixPlan {
         ].join('\n')
       : null,
     repository: db.repositories[projectId]?.repository ?? null,
+    applicationUrl: db.applicationUrls[projectId] ?? null,
     pullRequest: pullRequestOf(projectId),
   };
 }
@@ -428,7 +438,13 @@ function movePullRequest(projectId: number) {
   else if (pr.checks === 'RUNNING') pr.checks = 'PASSED';
   else {
     pr.status = 'MERGED';
-    for (const x of db.fixPlan) if (pr.fixIds.includes(x.id)) x.codeChangedAt = new Date().toISOString();
+    for (const x of db.fixPlan)
+      if (pr.fixIds.includes(x.id))
+        Object.assign(x, {
+          codeChangedAt: new Date().toISOString(),
+          codeChangedBy: pr.startedBy,
+          mergedPullRequest: { number: pr.number, url: pr.url },
+        });
   }
 }
 
@@ -438,7 +454,7 @@ function stepOf(s: Suggestion | undefined, codeChangedAt: string | null): Planne
   if (s.runningVerificationId) return 'TESTING';
   if (s.status === 'ACCEPTED') return 'CHANGE_CODE';
   if (s.status === 'REJECTED') return 'REJECTED';
-  if (s.verdict) return s.verdict === 'IMPROVES' ? 'ACCEPT' : 'NO_EFFECT';
+  if (s.verdict) return s.verdict === 'IMPROVES' ? 'CHANGE_CODE' : 'NO_EFFECT';
   return s.changesData ? 'CANNOT_TEST' : 'TEST';
 }
 
@@ -1077,7 +1093,13 @@ export const handlers = [
     const period: keyof typeof periodMinutes = raw === '7d' || raw === '30d' ? raw : '24h';
     const since = Date.now() - periodMinutes[period] * 60_000;
     const items: ProblemSummary[] = db.problems
-      .filter((x) => x.projectId === projectId && new Date(x.lastDetectedAt).getTime() >= since)
+      .filter(
+        (x) =>
+          x.projectId === projectId &&
+          (x.status !== 'OPEN' ||
+            db.fixPlan.some((f) => f.problemId === x.id) ||
+            new Date(x.lastDetectedAt).getTime() >= since),
+      )
       .map(
         ({
           id,
@@ -1092,6 +1114,7 @@ export const handlers = [
           shareOfTime,
           totalDurationMs,
           lastDetectedAt,
+          wontFix,
         }) => ({
           id,
           type,
@@ -1105,6 +1128,7 @@ export const handlers = [
           shareOfTime,
           totalDurationMs,
           lastDetectedAt,
+          wontFix,
           // The demo has one finding per query.
           leadProblemId: id,
           activity: activityOf(id, calls * (BUCKETS[period] === 24 ? 1 : BUCKETS[period]), BUCKETS[period]),
@@ -1167,6 +1191,7 @@ export const handlers = [
       });
     if (p.status === 'OPEN') countOpen(p.projectId, -1);
     p.status = 'WONT_FIX';
+    db.fixPlan = db.fixPlan.filter((x) => x.problemId !== p.id || x.codeChangedAt);
     p.wontFix = { reason, markedAt: new Date().toISOString(), markedBy: g.user.displayName };
     return HttpResponse.json(toProblemDetail(p));
   }),
@@ -1314,6 +1339,27 @@ export const handlers = [
     db.fixPlan = db.fixPlan.filter((x) => x.id !== Number(params.fixId));
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
+  http.delete(api('/projects/:projectId/fix-plan/fixes/:fixId/code-changed'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    for (const x of db.fixPlan)
+      if (x.id === Number(params.fixId))
+        Object.assign(x, { codeChangedAt: null, codeChangedBy: null, mergedPullRequest: null });
+    return HttpResponse.json(toFixPlan(Number(params.projectId)));
+  }),
+  http.put(api('/projects/:projectId/fix-plan/application-url'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const { applicationUrl } = (await request.json()) as ApplicationUrlRequest;
+    if (applicationUrl && !/^https?:\/\/\S+$/.test(applicationUrl))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    db.applicationUrls[Number(params.projectId)] = applicationUrl?.replace(/\/+$/, '') ?? null;
+    return HttpResponse.json(toFixPlan(Number(params.projectId)));
+  }),
   http.post(api('/projects/:projectId/fix-plan/code-changed'), async ({ params, request }) => {
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
@@ -1321,11 +1367,13 @@ export const handlers = [
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const { fixIds } = (await request.json()) as CodeChangedRequest;
     const ready = toFixPlan(Number(params.projectId))
-      .fixes.filter((f) => f.suggestion?.status === 'ACCEPTED' || f.step === 'CANNOT_TEST')
+      .fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST')
       .map((f) => f.id);
     if (!fixIds.length || fixIds.some((id) => !ready.includes(id)))
       return problem(422, { code: 'VALIDATION_FAILED' });
-    for (const x of db.fixPlan) if (fixIds.includes(x.id)) x.codeChangedAt = new Date().toISOString();
+    for (const x of db.fixPlan)
+      if (fixIds.includes(x.id))
+        Object.assign(x, { codeChangedAt: new Date().toISOString(), codeChangedBy: g.user.displayName });
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
   http.post(api('/projects/:projectId/fix-plan/pull-request'), async ({ params, request }) => {
@@ -1352,6 +1400,7 @@ export const handlers = [
           number: null,
           url: `https://github.com/${repository}/actions/runs/1`,
           startedAt: new Date().toISOString(),
+          startedBy: g.user.displayName,
           fixIds,
         },
       };
