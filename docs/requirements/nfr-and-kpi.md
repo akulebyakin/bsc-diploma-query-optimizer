@@ -8,7 +8,7 @@ All values are **proposals** to be checked in a pilot. KPI2 and KPI3 definitions
 | KPI1 | Detection quality: precision TP/(TP+FP), recall TP/(TP+FN) of detected inefficient statements | B1 manual top 10 | Recall >= 0.90, precision >= 0.80, F1 above B1 | Exp.1: 3 apps, >= 30 injected defects |
 | KPI2 | Median speedup of accepted recommendations; speedup of one recommendation = geometric mean run time before / after (>= 10 runs per variant, 95% Welch interval on log times, ADR 0006) | B2, B3 without verification | Median >= 2x (reference: 2x median for manual fixes in Rails, another stack [Yang ICSE18]) | Exp.2 |
 | KPI3 | Harmful share: recommended changes that are harmful in an independent replay (95% CI lower bound of the after/before ratio of geometric means > 1.05, ADR 0006) / all shown | B2, B3 without verification | <= 5% for the platform | Exp.3, independent replay with new runs |
-| KPI4 | Time to locate code: median minutes from slow endpoint to naming class and method of the main offending statement | Manual with logs and pg_stat_statements | At least 50% shorter | Task test, >= 5 developers |
+| KPI4 | Finding the code: developers find the class and method behind a slow request with the platform, and rate its usability | Manual search with logs and pg_stat_statements (not measured) | >= 4 of 5 developers find the code without help; SUS >= 68 | Usability test, 5 developers, tasks T1-T5 (owner, 2026-12-27: no comparison without the platform) |
 
 ## NFR
 | ID | Category | Requirement | Indicator and value | Method |
