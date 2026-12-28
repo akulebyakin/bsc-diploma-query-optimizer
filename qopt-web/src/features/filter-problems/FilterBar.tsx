@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { hasActiveFilters, problemTypes, problemTypeValues, type ProblemFilters } from '@/entities/problem';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  defaultProblemFilters,
+  hasActiveFilters,
+  problemTypes,
+  problemTypeValues,
+  type ProblemFilters,
+} from '@/entities/problem';
 import { Button, FilterSelect, Icon } from '@/shared/ui';
 import styles from './FilterBar.module.css';
 
@@ -8,16 +14,23 @@ interface Props {
   endpoints: string[];
   onChange: (patch: Partial<ProblemFilters>) => void;
   onClear: () => void;
+  /** The status tabs, first in the row. */
+  start?: ReactNode;
   /** Shown at the end of the row, e.g. "Explain the top problem" (ADR 0061). */
   end?: ReactNode;
 }
 
-/**
- * SCR-05 filter bar: search, Endpoint, Type, Period, and "Clear filters" when any is set. Status sits in the page
- * header (StatusTabs). On a narrow bar the selects form one row that scrolls sideways.
- */
-export function FilterBar({ filters, endpoints, onChange, onClear, end }: Props) {
+const PERIODS = [
+  { value: '24h', label: '24 hours' },
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+];
+
+/** One row above the data: status tabs, search and "Filters", which opens the selects over the page. */
+export function FilterBar({ filters, endpoints, onChange, onClear, start, end }: Props) {
   const [q, setQ] = useState(filters.q);
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => setQ(filters.q), [filters.q]);
   // Search updates the address 250 ms after the last key, so every key press does not add work.
   useEffect(() => {
@@ -25,46 +38,105 @@ export function FilterBar({ filters, endpoints, onChange, onClear, end }: Props)
     const timer = window.setTimeout(() => onChange({ q }), 250);
     return () => window.clearTimeout(timer);
   }, [q, filters.q, onChange]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      menu.current?.querySelector('button')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  const active = [
+    filters.endpoint ? { key: 'endpoint', label: filters.endpoint, reset: { endpoint: '' } } : null,
+    filters.type !== 'ALL'
+      ? { key: 'type', label: problemTypes[filters.type].long, reset: { type: 'ALL' as const } }
+      : null,
+    filters.period !== defaultProblemFilters.period
+      ? {
+          key: 'period',
+          label: PERIODS.find((p) => p.value === filters.period)?.label ?? '',
+          reset: { period: defaultProblemFilters.period },
+        }
+      : null,
+  ].filter((f) => f !== null);
 
   return (
     <div className={styles.bar} role="group" aria-label="Filters">
+      {start}
       <label className={styles.search}>
         <Icon name="search" />
         <span className="visually-hidden">Search problems</span>
         <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      <div className={styles.selects}>
-        <FilterSelect
-          label="Endpoint"
-          value={filters.endpoint}
-          options={[{ value: '', label: 'All' }, ...endpoints.map((e) => ({ value: e, label: e }))]}
-          onChange={(endpoint) => onChange({ endpoint })}
-        />
-        <FilterSelect
-          label="Type"
-          value={filters.type}
-          options={[
-            { value: 'ALL', label: 'All' },
-            ...problemTypeValues.map((t) => ({ value: t, label: problemTypes[t].long })),
-          ]}
-          onChange={(type) => onChange({ type: type as ProblemFilters['type'] })}
-        />
-        <FilterSelect
-          label="Period"
-          value={filters.period}
-          options={[
-            { value: '24h', label: '24 hours' },
-            { value: '7d', label: '7 days' },
-            { value: '30d', label: '30 days' },
-          ]}
-          onChange={(period) => onChange({ period: period as ProblemFilters['period'] })}
-        />
-        {hasActiveFilters(filters) ? (
-          <Button variant="ghost" onClick={onClear}>
-            Clear filters
-          </Button>
+      <div className={styles.menu} ref={menu}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls="problem-filters"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <Icon name="sliders-horizontal" />
+          <span className={styles.toggleText}>Filters</span>
+          {active.length ? <span className={styles.count}>{active.length}</span> : null}
+        </button>
+        {open ? (
+          <div id="problem-filters" className={styles.panel}>
+            <FilterSelect
+              label="Endpoint"
+              value={filters.endpoint}
+              options={[{ value: '', label: 'All' }, ...endpoints.map((e) => ({ value: e, label: e }))]}
+              onChange={(endpoint) => onChange({ endpoint })}
+            />
+            <FilterSelect
+              label="Type"
+              value={filters.type}
+              options={[
+                { value: 'ALL', label: 'All' },
+                ...problemTypeValues.map((t) => ({ value: t, label: problemTypes[t].long })),
+              ]}
+              onChange={(type) => onChange({ type: type as ProblemFilters['type'] })}
+            />
+            <FilterSelect
+              label="Period"
+              value={filters.period}
+              options={PERIODS}
+              onChange={(period) => onChange({ period: period as ProblemFilters['period'] })}
+            />
+            {hasActiveFilters(filters) ? (
+              <Button variant="ghost" onClick={onClear}>
+                Clear filters
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
+      {active.length ? (
+        <div className={styles.chips}>
+          {active.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={styles.chip}
+              aria-label={`Remove filter ${f.label}`}
+              onClick={() => onChange(f.reset)}
+            >
+              <span>{f.label}</span>
+              <Icon name="x" />
+            </button>
+          ))}
+        </div>
+      ) : null}
       {end ? <div className={styles.end}>{end}</div> : null}
     </div>
   );

@@ -199,38 +199,25 @@ export function ProblemsPage() {
   );
   return (
     <>
-      <PageHeader
-        title="Problems"
-        meta={state && !paneOpen ? <ConnectionBadge state={state} to={paths.live(projectId)} /> : undefined}
-        subtitle={
-          paneOpen
-            ? data
-              ? `${visible.length} ${LISTED[filters.status]}, ${PERIOD_SHORT[filters.period]}`
-              : undefined
-            : [project.data?.name, PERIOD_SHORT[filters.period]].filter(Boolean).join(' · ')
-        }
-        actions={
-          paneOpen ? (
-            <Button
-              className={styles.filters}
-              aria-expanded={filtersOpen}
-              aria-controls="problem-filters"
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              Filters
-            </Button>
-          ) : (
-            statusTabs
-          )
-        }
-      />
-      {phone ? (
-        <Link to={paths.problemTypes} className={styles.types}>
-          <Icon name="list" />
-          Problem types
-          <Icon name="chevron-right" />
-        </Link>
-      ) : null}
+      <header className={styles.head}>
+        <h1 tabIndex={-1} data-page-title>
+          Problems
+        </h1>
+        {phone ? (
+          <Link to={paths.problemTypes} className={styles.types}>
+            Problem types
+            <Icon name="chevron-right" />
+          </Link>
+        ) : null}
+        <FilterBar
+          filters={filters}
+          endpoints={endpoints.data ?? []}
+          onChange={update}
+          onClear={clear}
+          start={statusTabs}
+          end={data?.hasQueries && !paneOpen ? <ExplainTopButton onExplainTop={explainTop} /> : null}
+        />
+      </header>
       <ConnectionBanner projectId={projectId} connection={connection.data} />
       {data && !paneOpen ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
       {data?.hasQueries && !paneOpen ? (
@@ -243,18 +230,6 @@ export function ProblemsPage() {
       ) : null}
       {problems.isError && data ? (
         <InlineError noun="problems" onRetry={() => void problems.refetch()} retrying={problems.isFetching} />
-      ) : null}
-      {showFilters ? (
-        <div id="problem-filters" className={styles.filterArea}>
-          {paneOpen ? statusTabs : null}
-          <FilterBar
-            filters={filters}
-            endpoints={endpoints.data ?? []}
-            onChange={update}
-            onClear={clear}
-            end={data?.hasQueries && !paneOpen ? <ExplainTopButton onExplainTop={explainTop} /> : null}
-          />
-        </div>
       ) : null}
       <div
         className={paneOpen ? styles.withPane : undefined}

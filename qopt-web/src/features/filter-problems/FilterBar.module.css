@@ -1,9 +1,13 @@
 .bar {
-  container: filters / inline-size;
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   align-items: center;
   gap: var(--spacing-8);
+  min-width: 0;
+}
+
+.bar > fieldset {
+  flex: none;
 }
 
 .search {
@@ -16,13 +20,8 @@
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   color: var(--color-text-secondary);
-  flex: 1 1 13.75rem;
-  max-width: 18.75rem;
-  min-width: min(13.75rem, 100%);
-}
-
-.end {
-  margin-left: auto;
+  flex: 0 1000 13.75rem;
+  min-width: 5rem;
 }
 
 .search:focus-within {
@@ -32,6 +31,7 @@
 
 .search input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   border: 0;
   background: transparent;
@@ -39,44 +39,140 @@
   color: var(--color-text-primary);
 }
 
-.selects {
-  display: flex;
-  flex-wrap: wrap;
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.toggle {
+  display: inline-flex;
   align-items: center;
   gap: var(--spacing-8);
+  height: var(--size-button-default);
+  padding: 0 var(--spacing-12);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--type-body-strong);
+  cursor: pointer;
 }
 
-@container filters (width < 36rem) {
+.toggle[aria-expanded='true'] {
+  background: var(--color-bg-subtle);
+}
+
+.count {
+  display: grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.625rem;
+  background: var(--color-indicator);
+  color: var(--color-bg-surface);
+  font: 600 0.75rem/1 var(--font-sans);
+}
+
+/* Over the page, so the data does not move when the filters open. */
+.panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--spacing-8));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  width: 18rem;
+  padding: var(--spacing-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 35%);
+}
+
+.panel > div {
+  justify-content: space-between;
+}
+
+.chips {
+  display: flex;
+  gap: var(--spacing-8);
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  min-width: 0;
+  height: var(--size-button-default);
+  padding: 0 var(--spacing-8) 0 var(--spacing-12);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.end {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Beside "Explain the top problem" the chips need a wide screen; the count on the button stays. */
+@media (width < 90rem) {
+  .chips:has(~ .end) {
+    display: none;
+  }
+}
+
+/* Only the star of "Explain the top problem". */
+@media (width < 75rem) {
+  .end button {
+    width: 2.875rem;
+    height: 2.875rem;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+@media (--mobile-only) {
+  .bar {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+
+  .bar > fieldset {
+    flex: 1 0 100%;
+  }
+
   .search {
-    width: 100%;
-    max-width: none;
+    flex: 1;
   }
 
-  .end,
-  .end > * {
-    width: 100%;
+  .panel {
+    right: 0;
+    left: auto;
   }
 
-  /* Phone: one row of filters that scrolls sideways instead of two or three wrapped rows. */
-  .selects {
-    flex-wrap: nowrap;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .chips {
+    display: none;
   }
-
-  .selects > * {
-    flex: none;
-  }
-}
-
-/* The whole 44 px box is the input on touch screens, not only the line of text. */
-.search input {
-  align-self: stretch;
 }
 
 @media (--touch) {
-  .search {
+  .search,
+  .toggle,
+  .chip {
     height: auto;
     min-height: calc(var(--size-target-min) + 2px);
   }
