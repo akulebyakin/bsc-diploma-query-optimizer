@@ -49,6 +49,7 @@ function Bar({
 export function ResultHero({ result: r }: { result: VerificationResult }) {
   const v = verdicts[r.verdict];
   const { title, note } = headline(r);
+  const faster = r.verdict === 'IMPROVES';
   const before = r.measurements.filter((m) => m.variant === 'BEFORE');
   const after = r.measurements.filter((m) => m.variant === 'AFTER');
   const max =
@@ -60,16 +61,17 @@ export function ResultHero({ result: r }: { result: VerificationResult }) {
           <Icon name={v.icon} />
           {v.label}
         </span>
-        <p className={styles.headline}>{title}</p>
-        <div className={styles.note}>
-          <span>{note}</span>
+        <div className={styles.headRow}>
+          <p className={styles.headline}>{title}</p>
           <InfoTip>
+            {faster ? `${note}. ` : null}Tested on a copy, the production database was not touched.{' '}
             {v.sentence} The speedup compares the geometric means of {r.verification.repetitions} +{' '}
             {r.verification.repetitions} runs; the times are per request, and each run repeats the request{' '}
             {formatCount(r.conditions.requestsPerRun)} times. The true value lies in the 95% range with high
             probability. Less than 5% faster or slower counts as no meaningful effect.
           </InfoTip>
         </div>
+        {faster ? null : <span className={styles.note}>{note}</span>}
         {r.saving ? (
           <div className={styles.note}>
             <span>

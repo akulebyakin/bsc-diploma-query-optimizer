@@ -5,7 +5,7 @@ import { RegisterProjectDialog } from '@/features/register-project';
 import { E } from '@/shared/config/messages';
 import type { ProjectSummary } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { formatAgo, formatCount } from '@/shared/lib/format';
+import { formatCount } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import {
   Button,
@@ -72,9 +72,6 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
                 </td>
                 <td>
                   <ConnectionBadge state={p.connection} />
-                  {p.connection === 'SILENT' && p.lastDataAt ? (
-                    <span className={undefined}>{`, last data ${formatAgo(p.lastDataAt)}`}</span>
-                  ) : null}
                 </td>
                 <td className={tableStyles.num} data-label="Open problems">
                   {formatCount(p.openProblems)}

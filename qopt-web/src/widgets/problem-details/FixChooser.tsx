@@ -7,7 +7,7 @@ import { WontFixButton } from '@/features/wont-fix';
 import type { PlannedFix, ProblemDetail, Suggestion } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
-import { formatDate, formatMs } from '@/shared/lib/format';
+import { formatDate } from '@/shared/lib/format';
 import { Button, ButtonLink, CodeLine, Icon, InfoTip, type IconName } from '@/shared/ui';
 import { factText } from './model';
 import styles from './FixChooser.module.css';
@@ -53,8 +53,12 @@ export function FixChooser({
             return (
               <li key={x.id}>
                 <Link to={paths.problem(projectId, x.id)}>{x.title}</Link>
-                <span className={styles.muted}>{x.n} of {p.measure?.value} queries</span>
-                <span className={cx(styles.where, inPlan && styles.good)}>{inPlan ? stepName(inPlan) : 'To do'}</span>
+                <span className={styles.muted}>
+                  {x.n} of {p.measure?.value}
+                </span>
+                <span className={cx(styles.where, inPlan && styles.good)}>
+                  {inPlan ? stepName(inPlan) : 'To do'}
+                </span>
               </li>
             );
           })}
@@ -79,8 +83,10 @@ export function FixChooser({
       </Heading>
       <div className={styles.fixes} role={many && !locked ? 'radiogroup' : undefined} aria-label="Fixes">
         {shown.length === 0 ? (
-          <Row title="Change it by hand" test={<Test icon="monitor" text="Checked live after the change" />}>
-            <p className={styles.advice}>{factText(p, 'advice') ?? 'Work it out from the query and its place in the code.'}</p>
+          <Row title="Change it by hand" test={<Test icon="monitor" text="No test, checked live" />}>
+            <p className={styles.advice}>
+              {factText(p, 'advice') ?? 'Work it out from the query and its place in the code.'}
+            </p>
           </Row>
         ) : (
           shown.map((s) => (
@@ -99,9 +105,7 @@ export function FixChooser({
         <div className={cx(styles.state, styles.no)}>
           <span>
             <b>Rejected.</b> {p.wontFix.reason}{' '}
-            <span className={styles.muted}>
-              {p.wontFix.markedBy} · {formatDate(p.wontFix.markedAt)}
-            </span>
+            <InfoTip>{`${p.wontFix.markedBy}, ${formatDate(p.wontFix.markedAt)}`}</InfoTip>
           </span>
           <Button loading={clear.isPending} onClick={() => clear.mutate(undefined)}>
             Back to To do
@@ -111,7 +115,7 @@ export function FixChooser({
         <div className={cx(styles.state, styles.yes)}>
           <span>
             <Icon name="check" />
-            <b>In the plan.</b> {stepText(planned)}
+            <b>In the plan</b>
           </span>
           <span className={styles.pair}>
             <ButtonLink to={paths.fixPlan(projectId)} variant="primary">
@@ -123,13 +127,15 @@ export function FixChooser({
           </span>
         </div>
       ) : (
-        <Decision note={
+        <Decision
+          note={
             noGain
               ? 'The test showed no gain, so it cannot go into the plan.'
               : current && !current.verdict && !current.changesData
                 ? 'Tested automatically once it is in the plan.'
                 : undefined
-          }>
+          }
+        >
           <Button
             variant="primary"
             icon="list-checks"
@@ -154,7 +160,7 @@ function Decision({ children, note }: { children: ReactNode; note?: string }) {
   return (
     <div className={styles.decision}>
       <div className={styles.pair}>{children}</div>
-      {note ? <span className={styles.muted}>{note}</span> : null}
+      {note ? <InfoTip>{note}</InfoTip> : null}
     </div>
   );
 }
@@ -182,10 +188,19 @@ function Row({
   );
 }
 
-function Test({ icon, text, tone, children }: { icon: IconName; text: ReactNode; tone?: 'good' | 'bad'; children?: ReactNode }) {
+function Test({
+  icon,
+  text,
+  tone,
+  children,
+}: {
+  icon: IconName;
+  text: ReactNode;
+  tone?: 'good' | 'bad';
+  children?: ReactNode;
+}) {
   return (
     <div className={styles.test}>
-      <span className={styles.label}>Test</span>
       <span className={cx(styles.result, tone && styles[tone])}>
         <Icon name={icon} />
         {text}
@@ -196,7 +211,17 @@ function Test({ icon, text, tone, children }: { icon: IconName; text: ReactNode;
 }
 
 /** Always one line in the same place, whatever the type of the problem. */
-function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; projectId: number; noCopy: boolean; quiet: boolean }) {
+function TestOf({
+  fix: s,
+  projectId,
+  noCopy,
+  quiet,
+}: {
+  fix: Suggestion;
+  projectId: number;
+  noCopy: boolean;
+  quiet: boolean;
+}) {
   const [started, setStarted] = useState(false);
   if (started || localStorage.getItem('mockup.testing') === String(s.id)) return <TestProgress />;
   if (s.runningVerificationId)
@@ -206,10 +231,6 @@ function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; project
       </Test>
     );
   if (s.verdict && s.lastVerificationId) {
-    const times =
-      s.beforeMedianMs != null && s.afterMedianMs != null
-        ? `${formatMs(s.beforeMedianMs)} → ${formatMs(s.afterMedianMs)}`
-        : null;
     const good = s.verdict === 'IMPROVES';
     return (
       <Test
@@ -217,8 +238,13 @@ function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; project
         tone={good ? 'good' : undefined}
         text={
           <>
-            <b>{good ? `${s.speedup?.toFixed(1)}× faster` : s.verdict === 'DEGRADES' ? 'Slower' : 'No clear gain'}</b>
-            {times ? <span className={styles.muted}>{times}</span> : null}
+            <b>
+              {good
+                ? `${s.speedup?.toFixed(1)}× faster`
+                : s.verdict === 'DEGRADES'
+                  ? 'Slower'
+                  : 'No clear gain'}
+            </b>
           </>
         }
       >
@@ -226,7 +252,7 @@ function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; project
       </Test>
     );
   }
-  if (s.changesData) return <Test icon="monitor" text="Not possible on a copy, checked live after the change" />;
+  if (s.changesData) return <Test icon="monitor" text="No test, checked live" />;
   if (noCopy)
     return (
       <Test icon="circle" text="Needs a database copy">
@@ -263,6 +289,5 @@ export function pathStep(fix: PlannedFix | undefined): number {
   }
 }
 
-const stepName = (f: PlannedFix) => ['', 'To do', 'Testing', 'Change the code', 'Check live', 'Fixed'][pathStep(f)];
-const stepText = (f: PlannedFix) =>
-  ['', '', 'The test is running.', 'Next: change the code.', 'Next: check it live.', 'It works live.'][pathStep(f)];
+const stepName = (f: PlannedFix) =>
+  ['', 'To do', 'Testing', 'Change the code', 'Check live', 'Fixed'][pathStep(f)];

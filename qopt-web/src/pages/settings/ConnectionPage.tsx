@@ -77,12 +77,8 @@ export function ConnectionPage() {
             <NextStep
               turn="you"
               title={`Do the 3 steps below in ${name}`}
-              note={
-                <>
-                  Then open any of its pages. This page notices the first queries by itself.{' '}
-                  <span className="tabular">{`Waiting ${formatElapsed(waited)}.`}</span>
-                </>
-              }
+              fact={<span className="tabular">{`Waiting ${formatElapsed(waited)}`}</span>}
+              note="Then open any of its pages. This page notices the first queries by itself."
             />
           </>
         ) : connection.data ? (
@@ -90,14 +86,12 @@ export function ConnectionPage() {
             turn={connection.data.state === 'LIVE' || connection.data.state === 'IDLE' ? 'done' : 'you'}
             title={
               connection.data.state === 'SILENT'
-                ? `${name} stopped sending. Is it running?`
+                ? `${name} stopped sending. Start it and open any page`
                 : connection.data.state === 'REJECTED'
                   ? 'The application uses an old key'
                   : `${name} is connected`
             }
-            note={`Last data ${connection.data.lastDataAt ? formatAgo(connection.data.lastDataAt) : 'never'}.${
-              connection.data.state === 'SILENT' ? ' Start it and open any of its pages.' : ''
-            }`}
+            note={`Last data ${connection.data.lastDataAt ? formatAgo(connection.data.lastDataAt) : 'never'}.`}
           >
             {connection.data.state === 'SILENT' ? null : (
               <ButtonLink to={paths.problems(projectId)} variant="primary">

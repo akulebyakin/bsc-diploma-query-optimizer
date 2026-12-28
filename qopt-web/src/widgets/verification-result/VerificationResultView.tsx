@@ -150,10 +150,10 @@ export function VerificationResultView({
         <Banner tone="info">
           {I.I12} <Link to={paths.verify(projectId, merged)}>Open the current suggestion</Link>
         </Banner>
+      ) : r.verdict === 'IMPROVES' ? (
+        <PlanOrReject suggestion={r.suggestion} projectId={projectId} />
       ) : (
-        r.verdict === 'IMPROVES' ? (
-          <PlanOrReject suggestion={r.suggestion} projectId={projectId} />
-        ) : <DecisionPanel
+        <DecisionPanel
           suggestion={r.suggestion}
           verdict={r.verdict}
           next={
@@ -198,16 +198,18 @@ export function VerificationResultView({
           },
         ]}
       />
-      <p className={styles.safety}>
-        <Icon name="shield-check" />
-        Tested on a copy. The production database was not touched.
-      </p>
     </div>
   );
 }
 
 /** PROTOTYPE: the same pair as on the problem, so the decision is one thing in two places. */
-function PlanOrReject({ suggestion: s, projectId }: { suggestion: VerificationResult['suggestion']; projectId: number }) {
+function PlanOrReject({
+  suggestion: s,
+  projectId,
+}: {
+  suggestion: VerificationResult['suggestion'];
+  projectId: number;
+}) {
   const problem = useProblem(s.problemId).data;
   const add = useAddPlannedFix(projectId);
   const planned = useFixPlan(projectId).data?.fixes.some((f) => f.suggestion?.id === s.id);

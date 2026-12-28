@@ -3,7 +3,7 @@ import { useConnection, useMembers, useProject, useProjectId, useRepository } fr
 import { useSnapshots } from '@/entities/snapshot';
 import { paths } from '@/shared/config/routes';
 import { formatDate } from '@/shared/lib/format';
-import { ButtonLink, Chip, NextStep, PageHeader } from '@/shared/ui';
+import { ButtonLink, Chip, InfoTip, PageHeader } from '@/shared/ui';
 import styles from './Settings.module.css';
 
 /** PROTOTYPE: what is set up, what is missing, and the one thing to do next. */
@@ -54,34 +54,25 @@ export function SettingsPage() {
   const next = rows.find((r) => !r.done);
   return (
     <>
-      <PageHeader title="Project settings" subtitle={project.name} />
-      {next ? (
-        <NextStep label="Next" title={next.act} note={next.why}>
-          <ButtonLink variant="primary" to={next.to}>
-            {next.act}
-          </ButtonLink>
-        </NextStep>
-      ) : (
-        <NextStep turn="done" title="Everything is set up">
-          <ButtonLink variant="primary" to={paths.problems(id)}>
-            Open problems
-          </ButtonLink>
-        </NextStep>
-      )}
+      <PageHeader title="Project settings" />
       <ul className={styles.rows}>
         {rows.map((r) => (
           <li key={r.name}>
             <div className={styles.rowText}>
               <b>{r.name}</b>
-              <span>{r.why}</span>
+              <InfoTip>{r.why}</InfoTip>
             </div>
             <Chip
               label={r.state}
               tone={r.done ? 'success' : 'neutral'}
               icon={r.done ? 'circle-check' : 'circle'}
             />
-            <ButtonLink to={r.to} aria-label={`Open ${r.name}`}>
-              Open
+            <ButtonLink
+              to={r.to}
+              variant={r === next ? 'primary' : 'secondary'}
+              aria-label={r === next ? undefined : `Open ${r.name}`}
+            >
+              {r === next ? r.act : 'Open'}
             </ButtonLink>
           </li>
         ))}

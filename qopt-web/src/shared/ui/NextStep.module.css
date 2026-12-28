@@ -29,14 +29,15 @@
   overflow-wrap: anywhere;
 }
 
-.text p,
-.label {
-  margin: 0;
-  color: var(--color-text-secondary);
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-4) var(--spacing-8);
 }
 
-.label {
-  font: var(--type-caption);
+.fact {
+  font-weight: 600;
 }
 
 .actions {

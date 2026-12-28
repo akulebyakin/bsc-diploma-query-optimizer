@@ -1,17 +1,15 @@
 import type { PlannedFix } from '@/shared/api';
 import { InfoTip } from '@/shared/ui';
-import { count, endpointQueries, round } from './model';
+import { endpointQueries, round } from './model';
 import styles from './FixPlanPage.module.css';
 
 interface Row {
   key: string;
   endpoint: string;
-  what: string;
   before: number;
   after: number | null;
   max: number;
   unit: string;
-  requests: number;
 }
 
 /**
@@ -30,12 +28,10 @@ export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
             {
               key: `time-${f.id}`,
               endpoint: f.endpoint,
-              what: 'Query time, median',
               before: f.before.problemQueryMs,
               after: f.after?.problemQueryMs ?? null,
               max: Math.max(f.before.problemQueryMs, f.after?.problemQueryMs ?? 0),
               unit: ' ms',
-              requests: f.after?.requests ?? 0,
             },
           ]
         : [],
@@ -43,13 +39,8 @@ export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
     ...queries.map((r) => ({
       ...r,
       key: r.endpoint,
-      what: 'Queries per request',
       max: maxQueries,
-      unit: '',
-      requests: Math.max(
-        0,
-        ...others.filter((f) => f.endpoint === r.endpoint).map((f) => f.after?.requests ?? 0),
-      ),
+      unit: ' queries',
     })),
   ];
   if (rows.length === 0) return null;
@@ -71,19 +62,17 @@ export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
     <section className={styles.card} aria-label="Before and after">
       <h2>
         Before and after
-        <InfoTip>Measured in the recorded requests of your application.</InfoTip>
+        <InfoTip>
+          Measured in your application: the median time of the query, or the queries of one request.
+        </InfoTip>
       </h2>
       {rows.map((r) => (
         <div key={r.key} className={styles.endpoint}>
           <code>{r.endpoint}</code>
-          <span className={styles.note}>{r.what}</span>
           <dl>
             {bar(r, r.after == null ? 'Now' : 'Before', r.before)}
             {r.after == null ? null : bar(r, 'After', r.after, styles.after)}
           </dl>
-          {r.after == null ? null : (
-            <span className={styles.note}>{`After: ${count(r.requests, 'request', 'requests')} so far`}</span>
-          )}
         </div>
       ))}
     </section>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ProblemTypeExample, ProblemTypeInfo } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { CodeLine, Icon } from '@/shared/ui';
+import { CodeLine, Icon, InfoTip } from '@/shared/ui';
 import { TypeIcon } from './TypeIcon';
 import { typeLook } from './type-look';
 import styles from './ProblemTypesPage.module.css';
@@ -29,27 +29,18 @@ export function ProblemTypeDescription({ type: t, open, problemsHref, action, pa
         <Title className={styles.title} {...(page ? { tabIndex: -1, 'data-page-title': '' } : {})}>
           {t.name}
         </Title>
+        <InfoTip label="When it is found and how the fix is checked">
+          Found when: {t.foundWhen} Fix is checked: {t.fixCheck}
+        </InfoTip>
         {action ? <span className={styles.action}>{action}</span> : null}
       </div>
       <p className={styles.lead}>{t.description}</p>
       <div className={styles.example}>
-        <Heading className={styles.heading}>Example: now and after the fix</Heading>
         <Bars example={t.now} className={styles[typeLook(t.type).tone]} />
         <Bars example={t.afterFix} className={styles.fixed} />
       </div>
-      <div className={styles.facts}>
-        <div className={styles.fact}>
-          <Heading className={styles.heading}>Found when</Heading>
-          <p>{t.foundWhen}</p>
-        </div>
-        <div className={styles.fact}>
-          <Heading className={styles.heading}>How the fix is checked</Heading>
-          <p>{t.fixCheck}</p>
-        </div>
-      </div>
       <div className={styles.fact}>
-        <Heading className={styles.heading}>Typical fix</Heading>
-        <p>{t.fix}</p>
+        <Heading className={styles.heading}>{t.fix}</Heading>
         {t.fixCode ? <CodeLine code={t.fixCode} copyLabel="Copy the typical fix" /> : null}
       </div>
       {open > 0 && problemsHref ? (

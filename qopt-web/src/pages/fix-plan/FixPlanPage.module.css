@@ -70,8 +70,7 @@
   font: 600 1.25rem/1.75rem var(--font-sans);
 }
 
-.note,
-.live {
+.note {
   color: var(--color-text-secondary);
 }
 
@@ -327,7 +326,6 @@
   gap: var(--spacing-12);
   padding-top: var(--spacing-12);
   border-top: 1px solid var(--color-border-default);
-  color: var(--color-text-secondary);
 }
 
 .rows .tall {
@@ -482,8 +480,18 @@
   background: var(--color-info-bg);
 }
 
+.testLink {
+  text-decoration: none;
+}
+
+.todo > b {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
 .connect > span {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
+  align-items: center;
+  gap: var(--spacing-8);
 }

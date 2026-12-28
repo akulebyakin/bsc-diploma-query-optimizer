@@ -42,7 +42,13 @@ export function FixRow({
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
-    <li className={cx(styles.fix, children || fix.step === 'TESTING' ? styles.tall : null, onChoose && !chosen && styles.off)}>
+    <li
+      className={cx(
+        styles.fix,
+        children || fix.step === 'TESTING' ? styles.tall : null,
+        onChoose && !chosen && styles.off,
+      )}
+    >
       {onChoose ? (
         <label className={styles.tick}>
           <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
@@ -50,18 +56,13 @@ export function FixRow({
       ) : null}
       <div className={styles.fixText}>
         <Link
-          to={test ? paths.verification(projectId, test) : paths.problem(projectId, fix.problemId)}
+          to={paths.problem(projectId, fix.problemId)}
+          title={fix.problemTitle}
           className={styles.fixTitle}
         >
           {fix.title}
         </Link>
-        {!showCode ? null : (
-          <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />
-        )}
-        <span className={styles.problem}>
-          {'Problem: '}
-          <Link to={paths.problem(projectId, fix.problemId)}>{fix.problemTitle}</Link>
-        </span>
+        {!showCode ? null : <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />}
       </div>
       <div className={styles.fixState}>
         {numbers ? (
@@ -70,7 +71,15 @@ export function FixRow({
             {numbers.unit}
           </span>
         ) : null}
-        {waiting ? <Chip label="Not running yet" tone="neutral" icon="circle" /> : <FixChip fix={fix} />}
+        {waiting ? (
+          <Chip label="Not running yet" tone="neutral" icon="circle" />
+        ) : test ? (
+          <Link to={paths.verification(projectId, test)} className={styles.testLink}>
+            <FixChip fix={fix} />
+          </Link>
+        ) : (
+          <FixChip fix={fix} />
+        )}
         {showCode ? <Button>Not in the code yet</Button> : null}
         {fix.step === 'NO_EFFECT' ? (
           <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
@@ -86,7 +95,7 @@ export function FixRow({
         <ConfirmDialog
           open={asking}
           title="Stop checking this fix?"
-          text="It leaves the plan and is no longer checked. Your code does not change: a fix that is in the code stays there."
+          text="It leaves the plan. Your code does not change."
           confirmLabel="Remove from plan"
           cancelLabel="Keep"
           loading={remove.isPending}
@@ -126,5 +135,5 @@ function FixChip({ fix }: { fix: PlannedFix }) {
         icon="circle-minus"
       />
     );
-  return <Chip label="No test, checked live" tone="neutral" icon="monitor" />;
+  return <Chip label="No test" tone="neutral" icon="monitor" />;
 }

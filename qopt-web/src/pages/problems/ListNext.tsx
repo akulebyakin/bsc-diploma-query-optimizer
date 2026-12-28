@@ -10,17 +10,15 @@ export function useFixCell(projectId: number) {
   const suggestions = useSuggestions(projectId).data;
   return useCallback(
     (p: ProblemSummary) => {
-      if (p.type === 'CHATTY_REQUEST') return 'With the problems below';
+      if (p.type === 'CHATTY_REQUEST') return '–';
       const own = (suggestions ?? []).filter((s) => s.problemIds.includes(p.id));
       const best = own
         .filter((s) => s.verdict === 'IMPROVES')
         .sort((a, b) => (b.speedup ?? 0) - (a.speedup ?? 0))[0];
       if (best)
-        return (
-          <Chip tone="success" icon="circle-check" label={`Tested, ${best.speedup?.toFixed(1)}× faster`} />
-        );
-      if (own.some((s) => s.verdict)) return 'Tested, no clear gain';
-      return own.length ? `${own.length} to test` : 'Advice only';
+        return <Chip tone="success" icon="circle-check" label={`${best.speedup?.toFixed(1)}× faster`} />;
+      if (own.some((s) => s.verdict)) return 'No clear gain';
+      return own.length ? 'Not tested' : 'By hand';
     },
     [suggestions],
   );
@@ -42,11 +40,7 @@ export function ListNext({
   if (!items.length) return null;
   if (planned)
     return (
-      <NextStep
-        turn="you"
-        title="Change the code"
-        note="The fixes are chosen. The plan shows what to do with them."
-      >
+      <NextStep turn="you" title="Change the code">
         <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
           Open Fix plan
         </ButtonLink>
@@ -63,16 +57,12 @@ export function ListNext({
     <NextStep
       label="Start here"
       title={p.title}
-      note={
-        <>
-          <code>{p.endpoint}</code>
-          {p.shareOfTime == null ? null : `, ${formatShare(p.shareOfTime)} of the database time`}
-          {ready
-            ? `. A tested fix makes it ${ready.speedup?.toFixed(1)}× faster.`
-            : untested(p.id)
-              ? '. Its fix is not tested yet.'
-              : '.'}
-        </>
+      fact={
+        ready ? (
+          <Chip tone="success" icon="circle-check" label={`Fix: ${ready.speedup?.toFixed(1)}× faster`} />
+        ) : p.shareOfTime == null ? undefined : (
+          `${formatShare(p.shareOfTime)} of the time`
+        )
       }
     >
       <ButtonLink variant="primary" to={hrefFor(p.id)}>

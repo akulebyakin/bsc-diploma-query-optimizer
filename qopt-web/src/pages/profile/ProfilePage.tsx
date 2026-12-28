@@ -3,7 +3,7 @@ import { roleNames } from '@/entities/session';
 import { ProfileNameForm, useProfile } from '@/features/edit-profile';
 import { AgentKeysCard } from '@/features/manage-agent-keys';
 import { formatDateTime } from '@/shared/lib/format';
-import { Card, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
+import { Card, InfoTip, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import styles from './ProfilePage.module.css';
 
 /** Profile: the own account, reached from the account menu (ADR 0056). Only the name can be changed here;
@@ -15,7 +15,7 @@ export function ProfilePage() {
   }, []);
   return (
     <>
-      <PageHeader title="Profile" subtitle="Your account in Query Optimizer." />
+      <PageHeader title="Profile" />
       <div className={styles.cards}>
         {profile.isError ? (
           <InlineError
@@ -33,8 +33,7 @@ export function ProfilePage() {
                 <div>
                   <dt>E-mail</dt>
                   <dd>
-                    {profile.data.email}
-                    <small>Your sign-in name. An administrator can change it.</small>
+                    {profile.data.email} <InfoTip>Your sign-in name. An administrator can change it.</InfoTip>
                   </dd>
                 </div>
                 <div>

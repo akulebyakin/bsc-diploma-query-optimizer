@@ -6,7 +6,7 @@ import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Banner, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
-import { count, fixCount, planSteps } from './model';
+import { fixCount, planSteps } from './model';
 import { PlanCards } from './PlanCards';
 import styles from './FixPlanPage.module.css';
 
@@ -24,15 +24,11 @@ export function FixPlanPage() {
   const works = all.length - fixes.length;
   const steps = useMemo(() => planSteps(fixes), [fixes]);
   const testing = fixes.length - steps.change.length - steps.check.length;
-  const problems = new Set(fixes.flatMap((f) => f.suggestion?.problemIds ?? [f.problemId])).size;
 
   return (
     <>
       <PageHeader
         title="Fix plan"
-        subtitle={
-          fixes.length ? `${fixCount(fixes.length)} for ${count(problems, 'problem', 'problems')}` : undefined
-        }
         actions={<ButtonLink to={paths.verifications(projectId)}>All tests</ButtonLink>}
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
@@ -44,8 +40,7 @@ export function FixPlanPage() {
               <ButtonLink to={`${paths.problems(projectId)}?status=NOT_DETECTED`}>Open Fixed</ButtonLink>
             }
           >
-            <b>{`${fixCount(works)} ${works === 1 ? 'works' : 'work'} live.`}</b>{' '}
-            {`Moved to Fixed on the Problems page.`}
+            <b>{`${fixCount(works)} ${works === 1 ? 'works' : 'work'} live.`}</b>
           </Banner>
         </div>
       ) : null}

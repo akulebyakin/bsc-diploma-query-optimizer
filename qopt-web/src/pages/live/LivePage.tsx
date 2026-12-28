@@ -7,7 +7,6 @@ import {
   useConnection,
   useEndpointAnalytics,
   useLiveIngest,
-  useProject,
   useProjectId,
   type AnalyticsPeriod,
   type AnalyticsSource,
@@ -83,7 +82,6 @@ const rate = (perSecond: number) =>
 export function LivePage() {
   const projectId = useProjectId();
   const navigate = useNavigate();
-  const project = useProject(projectId);
   const connection = useConnection(projectId);
   const live = useLiveIngest(projectId);
   const { filters, update, hrefFor } = useLiveFilters();
@@ -126,10 +124,8 @@ export function LivePage() {
 
   const state = connection.data?.state;
   const requestsNow = live.data ? `${rate(live.data.requestsPerSecond)} requests / s` : null;
-  const periodLabel = PERIODS.find((p) => p.value === period)?.label;
   // the filter appears with the first background work; a project without it keeps the simple page
   const background = kind !== 'ALL' || hasBackground(data?.endpoints ?? []);
-  const unit = background && kind !== 'HTTP' ? 'runs' : 'requests';
   const named = kind === 'ALL' && background ? namedShare(data?.endpoints ?? []) : null;
   const nothingYet = data !== undefined && !data.firstRequestAt;
 
@@ -157,17 +153,6 @@ export function LivePage() {
     <>
       <PageHeader
         title="Live"
-        subtitle={
-          phone
-            ? undefined
-            : [
-                project.data?.name,
-                nothingYet ? null : periodLabel,
-                data && !nothingYet ? `${formatCount(data.requests)} ${unit}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-        }
         meta={
           phone && state && !nothingYet ? (
             <span className={styles.rate}>
@@ -384,13 +369,8 @@ function SlowestNext({
 }) {
   const e = extremes(data.endpoints)?.slowest;
   if (!e) return null;
-  const share = databaseShare({ response: e.meanResponseMs ?? null, database: e.meanDatabaseMs });
   return (
-    <NextStep
-      label="Slowest"
-      title={<code>{e.name}</code>}
-      note={[`${ms(averageOf(e))} on average`, share].filter(Boolean).join(', ')}
-    >
+    <NextStep label="Slowest" title={<code>{e.name}</code>} fact={ms(averageOf(e))}>
       {e.problems.length ? (
         <ButtonLink
           variant="primary"
@@ -422,17 +402,16 @@ function NowTile({
   return (
     <section className={styles.tile} aria-label="Now">
       <span className={styles.tileLabel}>
-        Now
+        Requests per second
         {d ? (
           <InfoTip label="Received in total">
             {`${formatCount(d.totalStatements)} queries in ${formatCount(d.totalBatches)} batches received`}
             {firstRequestAt ? ` since ${formatDate(firstRequestAt)}` : null}
+            {age === null ? null : `. Last data ${ago(age)}`}
           </InfoTip>
         ) : null}
       </span>
-      <span className={styles.value}>{d ? `${rate(d.requestsPerSecond)} / s` : '–'}</span>
-      <span className={styles.unit}>requests</span>
-      <span className={styles.note}>{age === null ? null : `Last data ${ago(age)}`}</span>
+      <span className={styles.value}>{d ? rate(d.requestsPerSecond) : '–'}</span>
     </section>
   );
 }

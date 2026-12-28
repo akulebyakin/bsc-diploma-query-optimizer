@@ -9,7 +9,7 @@ const STEPS = [
 ];
 
 /** PROTOTYPE: what the running test does right now, the same block on the problem and in the plan. */
-export function TestProgress({ step = 3, run = 6, runs = 20, left = 'About 2 min left' }) {
+export function TestProgress({ step = 3, run = 6, runs = 20, left = '2 min left' }) {
   const percent = ((step - 1) / 4) * 100 + (run / runs) * 25;
   return (
     <div className={styles.box}>
@@ -32,7 +32,6 @@ export function TestProgress({ step = 3, run = 6, runs = 20, left = 'About 2 min
           </span>
         ))}
       </div>
-      <span className={styles.note}>{`Step ${step} of 4. You can leave this page.`}</span>
     </div>
   );
 }

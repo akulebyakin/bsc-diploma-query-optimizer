@@ -4,6 +4,7 @@ import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
 import { FixPath, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
+import { InfoTip } from '@/shared/ui';
 import { FixChooser, pathStep } from './FixChooser';
 import { FixedCard, fixedOf } from './FixedCard';
 import { HowBad } from './HowBad';
@@ -11,7 +12,6 @@ import { headline } from './model';
 import { PlaceRow } from './PlaceRow';
 import { RawNumbers } from './RawNumbers';
 import { TraceCompare } from './TraceCompare';
-import choose from './FixChooser.module.css';
 import styles from './ProblemDetails.module.css';
 
 /** PROTOTYPE: why it happens, in one sentence. */
@@ -64,7 +64,7 @@ export function ProblemDetails({
   );
   const fixed = fixedOf(p.id);
   const fixes = fixed ? (
-    <FixedCard problem={p} fixed={fixed} level={level} />
+    <FixedCard fixed={fixed} level={level} />
   ) : (
     <FixChooser problem={p} projectId={projectId} level={level} />
   );
@@ -79,15 +79,18 @@ export function ProblemDetails({
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
           {actions ? <span className={styles.actions}>{actions}</span> : null}
         </div>
-        <Title
-          ref={title}
-          className={styles.title}
-          tabIndex={-1}
-          data-page-title={headingLevel === 1 ? true : undefined}
-          data-pane-title
-        >
-          {fixed ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ') : headline(p)}
-        </Title>
+        <div className={styles.titleRow}>
+          <Title
+            ref={title}
+            className={styles.title}
+            tabIndex={-1}
+            data-page-title={headingLevel === 1 ? true : undefined}
+            data-pane-title
+          >
+            {fixed ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ') : headline(p)}
+          </Title>
+          {WHY[p.type] ? <InfoTip label="Why it happens">{WHY[p.type]}</InfoTip> : null}
+        </div>
         {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
       {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
@@ -96,7 +99,6 @@ export function ProblemDetails({
       <div className={aside ? styles.split : styles.contents}>
         <div className={aside ? styles.column : styles.contents}>
           {fixed ? fixes : null}
-          {WHY[p.type] ? <p className={choose.why}>{WHY[p.type]}</p> : null}
           <HowBad problem={p} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
@@ -105,7 +107,6 @@ export function ProblemDetails({
                 {p.sameQuery.map((other) => (
                   <li key={other.id}>
                     <Link to={paths.problem(projectId, other.id)}>{other.title}</Link>
-                    {other.likelyCause ? <span className={styles.cause}> likely cause</span> : null}
                   </li>
                 ))}
               </ul>
@@ -114,7 +115,11 @@ export function ProblemDetails({
           {aside || fixed ? null : fixes}
           <div className={styles.more}>
             {p.placeInCode ? (
-              <PlaceRow place={p.placeInCode} line="line 64" href="https://github.com/spring-projects/spring-petclinic" />
+              <PlaceRow
+                place={p.placeInCode}
+                line={64}
+                href="https://github.com/spring-projects/spring-petclinic"
+              />
             ) : null}
             {p.trace ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />

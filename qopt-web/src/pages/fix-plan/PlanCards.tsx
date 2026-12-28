@@ -51,8 +51,7 @@ export function PlanCards({
       ) : null}
       {busy && localStorage.getItem('mockup.second') ? (
         <Banner tone="info">
-          <b>{by} started a pull request first.</b> Yours did not start. Your fixes stay selected for the next
-          one.
+          <b>{by} started a pull request first.</b> Your fixes stay selected.
         </Banner>
       ) : null}
       {testing.length ? (
@@ -71,7 +70,7 @@ export function PlanCards({
           id="change"
           title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
           turn={running ? 'site' : 'you'}
-          info="Query Optimizer reads its state from GitHub and never merges."
+          info={`Started by ${by} at ${formatTime(pr.startedAt)}. ${running ? 'Usually takes several minutes.' : 'Query Optimizer never merges.'}`}
           action={
             <ButtonLink
               to={pr.url ?? ''}
@@ -87,13 +86,12 @@ export function PlanCards({
           fixes={inPr}
           locked
         >
-          <p className={styles.live}>
-            <Icon name={running ? 'loader-circle' : 'circle-check'} />
-            <span>
-              {`Started by ${by} at ${formatTime(pr.startedAt)}. `}
-              {running ? 'Usually takes several minutes.' : 'Checks passed. Review and merge it in GitHub.'}
-            </span>
-          </p>
+          {running ? null : (
+            <p className={styles.live}>
+              <Icon name="circle-check" />
+              Checks passed. Merge it in GitHub.
+            </p>
+          )}
         </Group>
       ) : null}
       {ready.length ? (
@@ -188,14 +186,17 @@ function LiveCard({
       <div className={styles.nextHead}>
         <h2>
           {waiting ? 'Merged, waiting for the new version' : 'Check live'}
-          <InfoTip>The new requests of your application are compared with those before the change.</InfoTip>
+          <InfoTip>
+            The new requests of your application are compared with those before the change. The check begins
+            by itself after the restart.
+          </InfoTip>
           <TurnTag turn="you" />
         </h2>
         {address && !waiting ? (
           <span className={styles.address}>
-            Your application: <code>{address}</code>
+            <code>{address}</code>
             <Button variant="ghost" onClick={() => setAddress('')}>
-              Change
+              Change address
             </Button>
           </span>
         ) : null}
@@ -204,10 +205,10 @@ function LiveCard({
         <Icon name={restarted ? 'circle-check' : 'circle'} />
         <span>
           {restarted
-            ? 'Your application runs the new code. Now it needs some requests to compare.'
+            ? 'Your application runs the new code'
             : waiting
-              ? `Pull request #${merged} is merged, but your application has not started again since. Deploy it, then the check begins by itself.`
-              : 'Restart your application with the new code.'}
+              ? 'Deploy your application'
+              : 'Restart your application with the new code'}
         </span>
       </p>
       {address || waiting ? null : (
@@ -256,8 +257,13 @@ function ToDo({ fix, address, lead }: { fix: PlannedFix; address: string; lead: 
     <div className={styles.todo}>
       <b>
         {get
-          ? `Open this page of your application ${need === 1 ? 'once' : `${need} times`}`
-          : `Do this in your application ${need === 1 ? 'once' : `${need} times`}: send the form or request`}
+          ? `Open this page ${need === 1 ? 'once' : `${need} times`}`
+          : `Send this form or request ${need === 1 ? 'once' : `${need} times`}`}
+        <InfoTip>
+          {get
+            ? 'If the page needs parameters, add them as you usually do. Query Optimizer does not record them.'
+            : 'It changes data, so there is no link to open.'}
+        </InfoTip>
       </b>
       {get ? (
         <div className={styles.link}>
@@ -279,11 +285,6 @@ function ToDo({ fix, address, lead }: { fix: PlannedFix; address: string; lead: 
           {method} {path}
         </code>
       )}
-      <span className={styles.note}>
-        {get
-          ? 'If the page needs parameters, add them as you usually do. Query Optimizer does not record them.'
-          : 'It changes data, so there is no link to open.'}
-      </span>
       <span className={styles.seen}>
         <span aria-hidden="true">
           {Array.from({ length: need }, (_, i) => (
@@ -324,7 +325,10 @@ function ChangeCard({
       <div className={styles.nextHead}>
         <h2>
           Change the code
-          <InfoTip>Only the ticked fixes go into the change. The others stay in the plan.</InfoTip>
+          <InfoTip>
+            Only the ticked fixes go into the change, the others stay in the plan. For a pull request Claude
+            Code changes the code on a new branch{plan.repository ? <> of {plan.repository}</> : null}.
+          </InfoTip>
           {busy ? null : <TurnTag turn="you" />}
         </h2>
         {ready.length > 1 ? (
@@ -370,27 +374,21 @@ function ChangeCard({
       ) : how === 'pr' && !plan.repository ? (
         <div className={styles.connect}>
           <span>
-            <b>Connect the GitHub repository of this project once.</b>
-            <span className={styles.note}>Or choose Claude Code or By hand: they need no connection.</span>
+            <b>GitHub is not connected</b>
+            <InfoTip>Connect it once per project. Claude Code and By hand work without it.</InfoTip>
           </span>
           <ButtonLink to={paths.repository(projectId)} variant="primary">
             Connect GitHub
           </ButtonLink>
         </div>
       ) : how === 'pr' ? (
-        <p className={styles.note}>
-          {busy ? (
-            plan.pullRequest?.number ? (
-              `One pull request at a time: merge or close #${plan.pullRequest.number} first.`
-            ) : (
-              'One pull request at a time: wait until this one is merged or closed.'
-            )
-          ) : (
-            <>
-              Claude Code changes the code in <code>{plan.repository}</code> on a new branch.
-            </>
-          )}
-        </p>
+        busy ? (
+          <p>
+            {plan.pullRequest?.number
+              ? `Merge or close #${plan.pullRequest.number} first`
+              : 'Wait for the current pull request'}
+          </p>
+        ) : null
       ) : how === 'agent' ? (
         <div className={styles.agent}>
           <pre>{text}</pre>
@@ -427,7 +425,7 @@ function ChangeCard({
       {how === 'pr' || none ? null : (
         <div className={styles.afterwards}>
           <span>
-            <b>Last step, after the code is changed and the application is restarted</b>
+            <b>Code changed and application restarted?</b>
           </span>
           <Button onClick={() => setAsking(true)}>Check live</Button>
         </div>
@@ -435,7 +433,7 @@ function ChangeCard({
       <ConfirmDialog
         open={asking}
         title={`Is the new code running with ${ids.length === 1 ? 'this fix' : `these ${fixCount(ids.length)}`}?`}
-        text="Change the code and restart the application first. Then its new requests are compared with the old ones."
+        text="Change the code and restart the application first."
         confirmLabel="Yes, check live"
         cancelLabel="Not yet"
         loading={changed.isPending}

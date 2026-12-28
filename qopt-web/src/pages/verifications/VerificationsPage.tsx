@@ -146,9 +146,6 @@ export function VerificationsPage() {
           </tbody>
         </Table>
       )}
-      {list.data?.some((v) => v.beforeMedianMs != null) ? (
-        <p className={styles.scale} aria-hidden="true">{`scale 0–${scale} ms`}</p>
-      ) : null}
     </>
   );
 }

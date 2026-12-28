@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { problemTypes } from '@/entities/problem';
 import type { ProblemDetail } from '@/shared/api';
-import { describeShare, formatCount, formatMs, formatQueries } from '@/shared/lib/format';
+import { describeShare, formatCount, formatQueries } from '@/shared/lib/format';
 import { describeStatement } from '@/shared/lib/statement';
 import { toneColor } from '@/shared/ui';
 import { Bar } from './Bar';
-import { factNumber, statementNoun, timePerRequest } from './model';
+import { factNumber, statementNoun } from './model';
 import { RequestStrip } from './RequestStrip';
 import styles from './ProblemDetails.module.css';
 
@@ -64,15 +64,9 @@ function Compare({ rows, color }: { rows: { label: string; value: number }[]; co
 /** "Half of the database time, 49 of 96 ms": the share of the endpoint's time and what it means per request. */
 function ShareLine({ p }: { p: ProblemDetail }) {
   if (p.shareOfTime === null || p.shareOfTime <= 0) return null;
-  const own = timePerRequest(p);
   return (
     <p className={styles.shareLine}>
-      <span>
-        {describeShare(p.shareOfTime)} of the database time
-        {own === null || own >= 1000
-          ? null
-          : `, ${formatMs(own).replace(' ms', '')} of ${formatMs(own / p.shareOfTime)}`}
-      </span>
+      <span>{describeShare(p.shareOfTime)} of the database time</span>
     </p>
   );
 }

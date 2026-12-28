@@ -95,8 +95,7 @@ export function RepositoryPage() {
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
         ) : !data.canBeConnected ? (
           <NextStep
-            label="Not switched on here"
-            title="This Query Optimizer cannot create pull requests yet"
+            title="Pull requests are switched off on this server"
             note="Its administrator switches it on. Your fixes do not wait for it: Claude Code or By hand work now."
           >
             <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
@@ -105,9 +104,8 @@ export function RepositoryPage() {
           </NextStep>
         ) : !canManage ? (
           <NextStep
-            label="Not connected"
-            title="Ask the project owner to connect GitHub"
-            note="Owner: A. M. Until then, use Claude Code or By hand in Fix plan."
+            title="Ask the owner, A. M., to connect GitHub"
+            note="Until then, use Claude Code or By hand in Fix plan."
           >
             <ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>
           </NextStep>
@@ -176,7 +174,6 @@ function Choose({ projectId }: { projectId: number }) {
     return (
       <>
         {signIn.isError ? <Banner tone="error">{failure(signIn.error).form}</Banner> : null}
-        <p>You sign in to GitHub and pick one repository. Query Optimizer never merges.</p>
         <div className={styles.actions}>
           <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate()}>
             Connect GitHub
@@ -311,7 +308,7 @@ function Connected({
   return (
     <>
       {workflowFound && !workflowPullRequestUrl && !changing ? (
-        <NextStep turn="done" title="GitHub is ready" note="Fix plan can now create pull requests.">
+        <NextStep turn="done" title="GitHub is ready">
           <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
             Open Fix plan
           </ButtonLink>
@@ -322,8 +319,8 @@ function Connected({
           <p>
             <a href={github} target="_blank" rel="noreferrer">
               {name}
-            </a>
-            , pull requests go to <code>{baseBranch}</code>
+            </a>{' '}
+            <code>{baseBranch}</code>
           </p>
           {canManage ? (
             <div className={styles.actions}>
@@ -338,7 +335,7 @@ function Connected({
       {workflowPullRequestUrl && !changing ? (
         <NextStep
           turn="you"
-          title="Two things in GitHub"
+          title="Two steps in GitHub"
           note="1. Add the key for Claude Code as a secret. 2. Merge the setup pull request. This page notices it by itself."
         >
           <div className={styles.actions}>
@@ -348,7 +345,7 @@ function Connected({
               rel="noreferrer"
               icon="external-link"
             >
-              1. Add secret
+              1. Add Claude key
             </ButtonLink>
             <ButtonLink
               to={workflowPullRequestUrl}

@@ -30,25 +30,28 @@ const LINES: Line[] = [
     before: null,
     after: { runs: 1, ms: 1.5 },
   },
-  { name: '7 other queries, not changed', before: { runs: 7, ms: 1.6 }, after: { runs: 7, ms: 1.6 } },
+  { name: '7 other queries', before: { runs: 7, ms: 1.6 }, after: { runs: 7, ms: 1.6 } },
 ];
 
 /** One request before and after as a whole: a batch query next to one of 14 small ones would look worse. */
 export function WholeRequest({ result: r }: { result: VerificationResult }) {
   const total = (side: 'before' | 'after') =>
-    LINES.reduce((n, l) => ({ runs: n.runs + (l[side]?.runs ?? 0), ms: n.ms + (l[side]?.ms ?? 0) }), { runs: 0, ms: 0 });
+    LINES.reduce((n, l) => ({ runs: n.runs + (l[side]?.runs ?? 0), ms: n.ms + (l[side]?.ms ?? 0) }), {
+      runs: 0,
+      ms: 0,
+    });
   const max = total('before').ms;
   const cell = (s: Side | null, tone?: 'good'): ReactNode =>
     s ? (
       <>
-        <span className={styles.runs}>{s.runs === 1 ? 'once' : `${s.runs} times`}</span>
+        <span className={styles.runs}>{`${s.runs}×`}</span>
         <span className={styles.track}>
           <i data-tone={tone} style={{ width: `${(s.ms / max) * 100}%` }} />
         </span>
         <b>{formatMs(s.ms)}</b>
       </>
     ) : (
-      <span className={styles.none}>not run</span>
+      <span className={styles.none}>–</span>
     );
   return (
     <div className={styles.wrap}>

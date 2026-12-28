@@ -67,11 +67,10 @@ export function WontFixButton({
         }
       >
         <form id="wont-fix-form" noValidate onSubmit={(e) => void form.handleSubmit(send)(e)}>
-          <p className={styles.note}>
-            {planned.length > 0 ? 'Its fix leaves the plan too. ' : null}You can bring it back from Rejected.
-          </p>
+          {planned.length > 0 ? <p className={styles.note}>Its fix leaves the plan too.</p> : null}
           <TextArea
             label="Reason"
+            hint="You can bring the problem back from the Rejected tab."
             counterMax={500}
             counterValue={length}
             error={form.formState.errors.reason?.message}

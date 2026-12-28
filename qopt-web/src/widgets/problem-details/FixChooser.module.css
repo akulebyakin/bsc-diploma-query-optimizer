@@ -200,35 +200,11 @@
   font: 400 0.875rem/1.25rem var(--font-sans);
 }
 
-.fixed dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  align-items: baseline;
-  gap: var(--spacing-8) var(--spacing-24);
-  margin: 0;
-}
-
-.fixed dt {
-  color: var(--color-text-secondary);
-}
-
-.fixed dd {
+.how {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--spacing-12);
-  margin: 0;
-}
-
-.fixed dd a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.why {
-  margin: 0;
-  max-width: 46rem;
 }
 
 .linkButton {
@@ -246,4 +222,16 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
+}
+
+.when,
+.when a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem var(--spacing-12);
+}
+
+.when a {
+  gap: 0.375rem;
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ProblemTypeChip, useProblems } from '@/entities/problem';
-import { useProject, useProjectId } from '@/entities/project';
+import { useProjectId } from '@/entities/project';
 import { useSuggestions, VerdictChip } from '@/entities/suggestion';
 import { useVerifications } from '@/entities/verification';
 import { MAX_PAGE_SIZE } from '@/shared/api';
@@ -33,7 +33,6 @@ function download(name: string, text: string) {
 /** Report of a project for a period (ADR 0045): problems, suggestions and verifications, as CSV or printed. */
 export function ReportPage() {
   const projectId = useProjectId();
-  const project = useProject(projectId);
   const [period, setPeriod] = useState<ReportPeriod>('7d');
   const problems = useProblems(projectId, period);
   const suggestions = useSuggestions(projectId);
@@ -51,17 +50,11 @@ export function ReportPage() {
     (problems.data?.items.length ?? 0) >= MAX_PAGE_SIZE ||
     (suggestions.data?.length ?? 0) >= MAX_PAGE_SIZE ||
     (verifications.data?.length ?? 0) >= MAX_PAGE_SIZE;
-  const name = project.data?.name ?? `Project ${projectId}`;
 
   return (
     <>
       <PageHeader
         title="Project report"
-        subtitle={
-          report
-            ? `${name}, ${formatDateTime(report.from.toISOString())} to ${formatDateTime(report.to.toISOString())}`
-            : name
-        }
         breadcrumbs={[{ label: 'Fix plan', to: paths.fixPlan(projectId) }, { label: 'Project report' }]}
         actions={
           <div className={styles.actions}>
