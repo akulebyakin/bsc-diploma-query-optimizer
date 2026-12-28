@@ -14,9 +14,16 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param heldBefore    how long the endpoint kept a connection then; null for every other type of problem
  * @param codeChangedAt when the code was changed, null before
  * @param restartedAt   first start of the application after that change, null when none was seen
+ * @param reportsStarts whether the platform has ever seen a start of this application
+ * @param codeChangedBy masked name of who said it, or who started the pull request; null when the account is gone
+ * @param pullNumber    the merged pull request that brought the fix, null when the code was changed another way
+ * @param fixedAt       when it was first seen to work live, null before; then {@code after} and {@code heldAfter} are
+ *                      the numbers of that moment
  */
 public record FixPlanRow(long id, long problemId, Long suggestionId, ProblemType type, String subject,
         String scannedTable, String scanFilter, Instant addedAt, Instant codeChangedAt, Instant restartedAt,
         Long endpointId, Long fingerprintId, String endpoint, String className, String methodName,
-        Integer lineNumber, String statement, String advice, EndpointLoad before, HeldTime heldBefore) {
+        Integer lineNumber, String statement, String advice, EndpointLoad before, HeldTime heldBefore,
+        boolean reportsStarts, String codeChangedBy, Integer pullNumber, String pullUrl, Instant fixedAt,
+        EndpointLoad after, HeldTime heldAfter) {
 }

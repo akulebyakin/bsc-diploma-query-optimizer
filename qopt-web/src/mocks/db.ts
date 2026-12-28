@@ -44,7 +44,12 @@ function fresh() {
       suggestionId: number | null;
       addedAt: string;
       codeChangedAt: string | null;
+      /** Who changed the code, and the merged pull request it came with (ADR 0107). */
+      codeChangedBy?: string | null;
+      mergedPullRequest?: { number: number; url: string } | null;
     }[],
+    /** Where the application of a project runs (ADR 0107). */
+    applicationUrls: {} as Record<number, string | null>,
     /** GitHub repository per project (ADR 0092); the token is never kept. */
     repositories: {} as Record<number, ProjectRepository>,
     /** The person has signed in at GitHub (ADR 0102). */

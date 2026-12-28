@@ -405,7 +405,14 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) other)));
         mvc.perform(list(own.id()).param("status", "WONT_FIX"))
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) problem)))
-                .andExpect(jsonPath("$.items[0].status").value("WONT_FIX"));
+                .andExpect(jsonPath("$.items[0].status").value("WONT_FIX"))
+                .andExpect(jsonPath("$.items[0].wontFix.reason").value("Runs once a year for the audit"))
+                .andExpect(jsonPath("$.items[0].wontFix.markedBy").value("P. V."));
+        // a decision does not end with the period
+        FIXTURES.jdbc().update("UPDATE problem SET first_detected_at = now() - interval '40 days', "
+                + "last_detected_at = now() - interval '40 days' WHERE id = ?", problem);
+        mvc.perform(list(own.id()).param("status", "WONT_FIX").param("period", "24h"))
+                .andExpect(jsonPath("$.items", hasSize(1)));
         mvc.perform(get("/api/v1/projects/{projectId}", own.id()).with(viewer()))
                 .andExpect(jsonPath("$.openProblems").value(1));
 

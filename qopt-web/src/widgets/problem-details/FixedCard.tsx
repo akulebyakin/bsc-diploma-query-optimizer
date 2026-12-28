@@ -1,26 +1,27 @@
 import { useState } from 'react';
+import { effect, useUndoCodeChanged } from '@/entities/fix-plan';
+import { can, useCurrentUser } from '@/entities/session';
+import type { PlannedFix } from '@/shared/api';
 import { formatDate } from '@/shared/lib/format';
 import { Button, CodeLine, ConfirmDialog, Icon } from '@/shared/ui';
 import styles from './FixChooser.module.css';
 
-interface Fixed {
-  before: string;
-  after: string;
-  unit: string;
-  fix: string;
-  code?: string;
-  pr: number | null;
-  by?: string;
-  at: string;
-}
-
-export const fixedOf = (id: number) =>
-  (JSON.parse(localStorage.getItem('mockup.fixed') ?? '{}') as Record<number, Fixed | undefined>)[id];
-
-/** PROTOTYPE: a fixed problem says what helped, by how much, who changed the code, and has a way back. */
-export function FixedCard({ fixed: f, level }: { fixed: Fixed; level: 2 | 3 }) {
+/** What solved the problem, by how much, who changed the code, and the way back (ADR 0107). */
+export function FixedCard({
+  fix: f,
+  projectId,
+  level,
+}: {
+  fix: PlannedFix;
+  projectId: number;
+  level: 2 | 3;
+}) {
   const [asking, setAsking] = useState(false);
+  const undo = useUndoCodeChanged(projectId);
+  const user = useCurrentUser();
   const Heading = level === 2 ? 'h2' : 'h3';
+  const numbers = effect(f);
+  const at = f.fixedAt ?? f.codeChangedAt;
   return (
     <section className={styles.block}>
       <div className={styles.fixed}>
@@ -28,26 +29,31 @@ export function FixedCard({ fixed: f, level }: { fixed: Fixed; level: 2 | 3 }) {
           <Icon name="circle-check" />
           Fixed
         </Heading>
-        <p className={styles.big}>
-          <s>{f.before}</s> <span aria-hidden="true">→</span> <b>{f.after}</b> <span>{f.unit}</span>
-        </p>
+        {numbers?.after == null ? null : (
+          <p className={styles.big}>
+            <s>{numbers.before}</s> <span aria-hidden="true">→</span> <b>{numbers.after}</b>{' '}
+            <span>{numbers.unit}</span>
+          </p>
+        )}
         <div className={styles.how}>
-          <b>{f.fix}</b>
-          {f.code ? <CodeLine code={f.code} copyLabel={`Copy the fix: ${f.fix}`} /> : null}
+          <b>{f.title}</b>
+          <CodeLine code={f.change} copyLabel={`Copy the fix: ${f.title}`} />
           <span className={styles.when}>
-            {f.pr ? (
-              <a href={`https://github.com/x/pull/${f.pr}`} target="_blank" rel="noreferrer">
-                Pull request #{f.pr} <Icon name="external-link" />
+            {f.mergedPullRequest ? (
+              <a href={f.mergedPullRequest.url} target="_blank" rel="noreferrer">
+                Pull request #{f.mergedPullRequest.number} <Icon name="external-link" />
               </a>
-            ) : (
-              (f.by ?? 'By hand')
-            )}
-            <span>{formatDate(f.at)}</span>
+            ) : f.codeChangedBy ? (
+              `Changed by ${f.codeChangedBy}`
+            ) : null}
+            {at ? <span>{formatDate(at)}</span> : null}
           </span>
         </div>
-        <div>
-          <Button onClick={() => setAsking(true)}>Back to the plan</Button>
-        </div>
+        {can(user, 'verify') ? (
+          <div>
+            <Button onClick={() => setAsking(true)}>Back to the plan</Button>
+          </div>
+        ) : null}
       </div>
       <ConfirmDialog
         open={asking}
@@ -55,8 +61,9 @@ export function FixedCard({ fixed: f, level }: { fixed: Fixed; level: 2 | 3 }) {
         text="The fix returns to Change the code. Your code does not change."
         confirmLabel="Back to the plan"
         cancelLabel="Keep as fixed"
+        loading={undo.isPending}
         onCancel={() => setAsking(false)}
-        onConfirm={() => setAsking(false)}
+        onConfirm={() => undo.mutate(f.id, { onSuccess: () => setAsking(false) })}
       />
     </section>
   );

@@ -21,7 +21,7 @@ interface PageHeaderProps {
   meta?: ReactNode;
 }
 
-/** PROTOTYPE: a page shown inside a row of another page has no title of its own, only its action. */
+/** A page shown inside a row of another page has no title of its own, only its action. */
 export const Embedded = createContext(false);
 
 /** Breadcrumbs, the one h1 of the page and the main action on the right (5.1). */

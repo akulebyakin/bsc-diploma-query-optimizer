@@ -11,8 +11,8 @@ import io.github.akulebyakin.qopt.api.security.Action;
 import tools.jackson.databind.JsonNode;
 
 /**
- * {@code mark_code_changed} (ADR 0091): the agent says which accepted fixes are in the code now, as the button "Code is
- * changed" does; the platform then compares the next requests with the earlier ones.
+ * {@code mark_code_changed} (ADR 0091): the agent says which fixes are in the code now, as the button "Check
+ * live" does; the platform then compares the next requests with the earlier ones.
  */
 public class MarkCodeChangedTool implements AgentTool {
 

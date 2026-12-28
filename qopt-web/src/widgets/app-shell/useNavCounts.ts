@@ -1,4 +1,4 @@
-import { useFixPlan } from '@/entities/fix-plan';
+import { placeOf, useFixPlan } from '@/entities/fix-plan';
 import { useProblems, useProblemTypes } from '@/entities/problem';
 import { useSuggestions } from '@/entities/suggestion';
 import { useVerifications } from '@/entities/verification';
@@ -14,9 +14,7 @@ export function useNavCounts(projectId: number | null): Partial<Record<NavCount,
   const plan = useFixPlan(id, enabled);
   const types = useProblemTypes();
   return {
-    problems: problems.data?.items.filter(
-      (p) => p.status === 'OPEN' && !plan.data?.fixes.some((f) => f.problemId === p.id),
-    ).length,
+    problems: problems.data?.items.filter((p) => placeOf(plan.data?.fixes, p) === 'OPEN').length,
     fixPlan: plan.data?.fixes.filter((f) => f.step !== 'DONE').length || undefined,
     suggestions: suggestions.data?.length,
     verifications: verifications.data?.length,

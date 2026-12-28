@@ -4,6 +4,7 @@
     "fixes" : [ ],
     "instructions" : null,
     "repository" : null,
+    "applicationUrl" : null,
     "pullRequest" : null
   }
 }

@@ -1,12 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { FixPath, useFixPlan } from '@/entities/fix-plan';
+import { fixedBy, FixPath, pathStep, plannedFor, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { InfoTip } from '@/shared/ui';
-import { FixChooser, pathStep } from './FixChooser';
-import { FixedCard, fixedOf } from './FixedCard';
+import { FixChooser } from './FixChooser';
+import { FixedCard } from './FixedCard';
 import { HowBad } from './HowBad';
 import { headline } from './model';
 import { PlaceRow } from './PlaceRow';
@@ -14,7 +14,7 @@ import { RawNumbers } from './RawNumbers';
 import { TraceCompare } from './TraceCompare';
 import styles from './ProblemDetails.module.css';
 
-/** PROTOTYPE: why it happens, in one sentence. */
+/** Why it happens, in one sentence. */
 const WHY: Partial<Record<ProblemDetail['type'], string>> = {
   N_PLUS_ONE: 'The code loads a list first and then asks the database again for every item in it.',
   FULL_SCAN: 'There is no index for this condition, so PostgreSQL has to check every row.',
@@ -59,17 +59,14 @@ export function ProblemDetails({
     if (changed && document.activeElement === document.body) title.current?.focus();
   }, [p.id, p.status]);
   const plan = useFixPlan(projectId);
-  const planned = plan.data?.fixes.find((f) =>
-    f.suggestion ? p.suggestions.some((x) => x.id === f.suggestion?.id) : f.problemId === p.id,
-  );
-  const fixed = fixedOf(p.id);
+  const planned = plannedFor(plan.data?.fixes, p.id);
+  const fixed = planned || p.status === 'WONT_FIX' ? undefined : fixedBy(plan.data?.fixes, p);
   const fixes = fixed ? (
-    <FixedCard fixed={fixed} level={level} />
+    <FixedCard fix={fixed} projectId={projectId} level={level} />
   ) : (
     <FixChooser problem={p} projectId={projectId} level={level} />
   );
   const noTest = p.suggestions.length === 0 || p.suggestions.every((s) => s.changesData);
-  const aside = split;
   return (
     <div className={styles.details}>
       <header className={styles.head}>
@@ -96,8 +93,8 @@ export function ProblemDetails({
       {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
         <FixPath now={fixed || p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
       )}
-      <div className={aside ? styles.split : styles.contents}>
-        <div className={aside ? styles.column : styles.contents}>
+      <div className={split ? styles.split : styles.contents}>
+        <div className={split ? styles.column : styles.contents}>
           {fixed ? fixes : null}
           <HowBad problem={p} />
           {p.sameQuery.length > 0 ? (
@@ -112,20 +109,14 @@ export function ProblemDetails({
               </ul>
             </div>
           ) : null}
-          {aside || fixed ? null : fixes}
+          {split || fixed ? null : fixes}
           <div className={styles.more}>
-            {p.placeInCode ? (
-              <PlaceRow
-                place={p.placeInCode}
-                line={64}
-                href="https://github.com/spring-projects/spring-petclinic"
-              />
-            ) : null}
+            {p.placeInCode ? <PlaceRow place={p.placeInCode} /> : null}
             {p.trace ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />
           </div>
         </div>
-        {aside ? <div className={styles.column}>{fixes}</div> : null}
+        {split ? <div className={styles.column}>{fixes}</div> : null}
       </div>
     </div>
   );

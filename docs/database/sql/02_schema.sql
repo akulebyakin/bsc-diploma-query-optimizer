@@ -114,12 +114,16 @@ CREATE TABLE project (
     -- last 4 characters of the current key, shown masked (SCR-04); NULL for keys created before V13
     token_hint         char(4)      CHECK (token_hint ~ '^[A-Za-z0-9_-]{4}$'),
     token_created_at   timestamptz  NOT NULL DEFAULT now(),
+    -- for links of the live check (V51, ADR 0107)
+    application_url    varchar(300) CHECK (application_url ~ '^https?://[^[:space:]]+$'),
     CONSTRAINT project_token_sha256_uq UNIQUE (token_sha256),
     CHECK (updated_at >= created_at)
 );
 -- names are unique without regard to letter case (ERR-03)
 CREATE UNIQUE INDEX project_name_lower_uq ON project (lower(name));
 COMMENT ON TABLE project IS 'A connected application whose SQL is collected';
+COMMENT ON COLUMN project.application_url IS
+    'Where the application runs, without a slash at the end; for links of the live check (ADR 0107)';
 COMMENT ON COLUMN project.token_hint IS 'Last 4 characters of the current access key, shown masked; NULL for keys created before V13';
 COMMENT ON COLUMN project.token_created_at IS 'When the current access key was created';
 
@@ -887,11 +891,26 @@ CREATE TABLE fix_plan_item (
     before_long_holds       bigint,
     before_held_median_ns   bigint,
     before_held_max_ns      bigint,
+    -- what the requests showed when the fix was first seen to work (V51, ADR 0107)
+    fixed_at                timestamptz,
+    after_requests          bigint,
+    after_statements        bigint,
+    after_executions        bigint,
+    after_duration_ns       bigint,
+    after_held_median_ns    bigint,
+    after_held_max_ns       bigint,
     CONSTRAINT fix_plan_item_code_changed_ck CHECK (code_changed_at IS NOT NULL OR code_changed_by_user_id IS NULL),
     CONSTRAINT fix_plan_item_held_ck CHECK (
         num_nonnulls(before_runs, before_long_holds, before_held_median_ns, before_held_max_ns) IN (0, 4)
         AND before_long_holds BETWEEN 0 AND before_runs
-        AND before_held_median_ns BETWEEN 0 AND before_held_max_ns)
+        AND before_held_median_ns BETWEEN 0 AND before_held_max_ns),
+    CONSTRAINT fix_plan_item_fixed_ck CHECK (
+        CASE WHEN fixed_at IS NULL
+             THEN num_nonnulls(after_requests, after_statements, after_executions, after_duration_ns,
+                               after_held_median_ns, after_held_max_ns) = 0
+             ELSE code_changed_at IS NOT NULL
+                  AND num_nulls(after_requests, after_statements, after_executions, after_duration_ns) = 0
+                  AND num_nonnulls(after_held_median_ns, after_held_max_ns) IN (0, 2) END)
 );
 CREATE UNIQUE INDEX fix_plan_item_advice_uq ON fix_plan_item (problem_id) WHERE recommendation_id IS NULL;
 CREATE INDEX fix_plan_item_problem_idx ON fix_plan_item (problem_id);
@@ -911,6 +930,15 @@ COMMENT ON COLUMN fix_plan_item.before_runs IS
 COMMENT ON COLUMN fix_plan_item.before_long_holds IS 'Runs among them that kept a connection for 1 s or longer';
 COMMENT ON COLUMN fix_plan_item.before_held_median_ns IS 'Median time these runs kept a connection; 0 = below 0.1 s';
 COMMENT ON COLUMN fix_plan_item.before_held_max_ns IS 'Longest time one of these runs kept a connection';
+COMMENT ON COLUMN fix_plan_item.fixed_at IS 'When the fix was first seen to work live (ADR 0107)';
+COMMENT ON COLUMN fix_plan_item.after_requests IS
+    'Requests of the endpoint since the change of the code, counted at fixed_at; 0 when no request can show the fix';
+COMMENT ON COLUMN fix_plan_item.after_statements IS 'All statements of these requests';
+COMMENT ON COLUMN fix_plan_item.after_executions IS 'Executions of the problem''s statement in these requests';
+COMMENT ON COLUMN fix_plan_item.after_duration_ns IS 'Database time of the problem''s statement in these requests';
+COMMENT ON COLUMN fix_plan_item.after_held_median_ns IS
+    'Only for a held connection: median time these requests kept a connection';
+COMMENT ON COLUMN fix_plan_item.after_held_max_ns IS 'Longest time one of these requests kept a connection';
 -- "Create pull request" of the fix plan (V42, ADR 0092)
 CREATE TABLE repository_connection (
     project_id           bigint       PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,

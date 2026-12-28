@@ -21,7 +21,7 @@ export function TurnTag({ turn }: { turn: Turn }) {
   );
 }
 
-/** PROTOTYPE. The one thing to do next, the same block at the top of every page that has one. */
+/** The one thing to do next, the same block at the top of every page that has one. */
 export function NextStep({
   label,
   turn,

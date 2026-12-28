@@ -332,8 +332,9 @@ class ProblemSearchImpl implements ProblemSearch {
             parameters.put("status", criteria.status());
         }
         if (criteria.detectedFrom() != null) {
-            where.append(" and v.lastDetectedAt >= :detectedFrom");
+            where.append(" and (v.lastDetectedAt >= :detectedFrom or v.status <> :open)");
             parameters.put("detectedFrom", criteria.detectedFrom());
+            parameters.put("open", ProblemStatus.OPEN);
         }
         if (criteria.search() != null) {
             where.append(" and (lower(v.statementSql) like :search escape '\\'")

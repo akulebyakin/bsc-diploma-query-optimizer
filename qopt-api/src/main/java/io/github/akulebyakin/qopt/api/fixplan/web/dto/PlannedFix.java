@@ -22,8 +22,15 @@ public record PlannedFix(
         @Schema(types = {"integer", "null"}, format = "int64") Long runningVerificationId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant addedAt,
         @Schema(types = {"string", "null"}, format = "date-time") Instant codeChangedAt,
+        @Schema(types = {"string", "null"}, description = "Masked name; null when unknown") String codeChangedBy,
+        @Schema(types = {"string", "null"}, format = "date-time") Instant restartedAt,
+        @Schema(description = "The pull request that brought the fix; absent when the code was changed another way")
+        MergedPullRequest mergedPullRequest,
+        @Schema(types = {"string", "null"}, format = "date-time") Instant fixedAt,
         @Schema(description = "Endpoint before the plan and after the change of the code; absent without requests")
         EndpointLoad before,
         EndpointLoad after,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LiveCheck.Result live) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LiveCheck.Result live,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveSeen,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveNeeded) {
 }

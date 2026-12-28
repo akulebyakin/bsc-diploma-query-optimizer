@@ -1,18 +1,21 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { TestProgress, useAddPlannedFix, useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
+import { pathStep, plannedFor, testable, useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
 import { useClearWontFix } from '@/entities/problem';
 import { useProject } from '@/entities/project';
-import { WontFixButton } from '@/features/wont-fix';
+import { can, useCurrentUser } from '@/entities/session';
+import { TestProgress } from '@/entities/verification';
+import { usePlanFix, useTestFix } from '@/features/plan-fix';
+import { errorText, WontFixButton } from '@/features/wont-fix';
 import type { PlannedFix, ProblemDetail, Suggestion } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { formatDate } from '@/shared/lib/format';
-import { Button, ButtonLink, CodeLine, Icon, InfoTip, type IconName } from '@/shared/ui';
+import { Button, ButtonLink, CodeLine, Icon, InfoTip, toast, type IconName } from '@/shared/ui';
 import { factText } from './model';
 import styles from './FixChooser.module.css';
 
-/** PROTOTYPE of the one way from a problem to its fix: a problem has fixes, a fix has a test, the plan holds fixes. */
+/** The one way from a problem to its fix (ADR 0107): a problem has fixes, a fix has a test, the plan holds fixes. */
 export function FixChooser({
   problem: p,
   projectId,
@@ -23,20 +26,19 @@ export function FixChooser({
   level: 2 | 3;
 }) {
   const plan = useFixPlan(projectId);
-  const add = useAddPlannedFix(projectId);
+  const add = usePlanFix(projectId);
+  const user = useCurrentUser();
+  const mayPlan = can(user, 'verify');
   const remove = useRemovePlannedFix(projectId);
   const clear = useClearWontFix(p.id);
   const noCopy = useProject(projectId).data?.hasSnapshot === false;
   const best = p.suggestions.find((s) => s.verdict === 'IMPROVES') ?? p.suggestions[0];
-  const planned = plan.data?.fixes.find((f) =>
-    f.suggestion ? p.suggestions.some((s) => s.id === f.suggestion?.id) : f.problemId === p.id,
-  );
+  const planned = plannedFor(plan.data?.fixes, p.id);
   const [picked, setPicked] = useState<number | null>(null);
-  const [changing, setChanging] = useState(false);
   const chosen = picked ?? planned?.suggestion?.id ?? best?.id ?? null;
   const Heading = level === 2 ? 'h2' : 'h3';
   const rejected = p.status === 'WONT_FIX';
-  const locked = rejected || (Boolean(planned) && !changing);
+  const locked = rejected || Boolean(planned);
   const many = p.suggestions.length > 1;
   const parts = p.topQueries.flatMap((q) => (q.problem ? [{ ...q.problem, n: q.perRequest }] : []));
   const shown = locked && planned ? p.suggestions.filter((s) => s.id === chosen) : p.suggestions;
@@ -49,7 +51,9 @@ export function FixChooser({
         <Heading>Fixed through these problems</Heading>
         <ul className={styles.parts}>
           {parts.map((x) => {
-            const inPlan = plan.data?.fixes.find((f) => f.problemId === x.id);
+            const inPlan =
+              plannedFor(plan.data?.fixes, x.id) ??
+              plan.data?.fixes.find((f) => f.step === 'DONE' && f.problemId === x.id);
             return (
               <li key={x.id}>
                 <Link to={paths.problem(projectId, x.id)}>{x.title}</Link>
@@ -75,7 +79,7 @@ export function FixChooser({
   return (
     <section className={styles.block}>
       <Heading>
-        {planned && !changing ? 'Chosen fix' : many ? 'Choose a fix' : 'Fix'}
+        {planned ? 'Chosen fix' : many ? 'Choose a fix' : 'Fix'}
         <InfoTip>
           A fix is tested on a copy of your database. If a copy cannot show its effect, it is checked in the
           running application.
@@ -107,11 +111,16 @@ export function FixChooser({
             <b>Rejected.</b> {p.wontFix.reason}{' '}
             <InfoTip>{`${p.wontFix.markedBy}, ${formatDate(p.wontFix.markedAt)}`}</InfoTip>
           </span>
-          <Button loading={clear.isPending} onClick={() => clear.mutate(undefined)}>
-            Back to To do
-          </Button>
+          {can(user, 'decide') ? (
+            <Button
+              loading={clear.isPending}
+              onClick={() => clear.mutate(undefined, { onError: (e) => toast.error(errorText(e)) })}
+            >
+              Back to To do
+            </Button>
+          ) : null}
         </div>
-      ) : planned && !changing ? (
+      ) : planned ? (
         <div className={cx(styles.state, styles.yes)}>
           <span>
             <Icon name="check" />
@@ -121,9 +130,11 @@ export function FixChooser({
             <ButtonLink to={paths.fixPlan(projectId)} variant="primary">
               Open Fix plan
             </ButtonLink>
-            <Button variant="ghost" loading={remove.isPending} onClick={() => remove.mutate(planned.id)}>
-              Take out
-            </Button>
+            {mayPlan && planned.step !== 'CHECK_LIVE' ? (
+              <Button variant="ghost" loading={remove.isPending} onClick={() => remove.mutate(planned.id)}>
+                Take out
+              </Button>
+            ) : null}
           </span>
         </div>
       ) : (
@@ -131,24 +142,22 @@ export function FixChooser({
           note={
             noGain
               ? 'The test showed no gain, so it cannot go into the plan.'
-              : current && !current.verdict && !current.changesData
+              : mayPlan && !noCopy && current && testable(current)
                 ? 'Tested automatically once it is in the plan.'
                 : undefined
           }
         >
-          <Button
-            variant="primary"
-            icon="list-checks"
-            loading={add.isPending}
-            disabled={noGain}
-            onClick={() =>
-              add.mutate(chosen === null ? { problemId: p.id } : { suggestionId: chosen }, {
-                onSuccess: () => setChanging(false),
-              })
-            }
-          >
-            Add to plan
-          </Button>
+          {mayPlan ? (
+            <Button
+              variant="primary"
+              icon="list-checks"
+              loading={add.isPending}
+              disabled={noGain || !plan.data}
+              onClick={() => add.mutate({ problemId: p.id, suggestion: current })}
+            >
+              Add to plan
+            </Button>
+          ) : null}
           <WontFixButton key={p.id} problem={p} projectId={projectId} />
         </Decision>
       )}
@@ -222,14 +231,12 @@ function TestOf({
   noCopy: boolean;
   quiet: boolean;
 }) {
-  const [started, setStarted] = useState(false);
-  if (started || localStorage.getItem('mockup.testing') === String(s.id)) return <TestProgress />;
-  if (s.runningVerificationId)
-    return (
-      <Test icon="loader-circle" text="Running on a copy">
-        <Link to={paths.verification(projectId, s.runningVerificationId)}>Details</Link>
-      </Test>
-    );
+  const test = useTestFix();
+  const mayTest = can(useCurrentUser(), 'verify');
+  // A started test is read back with the problem; until then its own answer has the id.
+  const started = test.data && s.lastVerificationId !== test.data.id ? test.data.id : null;
+  const running = s.runningVerificationId ?? started;
+  if (running) return <TestProgress id={running} />;
   if (s.verdict && s.lastVerificationId) {
     const good = s.verdict === 'IMPROVES';
     return (
@@ -259,34 +266,23 @@ function TestOf({
         <Link to={paths.snapshots(projectId)}>Add</Link>
       </Test>
     );
+  // The newest test has no verdict: it failed, was not started or was cancelled.
+  const failed = s.lastVerificationId;
   return (
-    <Test icon="circle" text="Not tested yet">
-      {quiet ? null : (
-        <button type="button" className={styles.linkButton} onClick={() => setStarted(true)}>
-          Test now
+    <Test icon={failed ? 'circle-x' : 'circle'} text={failed ? 'Not finished' : 'Not tested yet'}>
+      {failed ? <Link to={paths.verification(projectId, failed)}>Why</Link> : null}
+      {quiet || !mayTest ? null : (
+        <button
+          type="button"
+          className={styles.linkButton}
+          disabled={test.isPending}
+          onClick={() => test.mutate(s.id)}
+        >
+          {failed ? 'Try again' : 'Test now'}
         </button>
       )}
     </Test>
   );
-}
-
-/** Where the fix stands on the path. */
-export function pathStep(fix: PlannedFix | undefined): number {
-  if (!fix) return 1;
-  switch (fix.step) {
-    case 'TEST':
-    case 'TESTING':
-    case 'ACCEPT':
-    case 'NO_EFFECT':
-    case 'REJECTED':
-      return 2;
-    case 'CHECK_LIVE':
-      return 4;
-    case 'DONE':
-      return 5;
-    default:
-      return 3;
-  }
 }
 
 const stepName = (f: PlannedFix) =>

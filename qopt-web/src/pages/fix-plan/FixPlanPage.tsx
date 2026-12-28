@@ -1,18 +1,17 @@
 import { useMemo } from 'react';
-import { FixPath, useFixPlan } from '@/entities/fix-plan';
+import { fixCount, FixPath, useFixPlan } from '@/entities/fix-plan';
 import { useProjectId } from '@/entities/project';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Banner, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
-import { fixCount, planSteps } from './model';
-import { ReportButton } from './ReportButton';
+import { planSteps } from './model';
 import { PlanCards } from './PlanCards';
 import styles from './FixPlanPage.module.css';
 
 /**
- * SCR-19 Fix plan (ADR 0091): the fixes chosen for the next change of the code, the one thing to do next, and what the
+ * SCR-19 Fix plan (ADR 0091, ADR 0107): the fixes chosen for the next change of the code, the one thing to do next, and what the
  * requests of the application show after it.
  */
 export function FixPlanPage() {
@@ -20,17 +19,16 @@ export function FixPlanPage() {
   const plan = useFixPlan(projectId);
   const skeleton = useDelayedFlag(plan.isPending);
   const all = useMemo(() => plan.data?.fixes ?? [], [plan.data]);
-  // Prototype: a fix that works live leaves the plan; its problem is in the Fixed tab of Problems.
+  // A fix that works live has left the plan; its problem is in the Fixed tab of Problems.
   const fixes = useMemo(() => all.filter((f) => f.step !== 'DONE'), [all]);
   const works = all.length - fixes.length;
   const steps = useMemo(() => planSteps(fixes), [fixes]);
-  const testing = fixes.length - steps.change.length - steps.check.length;
 
   return (
     <>
       <PageHeader
         title="Fix plan"
-        actions={<ReportButton projectId={projectId} />}
+        actions={<ButtonLink to={paths.report(projectId)}>Report</ButtonLink>}
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
       {works ? (
@@ -67,11 +65,11 @@ export function FixPlanPage() {
               now={0}
               to={[
                 paths.problems(projectId),
-                testing ? '#test' : undefined,
+                steps.test.length ? '#test' : undefined,
                 steps.change.length ? '#change' : undefined,
                 steps.check.length ? '#live' : undefined,
               ]}
-              counts={[undefined, testing, steps.change.length, steps.check.length]}
+              counts={[undefined, steps.test.length, steps.change.length, steps.check.length]}
             />
           </div>
           <div className={styles.columns}>

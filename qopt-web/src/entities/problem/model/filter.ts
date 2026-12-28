@@ -87,6 +87,8 @@ function groupByLead(sorted: Row[]): Row[] {
 export function applyProblemFilters(
   items: readonly ProblemSummary[],
   filters: ProblemFilters,
+  /** The tab of a problem; the fix plan moves an open one to "In plan" or "Fixed" (ADR 0107). */
+  tabOf: (p: ProblemSummary) => StatusFilter = (p) => p.status,
 ): ProblemSummary[] {
   const q = filters.q.trim().toLowerCase();
   const direction = filters.order === 'asc' ? 1 : -1;
@@ -95,7 +97,7 @@ export function applyProblemFilters(
   const sorted = items
     .filter((p) => !filters.endpoint || p.endpoint === filters.endpoint)
     .filter((p) => filters.type === 'ALL' || p.type === filters.type)
-    .filter((p) => filters.status === 'ALL' || p.status === filters.status)
+    .filter((p) => filters.status === 'ALL' || tabOf(p) === filters.status)
     .filter(
       (p) =>
         !q ||

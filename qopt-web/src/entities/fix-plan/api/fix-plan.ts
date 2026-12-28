@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   type AddPlannedFixRequest,
+  type ApplicationUrlRequest,
   type CodeChangedRequest,
   type CreatePullRequestRequest,
   type FixPlan,
@@ -54,6 +55,19 @@ export const useMarkCodeChanged = (projectId: number) =>
   usePlanMutation(projectId, (fixIds: number[]) => {
     const body: CodeChangedRequest = { fixIds };
     return api.post<FixPlan>(`/projects/${projectId}/fix-plan/code-changed`, body);
+  });
+
+/** The fix waits for the change of the code again (ADR 0107). */
+export const useUndoCodeChanged = (projectId: number) =>
+  usePlanMutation(projectId, (fixId: number) =>
+    api.delete<FixPlan>(`/projects/${projectId}/fix-plan/fixes/${fixId}/code-changed`),
+  );
+
+/** Where the application runs, for links to its pages; null forgets it. */
+export const useSetApplicationUrl = (projectId: number) =>
+  usePlanMutation(projectId, (applicationUrl: string | null) => {
+    const body: ApplicationUrlRequest = { applicationUrl };
+    return api.put<FixPlan>(`/projects/${projectId}/fix-plan/application-url`, body);
   });
 
 export const useCreatePullRequest = (projectId: number) =>

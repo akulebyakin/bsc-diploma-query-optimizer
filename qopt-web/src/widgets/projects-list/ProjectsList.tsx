@@ -89,7 +89,7 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
   );
 }
 
-/** PROTOTYPE: the one thing to do next in this project. */
+/** The one thing to do next in this project. */
 function Next({ project: p }: { project: ProjectSummary }) {
   if (p.connection === 'WAITING')
     return (

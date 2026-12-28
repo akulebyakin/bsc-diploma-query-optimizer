@@ -51,6 +51,17 @@ class LiveCheckTest {
                 .as("10 % faster is within the noise").isEqualTo(Result.NO_CHANGE);
     }
 
+    @Test
+    void saysHowManyRequestsItStillNeeds() {
+        LiveCheck index = LiveCheck.of(RecommendationKind.CREATE_INDEX, BEFORE, CHANGED, new EndpointLoad(3, 3, 3, 3));
+        assertThat(index.seen()).isEqualTo(3);
+        assertThat(index.needed()).isEqualTo(5);
+        LiveCheck rare = LiveCheck.ofHeldConnection(BEFORE, new HeldTime(100, 5, 0, 6_000 * MS), CHANGED, BEFORE,
+                new HeldTime(59, 0, 0, 0));
+        assertThat(rare.seen()).isEqualTo(59);
+        assertThat(rare.needed()).isEqualTo(60);
+    }
+
     static Result held(HeldTime before, HeldTime after) {
         return LiveCheck.ofHeldConnection(BEFORE, before, CHANGED, BEFORE, after).result();
     }

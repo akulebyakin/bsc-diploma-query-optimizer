@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { TestProgress, useRemovePlannedFix } from '@/entities/fix-plan';
+import { effect, useRemovePlannedFix, useUndoCodeChanged } from '@/entities/fix-plan';
+import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
+import { TestProgress } from '@/entities/verification';
+import { useTestFix } from '@/features/plan-fix';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { Button, ButtonLink, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
-import { effect } from './model';
 import styles from './FixPlanPage.module.css';
 
 /** One fix: what it changes, the number it is about, and where it stands. */
@@ -15,7 +17,7 @@ export function FixRow({
   fix,
   chosen,
   onChoose,
-  showCode,
+  checked,
   locked,
   onRemoved,
   waiting,
@@ -25,7 +27,8 @@ export function FixRow({
   fix: PlannedFix;
   chosen?: boolean;
   onChoose?: () => void;
-  showCode?: boolean;
+  /** In "Check live": the code was changed, with the way back. */
+  checked?: boolean;
   /** In an open pull request: the fix leaves the plan only with it. */
   locked?: boolean;
   onRemoved?: (fix: PlannedFix) => void;
@@ -38,6 +41,8 @@ export function FixRow({
   const remove = useRemovePlannedFix(projectId);
   const [asking, setAsking] = useState(false);
   const live = fix.step === 'CHECK_LIVE';
+  const mayChange = can(user, 'verify');
+  const undo = useUndoCodeChanged(projectId);
   const drop = () => remove.mutate(fix.id, { onSuccess: () => onRemoved?.(fix) });
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
@@ -62,7 +67,7 @@ export function FixRow({
         >
           {fix.title}
         </Link>
-        {!showCode ? null : <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />}
+        {checked ? <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} /> : null}
       </div>
       <div className={styles.fixState}>
         {numbers ? (
@@ -80,11 +85,16 @@ export function FixRow({
         ) : (
           <FixChip fix={fix} />
         )}
-        {showCode ? <Button>Not in the code yet</Button> : null}
+        {checked && mayChange ? (
+          <Button loading={undo.isPending} onClick={() => undo.mutate(fix.id)}>
+            Not in the code yet
+          </Button>
+        ) : null}
+        {fix.step === 'TEST' && mayChange ? <StartTest projectId={projectId} fix={fix} /> : null}
         {fix.step === 'NO_EFFECT' ? (
           <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
         ) : null}
-        {can(user, 'verify') && !locked ? (
+        {mayChange && !locked ? (
           <IconButton
             icon="x"
             label={`Remove from plan: ${fix.title}`}
@@ -103,9 +113,25 @@ export function FixRow({
           onConfirm={drop}
         />
       </div>
-      {fix.step === 'TESTING' ? <TestProgress /> : null}
+      {fix.step === 'TESTING' && fix.runningVerificationId ? (
+        <TestProgress id={fix.runningVerificationId} />
+      ) : null}
       {children}
     </li>
+  );
+}
+
+/** A fix whose test did not start by itself or has failed. */
+function StartTest({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
+  const s = fix.suggestion;
+  const test = useTestFix();
+  const noCopy = useProject(projectId).data?.hasSnapshot === false;
+  if (!s) return null;
+  if (noCopy) return <ButtonLink to={paths.snapshots(projectId)}>Add a database copy</ButtonLink>;
+  return (
+    <Button loading={test.isPending} onClick={() => test.mutate(s.id)}>
+      {s.lastVerificationId ? 'Try again' : 'Test now'}
+    </Button>
   );
 }
 
@@ -123,7 +149,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
     return s?.lastVerificationId ? (
       <Chip label="Test failed" tone="danger" icon="circle-x" />
     ) : (
-      <Chip label="Next in line" tone="neutral" icon="circle" />
+      <Chip label="Not tested" tone="neutral" icon="circle" />
     );
   if (s?.verdict === 'IMPROVES')
     return <Chip label={`Test: ${s.speedup?.toFixed(1)}× faster`} tone="success" icon="circle-check" />;

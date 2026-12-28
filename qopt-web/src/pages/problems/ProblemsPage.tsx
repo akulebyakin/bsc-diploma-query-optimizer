@@ -7,9 +7,10 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
-import { useFixPlan } from '@/entities/fix-plan';
+import { placeOf, useFixPlan } from '@/entities/fix-plan';
 import { ConnectionBanner, useConnection, useProjectId } from '@/entities/project';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
+import type { ProblemSummary } from '@/shared/api';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
@@ -46,25 +47,11 @@ export function ProblemsPage() {
   const phone = device.navigation === 'tab-bar' || device.navigation === 'icon-row';
   const { filters, update, clear, search } = useProblemFilters();
   const connection = useConnection(projectId);
-  const found = useProblems(projectId, filters.period);
+  const problems = useProblems(projectId, filters.period);
   const plan = useFixPlan(projectId);
-  // Prototype: a problem whose fix is in the plan has its own tab.
-  const problems = useMemo(() => {
-    const planned = new Set(
-      plan.data?.fixes.flatMap((f) =>
-        f.step === 'DONE' ? [] : [f.problemId, ...(f.suggestion?.problemIds ?? [])],
-      ),
-    );
-    return {
-      ...found,
-      data: found.data && {
-        ...found.data,
-        items: found.data.items.map((p) =>
-          p.status === 'OPEN' && planned.has(p.id) ? { ...p, status: 'IN_PLAN' as 'OPEN' } : p,
-        ),
-      },
-    };
-  }, [found, plan.data]);
+  const fixes = plan.data?.fixes;
+  // The analysis knows whether a problem is still found, the plan whether its fix waits or works.
+  const tabOf = useCallback((p: ProblemSummary) => placeOf(fixes, p), [fixes]);
   const endpoints = useEndpoints(projectId);
   const fixFor = useFixCell(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
@@ -86,8 +73,8 @@ export function ProblemsPage() {
 
   // Memoized: filtering and sorting run only when the data or the filters change, not on every pane update.
   const visible = useMemo(
-    () => applyProblemFilters(problems.data?.items ?? [], filters),
-    [problems.data, filters],
+    () => applyProblemFilters(problems.data?.items ?? [], filters, tabOf),
+    [problems.data, filters, tabOf],
   );
   // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
   // A filter change keeps focus on the filter (3.2.2); the new number of rows is announced instead (4.1.3).
@@ -104,7 +91,7 @@ export function ProblemsPage() {
     const items = problems.data?.items;
     if (!items) return undefined;
     const count = (status: ProblemFilters['status']) =>
-      applyProblemFilters(items, { ...filters, status }).length;
+      applyProblemFilters(items, { ...filters, status }, tabOf).length;
     return {
       OPEN: count('OPEN'),
       IN_PLAN: count('IN_PLAN'),
@@ -112,7 +99,7 @@ export function ProblemsPage() {
       WONT_FIX: count('WONT_FIX'),
       ALL: count('ALL'),
     };
-  }, [problems.data, filters]);
+  }, [problems.data, filters, tabOf]);
   const query = search ? `?${search}` : '';
   const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
   const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
@@ -167,7 +154,7 @@ export function ProblemsPage() {
       />
     );
   } else if (filters.status === 'NOT_DETECTED' && selectedId === null) {
-    body = <FixedList items={visible} hrefFor={hrefFor} />;
+    body = <FixedList items={visible} fixes={fixes ?? []} hrefFor={hrefFor} />;
   } else if (filters.status === 'WONT_FIX' && selectedId === null) {
     body = <RejectedList items={visible} hrefFor={hrefFor} />;
   } else {

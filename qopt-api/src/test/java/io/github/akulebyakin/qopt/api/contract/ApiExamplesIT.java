@@ -240,7 +240,7 @@ class ApiExamplesIT extends AbstractApiIT {
                 delete(plan + "/fixes/" + plannedFix(tested)).with(asDeveloper()).with(SignedIn.csrfToken()));
         mvc.perform(post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"suggestionId\":" + accepted + "}"));
-        capture("getFixPlan", "200", "200-one-accepted", "An accepted fix waits for the change of the code",
+        capture("getFixPlan", "200", "200-one-accepted", "A tested fix waits for the change of the code",
                 get(plan).with(asDeveloper()));
         db.update("UPDATE recommendation SET merged_into_id = ? WHERE id = ?", accepted, tested);
         capture("addPlannedFix", "409", "409-merged", "A duplicate index suggestion merged into another one (ADR 0034)",
@@ -253,6 +253,15 @@ class ApiExamplesIT extends AbstractApiIT {
         capture("markCodeChanged", "200", "200-changed", "The fix waits for new requests",
                 post(plan + "/code-changed").with(asDeveloper()).with(SignedIn.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON).content(changed));
+        capture("undoCodeChanged", "200", "200-taken-back", "The fix waits for the change of the code again",
+                delete(plan + "/fixes/" + plannedFix(accepted) + "/code-changed").with(asDeveloper())
+                        .with(SignedIn.csrfToken()));
+        String address = request("setApplicationUrl", "request-local", "An application on the developer's computer",
+                Map.of("applicationUrl", "http://localhost:8080"));
+        capture("setApplicationUrl", "200", "200-saved", "The plan with the address",
+                put(plan + "/application-url").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(address));
+        db.update("UPDATE project SET application_url = NULL");
         mvc.perform(delete(plan + "/fixes/" + plannedFix(accepted)).with(asDeveloper()).with(SignedIn.csrfToken()));
     }
 
@@ -277,7 +286,7 @@ class ApiExamplesIT extends AbstractApiIT {
         capture("getRepository", "200", "200-connected", "The repository, without the token",
                 get(repository).with(asDeveloper()));
         gitHubApp(repository);
-        String fixes = request("createPullRequest", "request-fixes", "One accepted fix",
+        String fixes = request("createPullRequest", "request-fixes", "One tested fix",
                 Map.of("fixIds", List.of(planned)));
         capture("createPullRequest", "200", "200-started", "Claude Code changes the code",
                 post(plan + "/pull-request").with(asDeveloper()).with(SignedIn.csrfToken())

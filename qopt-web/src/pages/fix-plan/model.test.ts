@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EndpointLoad, FixStep, PlannedFix, SuggestionKind } from '@/shared/api';
-import { effect, endpointQueries, planSteps } from './model';
+import { effect, fixedBy, placeOf } from '@/entities/fix-plan';
+import { endpointQueries, instructionsFor, planSteps } from './model';
 
 const load = (queries: number, repeated: number, ms: number | null = 1): EndpointLoad => ({
   requests: 10,
@@ -29,21 +30,62 @@ function fix(step: FixStep, more: Partial<PlannedFix> = {}, kind: SuggestionKind
     endpoint: 'GET /owners',
     addedAt: '2026-12-26T00:00:00Z',
     live: 'WAITING',
+    liveSeen: 0,
+    liveNeeded: 1,
     ...more,
   } satisfies PlannedFix;
 }
 
 describe('planSteps (SCR-19)', () => {
-  it.each<[FixStep[], number]>([
-    [['TEST', 'DONE'], 1],
-    [['TESTING', 'ACCEPT'], 1],
-    [['ACCEPT', 'NO_EFFECT'], 2],
-    [['CHANGE_CODE', 'REJECTED'], 3],
-    [['CANNOT_TEST'], 3],
-    [['CHECK_LIVE', 'DONE'], 4],
-    [['DONE', 'NO_EFFECT'], 5],
-  ])('%s -> step %i', (steps, current) => {
-    expect(planSteps(steps.map((s) => fix(s))).current).toBe(current);
+  it('puts each fix under what happens to it now', () => {
+    const steps: FixStep[] = [
+      'TEST',
+      'TESTING',
+      'NO_EFFECT',
+      'REJECTED',
+      'CHANGE_CODE',
+      'CANNOT_TEST',
+      'CHECK_LIVE',
+      'DONE',
+    ];
+    const { test, change, check } = planSteps(steps.map((s) => fix(s)));
+    expect(test.map((f) => f.step)).toEqual(['TEST', 'TESTING', 'NO_EFFECT', 'REJECTED']);
+    expect(change.map((f) => f.step)).toEqual(['CHANGE_CODE', 'CANNOT_TEST']);
+    expect(check.map((f) => f.step)).toEqual(['CHECK_LIVE']);
+  });
+});
+
+describe('placeOf and fixedBy (ADR 0107)', () => {
+  const problem = { id: 1, status: 'OPEN' as const, lastDetectedAt: '2026-12-26T10:00:00Z' };
+  const done = fix('DONE', { fixedAt: '2026-12-26T09:00:00Z' });
+
+  it('shows an open problem in the plan, and as fixed once its fix works live', () => {
+    expect(placeOf(undefined, problem)).toBe('OPEN');
+    expect(placeOf([fix('CHECK_LIVE')], problem)).toBe('IN_PLAN');
+    expect(placeOf([done], problem)).toBe('NOT_DETECTED');
+    expect(placeOf([done], { ...problem, status: 'WONT_FIX' })).toBe('WONT_FIX');
+  });
+
+  it('opens it again when an analysis finds it a day after the fix', () => {
+    const back = { ...problem, lastDetectedAt: '2026-12-27T09:00:01Z' };
+    expect(fixedBy([done], back)).toBeUndefined();
+    expect(placeOf([done], back)).toBe('OPEN');
+  });
+
+  it('counts a fix for every problem that its suggestion solves (ADR 0034)', () => {
+    const shared = { ...done, problemId: 2 };
+    expect(fixedBy([shared], problem)).toBe(shared);
+    expect(fixedBy([{ ...shared, suggestion: null }], problem)).toBeUndefined();
+  });
+});
+
+describe('instructionsFor', () => {
+  it('keeps the chosen fixes, the rules and only their ids', () => {
+    const text =
+      'Apply.\n\n## Fix 2: A\n- x\n\n## Fix 21: B\n- y\n\n## Rules\n- call it with fixIds [2, 21].';
+    expect(instructionsFor(text, [2])).toBe(
+      'Apply.\n\n## Fix 2: A\n- x\n\n## Rules\n- call it with fixIds [2].',
+    );
   });
 });
 
@@ -66,6 +108,11 @@ describe('effect', () => {
       after: null,
       unit: 'with a connection at most',
     });
+  });
+
+  it('has no numbers after for a fix that no request can show', () => {
+    const none = { ...load(0, 0), requests: 0 };
+    expect(effect(fix('DONE', { before: load(4, 1), after: none }))?.after).toBeNull();
   });
 
   it('says nothing without recorded requests', () => {

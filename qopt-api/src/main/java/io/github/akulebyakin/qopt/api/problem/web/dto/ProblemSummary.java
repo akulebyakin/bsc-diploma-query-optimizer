@@ -31,7 +31,8 @@ public record ProblemSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long leadProblemId,
         @JsonInclude(JsonInclude.Include.NON_NULL) ProblemMeasure measure,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
-                schema = @Schema(minimum = "0")) List<Integer> activity) {
+                schema = @Schema(minimum = "0")) List<Integer> activity,
+        @JsonInclude(JsonInclude.Include.NON_NULL) WontFix wontFix) {
 
     public ProblemSummary {
         activity = List.copyOf(activity);

@@ -19,6 +19,7 @@ import io.github.akulebyakin.qopt.api.problem.persistence.ProblemSort;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProjectFacts;
 import io.github.akulebyakin.qopt.api.problem.persistence.RequestSample;
 import io.github.akulebyakin.qopt.api.problem.persistence.TopStatementRow;
+import io.github.akulebyakin.qopt.api.problem.persistence.WontFixRow;
 import io.github.akulebyakin.qopt.api.problem.persistence.WontFixRows;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
@@ -31,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
  * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
- * the page, the count and, when the page has problems of the check catalog, their numbers; the detail sends the
+ * the page, the count and, when the page has them, the numbers of the check catalog and the marks "Won't fix"; the detail sends the
  * row, the trace measures (ADR 0065), the mark "Won't fix" of a problem that has it (ADR 0099) and, for N+1, the sample request;
  * for a chatty request, the findings of its most repeated queries (ADR 0081).
  */
@@ -76,9 +77,11 @@ public class ProblemService {
         Map<Long, Map<String, String>> numbers = problems.latestFacts(page.getContent().stream()
                 .filter(row -> ProblemMeasure.fromFacts(row.problem().getType()))
                 .map(row -> row.problem().getProblemId()).toList(), ProblemMeasure.factNames());
+        Map<Long, WontFixRow> marks = marks(page.getContent());
         List<ProblemItem> items = page.getContent().stream()
                 .map(row -> summary(row, numbers.getOrDefault(row.problem().getProblemId(), Map.of()),
-                        window.seriesOf(activity, row.problem().getProblemId())))
+                        window.seriesOf(activity, row.problem().getProblemId()),
+                        marks.get(row.problem().getProblemId())))
                 .toList();
         return new ProblemPage(items, facts.getHasQueries(), FULL_SCAN_SKIPPED.equals(facts.getFullScanStatus()),
                 filter.page(), filter.size(), page.getTotalElements(), page.getTotalPages());
@@ -117,7 +120,7 @@ public class ProblemService {
         }
         ProblemItem summary = summary(row, facts.stream()
                         .collect(Collectors.toMap(ProblemDetails.Fact::name, ProblemDetails.Fact::value, (a, b) -> a)),
-                window.seriesOf(activity, problemId));
+                window.seriesOf(activity, problemId), marks(List.of(row)).get(problemId));
         List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
         ProblemDetails.Trace trace = ProblemDetails.Trace.of(problems.traceMeasures(problemId).stream()
                 .map(m -> new ProblemDetails.Measure(m.analysisRunId(), m.measuredAt(), m.requests(), m.executions(),
@@ -125,13 +128,13 @@ public class ProblemService {
                 .toList());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
                 ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace,
-                sameQuery(view), topQueries,
-                view.getStatus() == ProblemStatus.WONT_FIX ? wontFixOf(problemId) : null);
+                sameQuery(view), topQueries);
     }
 
-    private ProblemDetails.WontFix wontFixOf(long problemId) {
-        return wontFix.find(problemId).map(m -> new ProblemDetails.WontFix(m.reason(), m.markedAt(), m.markedBy()))
-                .orElse(null);
+    /** The marks "Won't fix" (ADR 0099) of the rows that have the status; no statement when none has. */
+    private Map<Long, WontFixRow> marks(List<ProblemRow> rows) {
+        return wontFix.find(rows.stream().map(ProblemRow::problem)
+                .filter(p -> p.getStatus() == ProblemStatus.WONT_FIX).map(ProblemListView::getProblemId).toList());
     }
 
     /**
@@ -217,7 +220,7 @@ public class ProblemService {
         return ProblemMeasure.ofFacts(row.problem().getType(), facts);
     }
 
-    static ProblemItem summary(ProblemRow row, Map<String, String> facts, List<Integer> activity) {
+    static ProblemItem summary(ProblemRow row, Map<String, String> facts, List<Integer> activity, WontFixRow mark) {
         ProblemListView view = row.problem();
         NPlusOneEvidenceEntity nPlusOne = row.nPlusOne();
         FullScanEvidenceEntity fullScan = row.fullScan();
@@ -230,6 +233,7 @@ public class ProblemService {
                 view.getCalls() == null ? 0 : view.getCalls(),
                 view.getShareOfEndpointTime(),
                 view.getTotalDurationNs() == null ? 0 : view.getTotalDurationNs() / NANOS_PER_MILLI,
-                view.getLastDetectedAt(), view.getLeadProblemId(), measure(row, facts), activity);
+                view.getLastDetectedAt(), view.getLeadProblemId(), measure(row, facts), activity,
+                mark == null ? null : new ProblemItem.WontFix(mark.reason(), mark.markedAt(), mark.markedBy()));
     }
 }

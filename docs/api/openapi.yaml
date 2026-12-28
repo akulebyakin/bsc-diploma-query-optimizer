@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.19.0
+  version: 0.21.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -839,8 +839,8 @@ paths:
       summary: List problems
       description: |
         Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
-        search, sorting and paging are done by the server. `period` is always applied: a problem last detected more
-        than 30 days ago is not listed.
+        search, sorting and paging are done by the server. `period` applies to open problems: one last detected more
+        than 30 days ago is not listed. Fixed and rejected problems are listed whatever their age.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
         - name: endpoint
@@ -857,7 +857,7 @@ paths:
           schema: { type: string, enum: [OPEN, NOT_DETECTED, WONT_FIX, ALL], default: OPEN }
         - name: period
           in: query
-          description: Only problems detected within this period before the request
+          description: Of the open problems, only those detected within this period before the request
           schema: { $ref: '#/components/schemas/Period' }
         - name: q
           in: query
@@ -1116,6 +1116,66 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/fix-plan/fixes/{fixId}/code-changed:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/FixId' }
+    delete:
+      tags: [suggestions]
+      operationId: undoCodeChanged
+      summary: Take back that a fix is in the code
+      description: |
+        The fix waits for the change of the code again, also one that works live. Changes nothing in the code, and
+        nothing for a fix whose code was not changed.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      responses:
+        '200':
+          description: The plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-taken-back: { $ref: ./examples/undoCodeChanged/200-taken-back.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/application-url:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    put:
+      tags: [suggestions]
+      operationId: setApplicationUrl
+      summary: Say where the application runs
+      description: For links to its pages in the live check (ADR 0107). Null forgets it.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The address
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplicationUrlRequest' }
+            examples:
+              local: { $ref: ./examples/setApplicationUrl/request-local.json }
+      responses:
+        '200':
+          description: The plan with the address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-saved: { $ref: ./examples/setApplicationUrl/200-saved.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects/{projectId}/fix-plan/code-changed:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
@@ -1124,8 +1184,8 @@ paths:
       summary: Record that fixes are in the code
       description: |
         The platform then compares the requests that come after it, or after the next start of the application, with the
-        earlier ones. A fix must be in the plan and accepted, or impossible to test: its query changes data, or it is
-        advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+        earlier ones. A fix must be in the plan and tested with a gain, or impossible to test: its query changes data,
+        or it is advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       requestBody:
         required: true
@@ -4024,6 +4084,9 @@ components:
             Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30
             days for 7d and 30d; the last 24 hours in getProblem (ADR 0062)
           items: { type: integer, minimum: 0 }
+        wontFix:
+          $ref: '#/components/schemas/WontFix'
+          description: 'Present only when the status is WONT_FIX'
     ProblemMeasure:
       type: object
       description: The one number that says how large a problem is in its latest detection (ADR 0081)
@@ -4114,9 +4177,6 @@ components:
             trace:
               $ref: '#/components/schemas/TraceComparison'
               description: 'Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint'
-            wontFix:
-              $ref: '#/components/schemas/WontFix'
-              description: 'Present only when the status is WONT_FIX'
     WontFix:
       type: object
       description: Why, when and by whom a problem was marked as "Won't fix" (ADR 0099)
@@ -4463,6 +4523,10 @@ components:
         repository:
           type: [string, 'null']
           description: 'Connected GitHub repository, owner/name; null when not connected'
+        applicationUrl:
+          type: [string, 'null']
+          format: uri
+          description: 'Where the application runs, without a slash at the end; null when nobody has said it'
         pullRequest:
           description: 'The newest change started with `createPullRequest`; null before the first'
           oneOf: [{ $ref: '#/components/schemas/PullRequest' }, { type: 'null' }]
@@ -4492,6 +4556,9 @@ components:
           type: string
           format: date-time
           description: 'When it was started'
+        startedBy:
+          type: [string, 'null']
+          description: 'Masked name of who started it; null when the account was deleted'
         fixIds:
           type: array
           description: 'Fixes of the plan in it'
@@ -4626,7 +4693,7 @@ components:
     PlannedFix:
       type: object
       description: One fix of the plan and what is left to do for it
-      required: [id, problemId, problemTitle, title, step, change, addedAt, live]
+      required: [id, problemId, problemTitle, title, step, change, addedAt, live, liveSeen, liveNeeded]
       properties:
         id:
           type: integer
@@ -4669,6 +4736,20 @@ components:
           type: [string, 'null']
           format: date-time
           description: 'When the change of the code was recorded; null before'
+        codeChangedBy:
+          type: [string, 'null']
+          description: 'Masked name of who recorded it or started the pull request; null when unknown'
+        restartedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'First start of the application after the change; null when none was seen'
+        mergedPullRequest:
+          description: The pull request that brought the fix; null when the code was changed another way
+          oneOf: [{ $ref: '#/components/schemas/MergedPullRequest' }, { type: 'null' }]
+        fixedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When it was first seen to work live; `after` keeps the numbers of that moment'
         before:
           description: The endpoint in the 24 hours of traffic before it was added; null without requests
           oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
@@ -4678,13 +4759,44 @@ components:
         live:
           $ref: '#/components/schemas/LiveResult'
           description: 'Result of the comparison'
+        liveSeen:
+          type: integer
+          format: int64
+          description: 'New requests that count, or for an index new executions of the query'
+        liveNeeded:
+          type: integer
+          format: int64
+          description: 'How many of them the result needs'
+    MergedPullRequest:
+      type: object
+      description: A merged pull request in GitHub
+      required: [number, url]
+      properties:
+        number:
+          type: integer
+          format: int32
+          description: 'Number in GitHub'
+        url:
+          type: string
+          format: uri
+          description: 'The pull request'
+    ApplicationUrlRequest:
+      type: object
+      description: Where the application runs
+      properties:
+        applicationUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 300
+          pattern: 'https?://\S+'
+          description: 'With http or https; null forgets it'
     FixStep:
       type: string
       description: |
         TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
-        there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
-        REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
-      enum: [TEST, TESTING, CANNOT_TEST, NO_EFFECT, ACCEPT, REJECTED, CHANGE_CODE, CHECK_LIVE, DONE]
+        there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement;
+        REJECTED; CHANGE_CODE = the test showed an improvement; CHECK_LIVE = waits for new requests, or they show no effect; DONE
+      enum: [TEST, TESTING, CANNOT_TEST, NO_EFFECT, REJECTED, CHANGE_CODE, CHECK_LIVE, DONE]
     LiveResult:
       type: string
       description: |

@@ -1,2 +1,2 @@
-export { useAcceptFixes, useTestFixes, type FixFailure } from './model/batch';
-export { AddToPlanButton } from './ui/AddToPlanButton';
+export { usePlanFix } from './model/plan-fix';
+export { useTestFix } from './model/start-test';

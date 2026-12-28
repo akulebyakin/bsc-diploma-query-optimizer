@@ -60,7 +60,7 @@ function useWontFixChange<T = undefined>(id: number, send: (body: T) => Promise<
     onSuccess: (problem) => {
       client.setQueryData(problemKeys.one(id), problem);
       void client.invalidateQueries({
-        predicate: (q) => ['problems', 'projects'].includes(String(q.queryKey[0])),
+        predicate: (q) => ['problems', 'projects', 'fix-plan'].includes(String(q.queryKey[0])),
       });
     },
   });

@@ -62,8 +62,8 @@ public class GetProblemTool implements AssistantTool {
         data.put("problemId", p.summary().id());
         data.put("type", p.summary().type().name());
         data.put("status", p.summary().status().name());
-        if (p.wontFix() != null) {
-            data.put("wontFixReason", p.wontFix().reason());
+        if (p.summary().wontFix() != null) {
+            data.put("wontFixReason", p.summary().wontFix().reason());
         }
         data.put("title", p.summary().title());
         data.put("endpoint", p.summary().endpoint());

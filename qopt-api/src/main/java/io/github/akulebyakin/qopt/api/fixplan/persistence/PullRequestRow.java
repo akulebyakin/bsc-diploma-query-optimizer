@@ -9,7 +9,7 @@ import java.util.List;
  */
 public record PullRequestRow(long id, String repository, String baseBranch, String branch, String status,
         String failure, String checks, Long runId, Integer number, String url, Instant startedAt, Long startedBy,
-        Instant finishedAt, List<Long> fixIds) {
+        String startedByName, Instant finishedAt, List<Long> fixIds) {
 
     public PullRequestRow {
         fixIds = List.copyOf(fixIds);

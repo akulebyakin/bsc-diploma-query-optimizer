@@ -46,7 +46,7 @@ final class ProblemMapper {
     static ProblemSummary toSummary(ProblemItem item) {
         return new ProblemSummary(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
-                item.leadProblemId(), toMeasure(item.measure()), item.activity());
+                item.leadProblemId(), toMeasure(item.measure()), item.activity(), toWontFix(item.wontFix()));
     }
 
     static ProblemMeasure toMeasure(io.github.akulebyakin.qopt.api.problem.service.ProblemMeasure measure) {
@@ -63,7 +63,7 @@ final class ProblemMapper {
         ProblemItem item = details.summary();
         return new ProblemDetail(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
-                item.leadProblemId(), toMeasure(item.measure()), item.activity(), details.projectId(),
+                item.leadProblemId(), toMeasure(item.measure()), item.activity(), toWontFix(item.wontFix()), details.projectId(),
                 details.query(), details.readQuery(), details.callPath(),
                 toEvidence(details.nPlusOne()), toEvidence(details.fullScan()),
                 details.facts().stream().map(f -> new ProblemFact(f.name(), f.label(), f.value(), f.unit())).toList(),
@@ -71,10 +71,10 @@ final class ProblemMapper {
                 noSuggestionReason(details, suggestions), details.sameQuery().stream()
                         .map(ProblemMapper::toRelated).toList(),
                 details.topQueries().stream().map(q -> toTopQuery(q, topQueryFixes)).toList(),
-                toTrace(details.trace()), toWontFix(details.wontFix()));
+                toTrace(details.trace()));
     }
 
-    static WontFix toWontFix(ProblemDetails.WontFix mark) {
+    static WontFix toWontFix(ProblemItem.WontFix mark) {
         return mark == null ? null : new WontFix(mark.reason(), mark.markedAt(), mark.markedBy());
     }
 

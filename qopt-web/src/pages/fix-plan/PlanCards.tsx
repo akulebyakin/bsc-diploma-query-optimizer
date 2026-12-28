@@ -1,7 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { useCreatePullRequest, useMarkCodeChanged } from '@/entities/fix-plan';
-import type { FixPlan, PlannedFix } from '@/shared/api';
-import { S } from '@/shared/config/messages';
+import {
+  fixCount,
+  useAddPlannedFix,
+  useCreatePullRequest,
+  useMarkCodeChanged,
+  useSetApplicationUrl,
+} from '@/entities/fix-plan';
+import { useProject } from '@/entities/project';
+import { can, useCurrentUser } from '@/entities/session';
+import type { FixPlan, PlannedFix, PullRequest } from '@/shared/api';
+import { ERR, PR, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatTime } from '@/shared/lib/format';
 import { copyText } from '@/shared/lib/clipboard';
@@ -20,10 +28,17 @@ import {
   type Turn,
 } from '@/shared/ui';
 import { FixRow } from './FixRow';
-import { fixCount, type PlanSteps } from './model';
+import { instructionsFor, type PlanSteps } from './model';
 import styles from './FixPlanPage.module.css';
 
-/** PROTOTYPE of the choice of fixes; not wired to every state of the page. */
+const CHECKS = {
+  NONE: { icon: 'circle', text: 'Review and merge it in GitHub.' },
+  RUNNING: { icon: 'loader-circle', text: 'Checks are running.' },
+  PASSED: { icon: 'circle-check', text: 'Checks passed. Merge it in GitHub.' },
+  FAILED: { icon: 'circle-x', text: 'Checks failed. See why in GitHub.' },
+} as const;
+
+/** The fixes by what happens to them now: test, pull request, change of the code, live check (ADR 0107). */
 export function PlanCards({
   projectId,
   plan,
@@ -36,77 +51,141 @@ export function PlanCards({
   const pr = plan.pullRequest;
   const busy = pr?.status === 'RUNNING' || pr?.status === 'OPEN';
   const running = pr?.status === 'RUNNING';
-  // Prototype: the platform already stores who started it, the API does not send it yet.
-  const by = (pr as { startedBy?: string } | null)?.startedBy ?? 'D. K.';
   const inPr = busy ? steps.change.filter((f) => pr.fixIds.includes(f.id)) : [];
   const ready = steps.change.filter((f) => !inPr.includes(f));
+  const failed =
+    (pr?.status === 'FAILED' || pr?.status === 'CLOSED') && ready.some((f) => pr.fixIds.includes(f.id));
   const [removed, setRemoved] = useState<PlannedFix | null>(null);
-  const testing = plan.fixes.filter((f) => ['TEST', 'TESTING', 'ACCEPT', 'NO_EFFECT'].includes(f.step));
+  const add = useAddPlannedFix(projectId);
+  const by = pr?.startedBy ? `Started by ${pr.startedBy} at` : 'Started at';
+  // A fix is checked once the application runs the new code; a merged one waits for the deployment.
+  const deploying = steps.check.filter((f) => f.mergedPullRequest && !f.restartedAt && !f.after);
+  const live = steps.check.filter((f) => !deploying.includes(f));
   return (
     <div className={styles.cards}>
       {removed ? (
-        <Banner tone="info" action={<Button onClick={() => setRemoved(null)}>Undo</Button>}>
+        <Banner
+          tone="info"
+          action={
+            <Button
+              loading={add.isPending}
+              onClick={() =>
+                add.mutate(
+                  removed.suggestion
+                    ? { suggestionId: removed.suggestion.id }
+                    : { problemId: removed.problemId },
+                  { onSuccess: () => setRemoved(null) },
+                )
+              }
+            >
+              Undo
+            </Button>
+          }
+        >
           <b>{removed.title}</b> is out of the plan. Your code did not change.
         </Banner>
       ) : null}
-      {busy && localStorage.getItem('mockup.second') ? (
-        <Banner tone="info">
-          <b>{by} started a pull request first.</b> Your fixes stay selected.
-        </Banner>
-      ) : null}
-      {testing.length ? (
+      {pr && failed ? <PullRequestProblem projectId={projectId} pullRequest={pr} /> : null}
+      {steps.test.length ? (
         <Group
           id="test"
           title="Test"
-          turn={testing.some((f) => f.step === 'TESTING') ? 'site' : 'you'}
+          turn={steps.test.every((f) => f.step === 'TESTING') ? 'site' : 'you'}
           info="Every fix is tested alone on a copy of the database, one after another. You can close this page."
           projectId={projectId}
-          fixes={testing}
+          fixes={steps.test}
           onRemoved={setRemoved}
         />
       ) : null}
-      {busy ? (
+      {pr && busy ? (
         <Group
           id="change"
           title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
           turn={running ? 'site' : 'you'}
-          info={`Started by ${by} at ${formatTime(pr.startedAt)}. ${running ? 'Usually takes several minutes.' : 'Query Optimizer never merges.'}`}
-          action={
-            <ButtonLink
-              to={pr.url ?? ''}
-              target="_blank"
-              rel="noreferrer"
-              icon="external-link"
-              variant="primary"
-            >
-              Open in GitHub
-            </ButtonLink>
-          }
+          info={`${by} ${formatTime(pr.startedAt)}. ${running ? 'Usually takes several minutes.' : 'Query Optimizer never merges.'}`}
+          action={pr.url ? <OpenInGitHub url={pr.url} variant={running ? 'secondary' : 'primary'} /> : null}
           projectId={projectId}
           fixes={inPr}
           locked
         >
-          {running ? null : (
-            <p className={styles.live}>
-              <Icon name="circle-check" />
-              Checks passed. Merge it in GitHub.
-            </p>
-          )}
+          <p className={styles.live}>
+            <Icon name={running ? 'loader-circle' : CHECKS[pr.checks].icon} />
+            {running ? 'The pull request opens by itself.' : CHECKS[pr.checks].text}
+          </p>
         </Group>
       ) : null}
       {ready.length ? (
         <ChangeCard projectId={projectId} plan={plan} ready={ready} busy={busy} onRemoved={setRemoved} />
       ) : null}
-      {steps.check.length ? (
-        <LiveCard
-          merged={pr?.status === 'MERGED' ? (pr.number ?? null) : null}
+      {deploying.length ? (
+        <Group
+          id={live.length ? undefined : 'live'}
+          title="Merged, waiting for the new version"
+          turn="you"
+          info="The check begins by itself after the application starts with the new code."
           projectId={projectId}
-          fixes={steps.check}
+          fixes={deploying}
+          waiting
+          onRemoved={setRemoved}
+        >
+          <p className={styles.live}>
+            <Icon name="circle" />
+            Deploy your application
+          </p>
+        </Group>
+      ) : null}
+      {live.length ? (
+        <LiveCard
+          projectId={projectId}
+          address={plan.applicationUrl ?? null}
+          fixes={live}
           onRemoved={setRemoved}
           lead={!busy && !ready.length}
         />
       ) : null}
     </div>
+  );
+}
+
+function OpenInGitHub({ url, variant }: { url: string; variant?: 'primary' | 'secondary' }) {
+  return (
+    <ButtonLink to={url} target="_blank" rel="noreferrer" icon="external-link" variant={variant}>
+      Open in GitHub
+    </ButtonLink>
+  );
+}
+
+/** Why the last attempt gave no merged pull request (ADR 0092). */
+function PullRequestProblem({
+  projectId,
+  pullRequest: { status, failure, number, url },
+}: {
+  projectId: number;
+  pullRequest: PullRequest;
+}) {
+  const canManage = useProject(projectId).data?.canManage;
+  if (status === 'CLOSED')
+    return (
+      <Banner tone="info" action={url ? <OpenInGitHub url={url} /> : undefined}>
+        {PR.CLOSED(number)}
+      </Banner>
+    );
+  const settings = failure === 'NO_ACCESS' || failure === 'WORKFLOW_MISSING';
+  return (
+    <Banner
+      tone="error"
+      action={
+        settings ? (
+          canManage ? (
+            <ButtonLink to={paths.repository(projectId)}>Open settings</ButtonLink>
+          ) : undefined
+        ) : url ? (
+          <OpenInGitHub url={url} />
+        ) : undefined
+      }
+    >
+      {PR.FAILURE[failure ?? 'GITHUB_UNAVAILABLE']}
+    </Banner>
   );
 }
 
@@ -118,7 +197,7 @@ function Group({
   action,
   projectId,
   fixes,
-  showCode,
+  waiting,
   locked,
   onRemoved,
   children,
@@ -127,7 +206,7 @@ function Group({
   title: string;
   turn: Turn;
   info: string;
-  showCode?: boolean;
+  waiting?: boolean;
   locked?: boolean;
   onRemoved?: (fix: PlannedFix) => void;
   action?: ReactNode;
@@ -152,7 +231,7 @@ function Group({
             key={f.id}
             projectId={projectId}
             fix={f}
-            showCode={showCode}
+            waiting={waiting}
             locked={locked}
             onRemoved={onRemoved}
           />
@@ -162,84 +241,96 @@ function Group({
   );
 }
 
-/** Prototype: the address and "restarted" would come from the project and from the first start after the change. */
+/** What to do until enough new requests came; the platform counts them from the first start with the new code. */
 function LiveCard({
   projectId,
+  address,
   fixes,
   onRemoved,
   lead,
-  merged,
 }: {
   projectId: number;
+  address: string | null;
   fixes: PlannedFix[];
   onRemoved: (fix: PlannedFix) => void;
+  /** "Open page" is the next step of the whole plan. */
   lead: boolean;
-  /** Number of the merged pull request. */
-  merged: number | null;
 }) {
-  const [address, setAddress] = useState(localStorage.getItem('mockup.address') ?? '');
+  const save = useSetApplicationUrl(projectId);
+  const mayChange = can(useCurrentUser(), 'verify');
+  const [changing, setChanging] = useState(false);
   const [draft, setDraft] = useState('');
-  const restarted = fixes.some((f) => f.after);
-  const waiting = merged !== null && !restarted;
+  const [error, setError] = useState<string>();
+  const restarted = fixes.every((f) => f.restartedAt ?? f.after);
+  const pages = fixes.some((f) => f.endpoint?.startsWith('GET '));
   return (
     <section id="live" className={styles.group} aria-label="Check live">
       <div className={styles.nextHead}>
         <h2>
-          {waiting ? 'Merged, waiting for the new version' : 'Check live'}
+          Check live
           <InfoTip>
             The new requests of your application are compared with those before the change. The check begins
             by itself after the restart.
           </InfoTip>
           <TurnTag turn="you" />
         </h2>
-        {address && !waiting ? (
+        {address && !changing ? (
           <span className={styles.address}>
             <code>{address}</code>
-            <Button variant="ghost" onClick={() => setAddress('')}>
-              Change address
-            </Button>
+            {mayChange ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(address);
+                  setChanging(true);
+                }}
+              >
+                Change address
+              </Button>
+            ) : null}
           </span>
         ) : null}
       </div>
       <p className={styles.live}>
         <Icon name={restarted ? 'circle-check' : 'circle'} />
         <span>
-          {restarted
-            ? 'Your application runs the new code'
-            : waiting
-              ? 'Deploy your application'
-              : 'Restart your application with the new code'}
+          {restarted ? 'Your application runs the new code' : 'Restart your application with the new code'}
         </span>
       </p>
-      {address || waiting ? null : (
+      {mayChange && pages && (changing || !address) ? (
         <form
           className={styles.ask}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            setAddress(draft);
+            const url = draft.trim().replace(/\/+$/, '');
+            if (url && !/^https?:\/\/[^\s/]\S*$/.test(url)) {
+              setError('Start with http:// or https://');
+              return;
+            }
+            setError(undefined);
+            save.mutate(url || null, { onSuccess: () => setChanging(false) });
           }}
         >
           <TextField
             label="Where does your application run?"
             hint="Asked once per project, to make links to its pages."
             placeholder="http://localhost:8080"
+            inputMode="url"
+            maxLength={300}
+            error={error}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <Button type="submit">Save</Button>
+          <Button type="submit" loading={save.isPending}>
+            Save
+          </Button>
         </form>
-      )}
+      ) : null}
       <ul className={styles.rows}>
         {fixes.map((f) => (
-          <FixRow
-            key={f.id}
-            projectId={projectId}
-            fix={f}
-            showCode={!waiting}
-            waiting={waiting}
-            onRemoved={onRemoved}
-          >
-            {waiting ? null : <ToDo fix={f} address={address} lead={lead} />}
+          <FixRow key={f.id} projectId={projectId} fix={f} checked onRemoved={onRemoved}>
+            {f.endpoint ? <ToDo fix={f} address={address ?? ''} lead={lead} /> : null}
           </FixRow>
         ))}
       </ul>
@@ -250,8 +341,8 @@ function LiveCard({
 function ToDo({ fix, address, lead }: { fix: PlannedFix; address: string; lead: boolean }) {
   const [method = '', path = ''] = (fix.endpoint ?? '').split(' ');
   const get = method === 'GET';
-  const need = fix.suggestion?.kind === 'CREATE_INDEX' ? 5 : 1;
-  const seen = Math.min(need, fix.after?.requests ?? 0);
+  const need = Math.max(1, fix.liveNeeded);
+  const seen = Math.min(need, fix.liveSeen);
   const url = address + path;
   return (
     <div className={styles.todo}>
@@ -312,13 +403,15 @@ function ChangeCard({
 }) {
   // What is off, so that a fix that becomes ready is on.
   const [off, setOff] = useState<number[]>([]);
-  const [how, setHow] = useState<'pr' | 'agent' | 'hand'>('pr');
+  const [how, setHow] = useState<'pr' | 'agent' | 'hand'>(plan.repository && !busy ? 'pr' : 'agent');
   const [asking, setAsking] = useState(false);
   const chosen = ready.filter((f) => !off.includes(f.id));
   const ids = chosen.map((f) => f.id);
   const create = useCreatePullRequest(projectId);
   const changed = useMarkCodeChanged(projectId);
   const none = chosen.length === 0;
+  const mayChange = can(useCurrentUser(), 'verify');
+  const canManage = useProject(projectId).data?.canManage;
   const text = instructionsFor(plan.instructions ?? '', ids);
   return (
     <section id="change" className={styles.group} aria-label="Change the code">
@@ -377,9 +470,13 @@ function ChangeCard({
             <b>GitHub is not connected</b>
             <InfoTip>Connect it once per project. Claude Code and By hand work without it.</InfoTip>
           </span>
-          <ButtonLink to={paths.repository(projectId)} variant="primary">
-            Connect GitHub
-          </ButtonLink>
+          {canManage ? (
+            <ButtonLink to={paths.repository(projectId)} variant="primary">
+              Connect GitHub
+            </ButtonLink>
+          ) : (
+            'Ask the owner of the project.'
+          )}
         </div>
       ) : how === 'pr' ? (
         busy ? (
@@ -391,7 +488,11 @@ function ChangeCard({
         ) : null
       ) : how === 'agent' ? (
         <div className={styles.agent}>
-          <pre>{text}</pre>
+          {/* Focusable so keyboard users can scroll it (axe scrollable-region-focusable). */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see the line above */}
+          <pre tabIndex={0} aria-label="Text for Claude Code">
+            {text}
+          </pre>
         </div>
       ) : (
         chosen.map((f) => (
@@ -407,7 +508,12 @@ function ChangeCard({
       {how === 'hand' || (how === 'pr' && !plan.repository) ? null : (
         <div className={styles.actions}>
           {how === 'pr' ? (
-            <Button variant="primary" disabled={none || busy} onClick={() => create.mutate(ids)}>
+            <Button
+              variant="primary"
+              loading={create.isPending}
+              disabled={none || busy || !mayChange}
+              onClick={() => create.mutate(ids)}
+            >
               {none ? 'Create pull request' : `Create pull request with ${fixCount(ids.length)}`}
             </Button>
           ) : (
@@ -415,14 +521,16 @@ function ChangeCard({
               variant="primary"
               icon="copy"
               disabled={none}
-              onClick={() => void copyText(text).then(() => toast.success(S.S02))}
+              onClick={() =>
+                void copyText(text).then((ok) => (ok ? toast.success(S.S02) : toast.error(ERR.ERR04)))
+              }
             >
               {none ? 'Copy for Claude Code' : `Copy ${fixCount(ids.length)} for Claude Code`}
             </Button>
           )}
         </div>
       )}
-      {how === 'pr' || none ? null : (
+      {how === 'pr' || none || !mayChange ? null : (
         <div className={styles.afterwards}>
           <span>
             <b>Code changed and application restarted?</b>
@@ -442,13 +550,4 @@ function ChangeCard({
       />
     </section>
   );
-}
-
-/** Prototype only: the real text comes from the platform for the chosen fixes. */
-function instructionsFor(text: string, ids: number[]) {
-  return text
-    .split('\n## ')
-    .filter((part) => !part.startsWith('Fix ') || ids.some((id) => part.startsWith(`Fix ${id}:`)))
-    .join('\n## ')
-    .replace(/fixIds \[[^\]]*\]/, `fixIds [${ids.join(', ')}]`);
 }

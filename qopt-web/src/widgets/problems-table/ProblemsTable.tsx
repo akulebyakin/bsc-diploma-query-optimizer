@@ -32,7 +32,7 @@ interface Props {
 
 interface RowProps {
   p: ProblemSummary;
-  /** Prototype: what is known about the fixes of the problem. */
+  /** What is known about the fixes of the problem. */
   fix?: ReactNode;
   /** Another finding of the query in the row above (ADR 0074). */
   follower: boolean;

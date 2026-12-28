@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
-import { ProblemTypeChip, useClearWontFix, useProblem } from '@/entities/problem';
+import { ProblemTypeChip, useClearWontFix } from '@/entities/problem';
+import { can, useCurrentUser } from '@/entities/session';
+import { errorText } from '@/features/wont-fix';
 import type { ProblemSummary } from '@/shared/api';
 import { formatDate } from '@/shared/lib/format';
-import { Button, Table, tableStyles } from '@/shared/ui';
+import { Button, Table, tableStyles, toast } from '@/shared/ui';
 import styles from './FixedList.module.css';
 
-/** PROTOTYPE: the "Rejected" tab with the reason and the way back. The platform would send the reason with the list. */
+/** The "Rejected" tab: the reason and, for a tech lead, the way back (ADR 0099). */
 export function RejectedList({
   items,
   hrefFor,
@@ -13,6 +15,7 @@ export function RejectedList({
   items: ProblemSummary[];
   hrefFor: (id: number) => string;
 }) {
+  const mayDecide = can(useCurrentUser(), 'decide');
   return (
     <Table caption="Rejected problems" stack>
       <thead>
@@ -20,20 +23,28 @@ export function RejectedList({
           <th scope="col">Problem</th>
           <th scope="col">Reason</th>
           <th scope="col">Rejected by</th>
-          <th scope="col">Action</th>
+          {mayDecide ? <th scope="col">Action</th> : null}
         </tr>
       </thead>
       <tbody>
         {items.map((p) => (
-          <RejectedRow key={p.id} problem={p} href={hrefFor(p.id)} />
+          <RejectedRow key={p.id} problem={p} href={hrefFor(p.id)} mayDecide={mayDecide} />
         ))}
       </tbody>
     </Table>
   );
 }
 
-function RejectedRow({ problem: p, href }: { problem: ProblemSummary; href: string }) {
-  const why = useProblem(p.id).data?.wontFix;
+function RejectedRow({
+  problem: p,
+  href,
+  mayDecide,
+}: {
+  problem: ProblemSummary;
+  href: string;
+  mayDecide: boolean;
+}) {
+  const why = p.wontFix;
   const clear = useClearWontFix(p.id);
   return (
     <tr>
@@ -47,12 +58,19 @@ function RejectedRow({ problem: p, href }: { problem: ProblemSummary; href: stri
         <span className={tableStyles.code}>{p.endpoint}</span>
       </td>
       <td data-label="Reason">{why?.reason}</td>
-      <td data-label="Rejected by">{why ? `${why.markedBy}, ${formatDate(why.markedAt)}` : null}</td>
-      <td data-label="Action">
-        <Button loading={clear.isPending} onClick={() => clear.mutate(undefined)}>
-          Back to To do
-        </Button>
+      <td data-label="Rejected by">
+        {why ? [why.markedBy, formatDate(why.markedAt)].filter(Boolean).join(', ') : null}
       </td>
+      {mayDecide ? (
+        <td data-label="Action">
+          <Button
+            loading={clear.isPending}
+            onClick={() => clear.mutate(undefined, { onError: (e) => toast.error(errorText(e)) })}
+          >
+            Back to To do
+          </Button>
+        </td>
+      ) : null}
     </tr>
   );
 }

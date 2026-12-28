@@ -564,8 +564,8 @@ export interface paths {
         /**
          * List problems
          * @description Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
-         *     search, sorting and paging are done by the server. `period` is always applied: a problem last detected more
-         *     than 30 days ago is not listed.
+         *     search, sorting and paging are done by the server. `period` applies to open problems: one last detected more
+         *     than 30 days ago is not listed. Fixed and rejected problems are listed whatever their age.
          */
         get: operations["listProblems"];
         put?: never;
@@ -727,6 +727,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/fix-plan/fixes/{fixId}/code-changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the planned fix */
+                fixId: components["parameters"]["FixId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back that a fix is in the code
+         * @description The fix waits for the change of the code again, also one that works live. Changes nothing in the code, and
+         *     nothing for a fix whose code was not changed.
+         */
+        delete: operations["undoCodeChanged"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/fix-plan/application-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say where the application runs
+         * @description For links to its pages in the live check (ADR 0107). Null forgets it.
+         */
+        put: operations["setApplicationUrl"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/fix-plan/code-changed": {
         parameters: {
             query?: never;
@@ -742,8 +791,8 @@ export interface paths {
         /**
          * Record that fixes are in the code
          * @description The platform then compares the requests that come after it, or after the next start of the application, with the
-         *     earlier ones. A fix must be in the plan and accepted, or impossible to test: its query changes data, or it is
-         *     advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+         *     earlier ones. A fix must be in the plan and tested with a gain, or impossible to test: its query changes data,
+         *     or it is advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
          */
         post: operations["markCodeChanged"];
         delete?: never;
@@ -2524,6 +2573,8 @@ export interface components {
             measure?: components["schemas"]["ProblemMeasure"];
             /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
             activity: number[];
+            /** @description Present only when the status is WONT_FIX */
+            wontFix?: components["schemas"]["WontFix"];
         };
         /** @description The one number that says how large a problem is in its latest detection (ADR 0081) */
         ProblemMeasure: {
@@ -2575,8 +2626,6 @@ export interface components {
             topQueries: components["schemas"]["TopQuery"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
-            /** @description Present only when the status is WONT_FIX */
-            wontFix?: components["schemas"]["WontFix"];
         };
         /** @description Why, when and by whom a problem was marked as "Won't fix" (ADR 0099) */
         WontFix: {
@@ -2819,6 +2868,11 @@ export interface components {
             instructions?: string | null;
             /** @description Connected GitHub repository, owner/name; null when not connected */
             repository?: string | null;
+            /**
+             * Format: uri
+             * @description Where the application runs, without a slash at the end; null when nobody has said it
+             */
+            applicationUrl?: string | null;
             /** @description The newest change started with `createPullRequest`; null before the first */
             pullRequest?: components["schemas"]["PullRequest"] | null;
         };
@@ -2845,6 +2899,8 @@ export interface components {
              * @description When it was started
              */
             startedAt: string;
+            /** @description Masked name of who started it; null when the account was deleted */
+            startedBy?: string | null;
             /** @description Fixes of the plan in it */
             fixIds: number[];
         };
@@ -2981,20 +3037,65 @@ export interface components {
              * @description When the change of the code was recorded; null before
              */
             codeChangedAt?: string | null;
+            /** @description Masked name of who recorded it or started the pull request; null when unknown */
+            codeChangedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description First start of the application after the change; null when none was seen
+             */
+            restartedAt?: string | null;
+            /** @description The pull request that brought the fix; null when the code was changed another way */
+            mergedPullRequest?: components["schemas"]["MergedPullRequest"] | null;
+            /**
+             * Format: date-time
+             * @description When it was first seen to work live; `after` keeps the numbers of that moment
+             */
+            fixedAt?: string | null;
             /** @description The endpoint in the 24 hours of traffic before it was added; null without requests */
             before?: components["schemas"]["EndpointLoad"] | null;
             /** @description The endpoint since the change of the code; null without requests */
             after?: components["schemas"]["EndpointLoad"] | null;
             /** @description Result of the comparison */
             live: components["schemas"]["LiveResult"];
+            /**
+             * Format: int64
+             * @description New requests that count, or for an index new executions of the query
+             */
+            liveSeen: number;
+            /**
+             * Format: int64
+             * @description How many of them the result needs
+             */
+            liveNeeded: number;
+        };
+        /** @description A merged pull request in GitHub */
+        MergedPullRequest: {
+            /**
+             * Format: int32
+             * @description Number in GitHub
+             */
+            number: number;
+            /**
+             * Format: uri
+             * @description The pull request
+             */
+            url: string;
+        };
+        /** @description Where the application runs */
+        ApplicationUrlRequest: {
+            /**
+             * Format: uri
+             * @description With http or https; null forgets it
+             */
+            applicationUrl?: string | null;
         };
         /**
          * @description TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
-         *     there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
-         *     REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
+         *     there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement;
+         *     REJECTED; CHANGE_CODE = the test showed an improvement; CHECK_LIVE = waits for new requests, or they show no effect; DONE
          * @enum {string}
          */
-        FixStep: "TEST" | "TESTING" | "CANNOT_TEST" | "NO_EFFECT" | "ACCEPT" | "REJECTED" | "CHANGE_CODE" | "CHECK_LIVE" | "DONE";
+        FixStep: "TEST" | "TESTING" | "CANNOT_TEST" | "NO_EFFECT" | "REJECTED" | "CHANGE_CODE" | "CHECK_LIVE" | "DONE";
         /**
          * @description WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
          *     least 20% less time per execution over 5 or more, or for a held connection a median 20% shorter where most runs
@@ -4770,7 +4871,7 @@ export interface operations {
                 type?: components["schemas"]["ProblemType"];
                 /** @description Only problems with this status; ALL turns the filter off */
                 status?: "OPEN" | "NOT_DETECTED" | "WONT_FIX" | "ALL";
-                /** @description Only problems detected within this period before the request */
+                /** @description Of the open problems, only those detected within this period before the request */
                 period?: components["schemas"]["Period"];
                 /**
                  * @description Case-insensitive substring search in the normalized SQL, the endpoint name, the class name and the method
@@ -5046,6 +5147,73 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    undoCodeChanged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the planned fix */
+                fixId: components["parameters"]["FixId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setApplicationUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The address */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationUrlRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan with the address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };

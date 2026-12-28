@@ -11,7 +11,7 @@ import { RepositoryPage } from './RepositoryPage';
 import { SnapshotsPage } from './SnapshotsPage';
 import styles from './Settings.module.css';
 
-/** PROTOTYPE: what is set up, what is missing, and the one thing to do next. */
+/** What is set up, what is missing, and the one thing to do next. */
 export function SettingsPage() {
   const id = useProjectId();
   const { pathname } = useLocation();

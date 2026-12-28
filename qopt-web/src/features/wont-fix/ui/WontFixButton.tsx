@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
+import { plannedFor, useFixPlan } from '@/entities/fix-plan';
 import { useMarkWontFix } from '@/entities/problem';
 import { can, useCurrentUser } from '@/entities/session';
 import type { ProblemDetail } from '@/shared/api';
@@ -11,7 +11,7 @@ import { errorText } from '../model/error-text';
 import { wontFixSchema } from '../model/schema';
 import styles from './WontFixButton.module.css';
 
-/** "Won't fix" of an open problem, for a tech lead: asks for the reason (ADR 0099). */
+/** "Reject" of an open problem, for a tech lead: asks for the reason (ADR 0099, ADR 0107). */
 export function WontFixButton({
   problem,
   projectId,
@@ -26,8 +26,7 @@ export function WontFixButton({
   const user = useCurrentUser();
   const mark = useMarkWontFix(problem.id);
   const plan = useFixPlan(projectId);
-  const remove = useRemovePlannedFix(projectId);
-  const planned = plan.data?.fixes.filter((f) => f.problemId === problem.id) ?? [];
+  const planned = plannedFor(plan.data?.fixes, problem.id);
   const [asking, setAsking] = useState(false);
   const form = useForm({
     resolver: zodResolver(wontFixSchema),
@@ -40,7 +39,6 @@ export function WontFixButton({
   // The button leaves with the status, so the result is awaited here and not in callbacks of the mutation.
   async function send({ reason }: { reason: string }) {
     try {
-      for (const f of planned) await remove.mutateAsync(f.id);
       await mark.mutateAsync({ reason });
       toast.success(S.S11);
     } catch (error) {
@@ -67,7 +65,7 @@ export function WontFixButton({
         }
       >
         <form id="wont-fix-form" noValidate onSubmit={(e) => void form.handleSubmit(send)(e)}>
-          {planned.length > 0 ? <p className={styles.note}>Its fix leaves the plan too.</p> : null}
+          {planned ? <p className={styles.note}>Its fix leaves the plan too.</p> : null}
           <TextArea
             label="Reason"
             hint="You can bring the problem back from the Rejected tab."

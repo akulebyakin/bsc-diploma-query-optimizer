@@ -92,6 +92,10 @@ export const routes: RouteObject[] = [
             lazy: () => import('@/pages/versions').then((m) => ({ Component: m.VersionsPage })),
           },
           {
+            path: 'report',
+            lazy: () => import('@/pages/report').then((m) => ({ Component: m.ReportPage })),
+          },
+          {
             path: 'verifications/:verificationId',
             lazy: () => import('@/pages/verification').then((m) => ({ Component: m.VerificationPage })),
           },

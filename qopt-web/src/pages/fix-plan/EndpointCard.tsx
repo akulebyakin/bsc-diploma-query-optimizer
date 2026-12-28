@@ -1,6 +1,7 @@
 import type { PlannedFix } from '@/shared/api';
 import { InfoTip } from '@/shared/ui';
-import { endpointQueries, round } from './model';
+import { round } from '@/entities/fix-plan';
+import { endpointQueries } from './model';
 import styles from './FixPlanPage.module.css';
 
 interface Row {

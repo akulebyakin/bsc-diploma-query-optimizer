@@ -2,8 +2,9 @@ package io.github.akulebyakin.qopt.api.problem.persistence;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -36,10 +37,10 @@ public class WontFixRows {
             """;
 
     private static final String FIND = """
-            SELECT p.wont_fix_reason, p.wont_fix_at, u.full_name_masked
+            SELECT p.id, p.wont_fix_reason, p.wont_fix_at, u.full_name_masked
               FROM problem p
               LEFT JOIN v_user_account_masked u ON u.id = p.wont_fix_by_user_id
-             WHERE p.id = :problem AND p.status = 'WONT_FIX'
+             WHERE p.id IN (:problems) AND p.status = 'WONT_FIX'
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -48,10 +49,15 @@ public class WontFixRows {
         this.jdbc = jdbc;
     }
 
-    /** Marks a problem, or replaces the reason of a marked one. */
+    /**
+     * Marks a problem, or replaces the reason of a marked one. Its fixes leave the fix plan, as a problem is either in
+     * the plan or rejected (ADR 0107); those that were seen to work live stay.
+     */
     public void mark(long problemId, String reason, Long userId, Instant at) {
         jdbc.update(MARK, new MapSqlParameterSource().addValue("problem", problemId).addValue("reason", reason)
                 .addValue("user", userId).addValue("at", Timestamp.from(at)));
+        jdbc.update("DELETE FROM fix_plan_item WHERE problem_id = :problem AND fixed_at IS NULL",
+                Map.of("problem", problemId));
     }
 
     /** Takes the mark back; does nothing for a problem without it. */
@@ -59,8 +65,15 @@ public class WontFixRows {
         jdbc.update(CLEAR, Map.of("problem", problemId));
     }
 
-    public Optional<WontFixRow> find(long problemId) {
-        return jdbc.query(FIND, Map.of("problem", problemId), (rs, n) -> new WontFixRow(rs.getString(1),
-                rs.getTimestamp(2).toInstant(), rs.getString(3))).stream().findFirst();
+    /** The marks of these problems by the id of the problem. */
+    public Map<Long, WontFixRow> find(Collection<Long> problemIds) {
+        if (problemIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, WontFixRow> marks = new HashMap<>();
+        jdbc.query(FIND, Map.of("problems", problemIds), rs -> {
+            marks.put(rs.getLong(1), new WontFixRow(rs.getString(2), rs.getTimestamp(3).toInstant(), rs.getString(4)));
+        });
+        return marks;
     }
 }

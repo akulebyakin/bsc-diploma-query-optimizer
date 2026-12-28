@@ -5,7 +5,7 @@ import { paths } from '@/shared/config/routes';
 import { formatShare } from '@/shared/lib/format';
 import { ButtonLink, Chip, NextStep } from '@/shared/ui';
 
-/** PROTOTYPE: "Tested, 4.6× faster", "2 fixes" or how the problem goes away, for the list. */
+/** "4.6× faster", "2 fixes" or how the problem goes away, for the list. */
 export function useFixCell(projectId: number) {
   const suggestions = useSuggestions(projectId).data;
   return useCallback(
@@ -24,7 +24,7 @@ export function useFixCell(projectId: number) {
   );
 }
 
-/** PROTOTYPE: where to start in this list. One bright button, in place of the three tiles. */
+/** Where to start in this list, with the one bright button of the page (ADR 0107). */
 export function ListNext({
   projectId,
   items,
@@ -40,7 +40,7 @@ export function ListNext({
   if (!items.length) return null;
   if (planned)
     return (
-      <NextStep turn="you" title="Change the code">
+      <NextStep turn="you" title="Continue in the Fix plan">
         <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
           Open Fix plan
         </ButtonLink>
