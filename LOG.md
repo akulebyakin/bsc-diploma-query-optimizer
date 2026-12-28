@@ -2678,3 +2678,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/testing/qa`, `docs/testing/report/technical-report.md`, `docs/ux/ux-specification.md`.
 - Next: fix DEF-24 in the UX specification.
 - Open questions: #1, #2 and #26 (done or dropped?).
+
+## 2026-12-28 - operations role (PetClinic deploys itself)
+- Done: a merge into `main` of `petclinic-qopt-demo` deploys PetClinic on the server (1 min 27 s, measured); only the
+  owner may merge there; testers have their own branch `usability-test`.
+- Files: `docs/backend/deployment.md` 11.9.
+- Next: a key for the service and the build before that repository becomes private.
+- Open questions: none.
