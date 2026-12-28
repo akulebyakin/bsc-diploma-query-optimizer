@@ -5,6 +5,7 @@ import type { FixPlan, PlannedFix } from '@/shared/api';
 import { S } from '@/shared/config/messages';
 import { copyText } from '@/shared/lib/clipboard';
 import {
+  Banner,
   Button,
   ButtonLink,
   CodeLine,
@@ -32,6 +33,7 @@ export function PlanCards({
   const busy = pr?.status === 'RUNNING' || pr?.status === 'OPEN';
   const inPr = busy ? steps.change.filter((f) => pr.fixIds.includes(f.id)) : [];
   const ready = steps.change.filter((f) => !inPr.includes(f));
+  const [removed, setRemoved] = useState<PlannedFix | null>(null);
   const test = useTestFixes();
   const accept = useAcceptFixes();
   // One bright button: the step closest to the code.
@@ -39,6 +41,11 @@ export function PlanCards({
   const tone = (step: string) => (lead === step ? 'primary' : 'secondary');
   return (
     <div className={styles.cards}>
+      {removed ? (
+        <Banner tone="info" action={<Button onClick={() => setRemoved(null)}>Undo</Button>}>
+          <b>{removed.title}</b> is out of the plan. Your code did not change.
+        </Banner>
+      ) : null}
       {busy ? (
         <Group
           title={`Pull request #${pr.number}`}
@@ -56,6 +63,7 @@ export function PlanCards({
           }
           projectId={projectId}
           fixes={inPr}
+          locked
         >
           <p className={styles.live}>
             <Icon name="circle-check" />
@@ -63,7 +71,9 @@ export function PlanCards({
           </p>
         </Group>
       ) : null}
-      {ready.length ? <ChangeCard projectId={projectId} plan={plan} ready={ready} busy={busy} /> : null}
+      {ready.length ? (
+        <ChangeCard projectId={projectId} plan={plan} ready={ready} busy={busy} onRemoved={setRemoved} />
+      ) : null}
       {steps.accept.length ? (
         <Group
           title="Accept first"
@@ -75,6 +85,7 @@ export function PlanCards({
           }
           projectId={projectId}
           fixes={steps.accept}
+          onRemoved={setRemoved}
         />
       ) : null}
       {steps.test.length ? (
@@ -88,6 +99,7 @@ export function PlanCards({
           }
           projectId={projectId}
           fixes={steps.test}
+          onRemoved={setRemoved}
         />
       ) : null}
       {steps.check.length ? (
@@ -97,6 +109,7 @@ export function PlanCards({
           showCode
           projectId={projectId}
           fixes={steps.check}
+          onRemoved={setRemoved}
         >
           <p className={styles.live}>
             <Icon name="loader-circle" />
@@ -118,11 +131,15 @@ function Group({
   projectId,
   fixes,
   showCode,
+  locked,
+  onRemoved,
   children,
 }: {
   title: string;
   info: string;
   showCode?: boolean;
+  locked?: boolean;
+  onRemoved?: (fix: PlannedFix) => void;
   action?: ReactNode;
   projectId: number;
   fixes: PlannedFix[];
@@ -140,7 +157,14 @@ function Group({
       {children}
       <ul className={styles.rows}>
         {fixes.map((f) => (
-          <FixRow key={f.id} projectId={projectId} fix={f} showCode={showCode} />
+          <FixRow
+            key={f.id}
+            projectId={projectId}
+            fix={f}
+            showCode={showCode}
+            locked={locked}
+            onRemoved={onRemoved}
+          />
         ))}
       </ul>
     </section>
@@ -152,11 +176,13 @@ function ChangeCard({
   plan,
   ready,
   busy,
+  onRemoved,
 }: {
   projectId: number;
   plan: FixPlan;
   ready: PlannedFix[];
   busy: boolean;
+  onRemoved: (fix: PlannedFix) => void;
 }) {
   // What is off, so that a fix that becomes ready is on.
   const [off, setOff] = useState<number[]>([]);
@@ -195,6 +221,7 @@ function ChangeCard({
             key={f.id}
             projectId={projectId}
             fix={f}
+            onRemoved={onRemoved}
             chosen={ids.includes(f.id)}
             onChoose={() => setOff(off.includes(f.id) ? off.filter((x) => x !== f.id) : [...off, f.id])}
           />

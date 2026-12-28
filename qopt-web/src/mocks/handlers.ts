@@ -1293,6 +1293,12 @@ export const handlers = [
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     db.fixPlan = db.fixPlan.filter((x) => x.id !== Number(params.fixId));
+    const shown = localStorage.getItem('mockup.plan');
+    if (shown) {
+      const plan = JSON.parse(shown) as FixPlan;
+      plan.fixes = plan.fixes.filter((f) => f.id !== Number(params.fixId));
+      localStorage.setItem('mockup.plan', JSON.stringify(plan));
+    }
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
   http.post(api('/projects/:projectId/fix-plan/code-changed'), async ({ params, request }) => {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useRemovePlannedFix } from '@/entities/fix-plan';
 import { can, useCurrentUser } from '@/entities/session';
@@ -5,7 +6,7 @@ import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
-import { Button, Chip, CodeLine, IconButton } from '@/shared/ui';
+import { Button, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
 import { effect } from './model';
 import styles from './FixPlanPage.module.css';
 
@@ -16,16 +17,24 @@ export function FixRow({
   chosen,
   onChoose,
   showCode,
+  locked,
+  onRemoved,
 }: {
   projectId: number;
   fix: PlannedFix;
   chosen?: boolean;
   onChoose?: () => void;
   showCode?: boolean;
+  /** In an open pull request: the fix leaves the plan only with it. */
+  locked?: boolean;
+  onRemoved?: (fix: PlannedFix) => void;
 }) {
   const s = fix.suggestion;
   const user = useCurrentUser();
   const remove = useRemovePlannedFix(projectId);
+  const [asking, setAsking] = useState(false);
+  const live = fix.step === 'CHECK_LIVE';
+  const drop = () => remove.mutate(fix.id, { onSuccess: () => onRemoved?.(fix) });
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
@@ -57,14 +66,24 @@ export function FixRow({
         ) : null}
         <FixChip fix={fix} />
         {showCode ? <Button>Not in the code yet</Button> : null}
-        {can(user, 'verify') ? (
+        {can(user, 'verify') && !locked ? (
           <IconButton
             icon="x"
             label={`Remove from plan: ${fix.title}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(fix.id)}
+            onClick={() => (live ? setAsking(true) : drop())}
           />
         ) : null}
+        <ConfirmDialog
+          open={asking}
+          title="Stop checking this fix?"
+          text="It leaves the plan and is no longer checked. Your code does not change: a fix that is in the code stays there."
+          confirmLabel="Remove from plan"
+          cancelLabel="Keep"
+          loading={remove.isPending}
+          onCancel={() => setAsking(false)}
+          onConfirm={drop}
+        />
       </div>
     </li>
   );
@@ -99,7 +118,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
       return fix.live === 'NO_CHANGE' ? (
         <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
       ) : (
-        <Chip label="In the code" tone="info" icon="circle-check" />
+        <Chip label="Checking live" tone="info" icon="loader-circle" />
       );
     case 'DONE':
       return (
