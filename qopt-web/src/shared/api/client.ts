@@ -49,7 +49,9 @@ async function readProblem(response: Response): Promise<ProblemBody> {
       // body is not valid JSON: fall through to a code derived from the status
     }
   }
-  return { status: response.status, code: codeForStatus(response.status) };
+  // The platform answers in JSON. Another body comes from the web server in front of it while a new version starts.
+  const code = [404, 502, 503, 504].includes(response.status) ? 'UPDATING' : codeForStatus(response.status);
+  return { status: response.status, code };
 }
 
 /** One fetch wrapper for the whole application: typed results, problem details, interceptor hook. */

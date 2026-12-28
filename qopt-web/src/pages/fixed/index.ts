@@ -1,0 +1,1 @@
+export { FixedPage } from './FixedPage';

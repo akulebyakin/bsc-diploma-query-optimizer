@@ -22,11 +22,11 @@ export const screens: Screen[] = [
     ready: 'Problems',
   },
   {
-    id: 'scr-05-fixed',
-    name: 'SCR-05 Problems, Fixed',
+    id: 'scr-22',
+    name: 'SCR-22 Fixed',
     account: 'techLead',
-    path: '/projects/1/problems?status=NOT_DETECTED',
-    ready: 'Problems',
+    path: '/projects/1/fixed',
+    ready: 'Fixed',
   },
   {
     id: 'scr-05-rejected',

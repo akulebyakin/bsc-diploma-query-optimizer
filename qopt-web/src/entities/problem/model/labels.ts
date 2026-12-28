@@ -1,6 +1,10 @@
 import type { ProblemStatus, ProblemType } from '@/shared/api/types';
 import type { ChipTone, IconName } from '@/shared/ui';
 
+/**
+ * One colour per family (ADR 0110), always next to the icon and the name: violet = queries that repeat, amber = writes
+ * row by row, blue = rows and indexes, pink = connections. Green and red belong to results and decisions.
+ */
 export const problemTypes: Record<
   ProblemType,
   { label: string; long: string; tone: ChipTone; icon: IconName }
@@ -11,7 +15,7 @@ export const problemTypes: Record<
   CHATTY_REQUEST: {
     label: 'Many queries',
     long: 'Many queries per request',
-    tone: 'warning',
+    tone: 'nplusone',
     icon: 'database',
   },
   WRITE_ONE_BY_ONE: {
@@ -33,7 +37,7 @@ export const problemTypes: Record<
     tone: 'fullscan',
     icon: 'arrow-down',
   },
-  DUPLICATE_INDEX: { label: 'Duplicate index', long: 'Duplicate index', tone: 'info', icon: 'database' },
+  DUPLICATE_INDEX: { label: 'Duplicate index', long: 'Duplicate index', tone: 'fullscan', icon: 'database' },
   EAGER_FETCH: { label: 'Eager association', long: 'Eager association', tone: 'nplusone', icon: 'repeat' },
   IN_MEMORY_PAGINATION: {
     label: 'Pagination in memory',
@@ -44,13 +48,13 @@ export const problemTypes: Record<
   OPEN_SESSION_IN_VIEW: {
     label: 'Open Session in View',
     long: 'Open Session in View',
-    tone: 'info',
+    tone: 'connection',
     icon: 'database',
   },
   HELD_CONNECTION: {
     label: 'Held connection',
     long: 'Connection held without SQL',
-    tone: 'warning',
+    tone: 'connection',
     icon: 'database',
   },
   ROWS_READ_AGAIN: {
@@ -62,7 +66,7 @@ export const problemTypes: Record<
   FK_WITHOUT_INDEX: {
     label: 'Foreign key, no index',
     long: 'Foreign key without index',
-    tone: 'info',
+    tone: 'fullscan',
     icon: 'database',
   },
 };

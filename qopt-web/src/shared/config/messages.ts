@@ -62,6 +62,7 @@ export const ERR = {
 } as const;
 
 export const I = {
+  I26: 'Query Optimizer is being updated. This page loads by itself in a few minutes.',
   I01: 'Signed out',
   I02: 'Session expired',
   I03: 'Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies.',
@@ -94,6 +95,7 @@ export const S = {
   S09: 'Copy deleted.',
   S10: 'Repository connected.',
   S11: 'Rejected. You can bring it back from the Rejected tab.',
+  S12: 'A fix works live. It moved to Fixed.',
 } as const;
 
 export const E = {

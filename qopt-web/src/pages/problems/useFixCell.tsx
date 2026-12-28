@@ -8,7 +8,6 @@ export function useFixCell(projectId: number) {
   const suggestions = useSuggestions(projectId).data;
   return useCallback(
     (p: ProblemSummary) => {
-      if (p.type === 'CHATTY_REQUEST') return '–';
       const own = (suggestions ?? []).filter((s) => s.problemIds.includes(p.id));
       const best = own
         .filter((s) => s.verdict === 'IMPROVES')

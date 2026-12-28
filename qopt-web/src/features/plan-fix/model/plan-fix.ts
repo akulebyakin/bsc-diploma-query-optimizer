@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { fixPlanKey, testable, useAddPlannedFix, useFixPlan, useUndoCodeChanged } from '@/entities/fix-plan';
 import { useProject } from '@/entities/project';
-import type { Suggestion } from '@/shared/api';
+import { api, type Suggestion } from '@/shared/api';
 import { useTestFix } from './start-test';
 
-type Tested = Pick<Suggestion, 'id' | 'changesData' | 'verdict' | 'runningVerificationId' | 'status'>;
+type Fix = Pick<Suggestion, 'id'> & Partial<Parameters<typeof testable>[0]>;
 
 /**
  * "Add to plan" (ADR 0107): a fix without a test gets one at once, so the plan never waits for a second click. A fix
@@ -18,7 +18,7 @@ export function usePlanFix(projectId: number) {
   const test = useTestFix();
   const hasCopy = useProject(projectId).data?.hasSnapshot !== false;
   return useMutation({
-    mutationFn: async ({ problemId, suggestion }: { problemId: number; suggestion?: Tested }) => {
+    mutationFn: async ({ problemId, suggestion }: { problemId: number; suggestion?: Fix }) => {
       const worked = plan?.fixes.find(
         (f) =>
           f.step === 'DONE' &&
@@ -26,7 +26,15 @@ export function usePlanFix(projectId: number) {
       );
       if (worked) await undo.mutateAsync(worked.id);
       else await add.mutateAsync(suggestion ? { suggestionId: suggestion.id } : { problemId });
-      if (suggestion && hasCopy && testable(suggestion)) test.mutate(suggestion.id);
+      if (suggestion && hasCopy) {
+        // An entry of a list does not say whether the statement changes data.
+        const { changesData } = suggestion;
+        const full =
+          changesData === undefined
+            ? await api.get<Suggestion>(`/suggestions/${suggestion.id}`)
+            : { ...suggestion, changesData, status: suggestion.status ?? 'UNVERIFIED' };
+        if (testable(full)) test.mutate(suggestion.id);
+      }
       void client.invalidateQueries({ queryKey: fixPlanKey(projectId) });
     },
     // the requests above already show their own errors

@@ -1,17 +1,19 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
+import { isPartType, ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
 import { fixedBy, FixPath, pathStep, plannedFor, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { InfoTip } from '@/shared/ui';
+import { Icon, InfoTip } from '@/shared/ui';
 import { CodePlace } from './CodePlace';
 import { FixChooser } from './FixChooser';
 import { FixedCard } from './FixedCard';
+import { GroupParts } from './GroupParts';
 import { HowBad } from './HowBad';
 import { headline } from './model';
 import { RawNumbers } from './RawNumbers';
 import { TraceCompare } from './TraceCompare';
+import { useGroup } from './useGroup';
 import styles from './ProblemDetails.module.css';
 
 /** Why it happens, in one sentence. */
@@ -61,15 +63,40 @@ export function ProblemDetails({
   const plan = useFixPlan(projectId);
   const planned = plannedFor(plan.data?.fixes, p.id);
   const fixed = planned || p.status === 'WONT_FIX' ? undefined : fixedBy(plan.data?.fixes, p);
-  const fixes = fixed ? (
-    <FixedCard fix={fixed} projectId={projectId} level={level} />
-  ) : (
-    <FixChooser problem={p} projectId={projectId} level={level} />
+  const { group, parts, total, rest, search } = useGroup(p, projectId);
+  // The group and its problems are linked as such; what is left are findings that one fix may solve together.
+  const related = p.sameQuery.filter(
+    (other) =>
+      !(isPartType(p.type) && other.type === 'CHATTY_REQUEST') &&
+      !(p.type === 'CHATTY_REQUEST' && isPartType(other.type)),
   );
+  const fixes =
+    parts.length > 0 ? (
+      <GroupParts
+        parts={parts}
+        total={total}
+        rest={rest}
+        projectId={projectId}
+        search={search}
+        level={level}
+      />
+    ) : fixed ? (
+      <FixedCard fix={fixed} projectId={projectId} level={level} />
+    ) : (
+      <FixChooser problem={p} projectId={projectId} level={level} />
+    );
   const noTest = p.suggestions.length === 0 || p.suggestions.every((s) => s.changesData);
   return (
     <div className={styles.details}>
       <header className={styles.head}>
+        {group ? (
+          <Link to={`${paths.problem(projectId, group.id)}${search}`} className={styles.group}>
+            <Icon name="chevron-left" />
+            <span>
+              Part of: <b>{group.title}</b>
+            </span>
+          </Link>
+        ) : null}
         <div className={styles.headRow}>
           <ProblemTypeChip type={p.type} />
           {p.status === 'NOT_DETECTED' ? <ProblemStatusChip status={p.status} /> : null}
@@ -90,20 +117,23 @@ export function ProblemDetails({
         </div>
         {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
-      {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
+      {p.status === 'WONT_FIX' || parts.length > 0 ? null : (
         <FixPath now={fixed || p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
       )}
       <div className={split ? styles.split : styles.contents}>
         <div className={split ? styles.column : styles.contents}>
           {fixed ? fixes : null}
           <HowBad problem={p} />
-          {p.sameQuery.length > 0 ? (
+          {related.length > 0 ? (
             <div className={styles.sameQuery}>
-              <span>Same cause:</span>
+              <span className={styles.relatedTitle}>
+                Related problems{' '}
+                <InfoTip>They have the same cause, so one fix may solve them together.</InfoTip>
+              </span>
               <ul>
-                {p.sameQuery.map((other) => (
+                {related.map((other) => (
                   <li key={other.id}>
-                    <Link to={paths.problem(projectId, other.id)}>{other.title}</Link>
+                    <Link to={`${paths.problem(projectId, other.id)}${search}`}>{other.title}</Link>
                   </li>
                 ))}
               </ul>

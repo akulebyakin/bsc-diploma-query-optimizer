@@ -9,6 +9,7 @@ import { useDevice } from '@/shared/lib/device';
 import { startKeyboardWatch } from '@/shared/lib/keyboard';
 import { usePageErrorStore } from '@/shared/lib/page-error-store';
 import { Banner, SkeletonBlock } from '@/shared/ui';
+import { useReconnect } from './useReconnect';
 import styles from './AppShell.module.css';
 import { BottomTabBar } from './BottomTabBar';
 import { Sidebar } from './Sidebar';
@@ -71,6 +72,7 @@ export function AppShell() {
   const device = useDevice();
   const [railExpanded, toggleRail] = useRailExpanded();
   useFocusOnNavigate();
+  const updating = useReconnect();
 
   useEffect(() => {
     clearPageError(null);
@@ -114,7 +116,11 @@ export function AppShell() {
       {nav === 'tab-bar' ? <BottomTabBar /> : null}
       <main id="main" className={styles.main} tabIndex={-1}>
         {device.widthClass === 'watch' ? <Banner tone="info">{I.I11}</Banner> : null}
-        {connectionLost ? <Banner tone="error">{ERR.ERR13}</Banner> : null}
+        {updating ? (
+          <Banner tone="info">{I.I26}</Banner>
+        ) : connectionLost ? (
+          <Banner tone="error">{ERR.ERR13}</Banner>
+        ) : null}
         {pageError === 'not-found' ? (
           <NotFoundMessage />
         ) : pageError === 'access-denied' ? (

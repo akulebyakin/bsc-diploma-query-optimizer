@@ -30,6 +30,29 @@
   padding-left: var(--spacing-24) !important;
 }
 
+.note {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+}
+
+/* A request with too many queries is the heading of its problems, which hang on one line under it (ADR 0110). */
+.group {
+  background: var(--color-bg-subtle);
+}
+
+td.part {
+  padding-left: 2.5rem !important;
+  background: linear-gradient(var(--color-border-control), var(--color-border-control)) 1.375rem 0 / 0.125rem
+    100% no-repeat;
+}
+
+td.part.follower,
+.short td.part.shortFollower {
+  padding-left: 4rem !important;
+}
+
 /* A problem the team will not fix (ADR 0099): grey text, no colour of its type. */
 .wontFix .titleLine a,
 .wontFix .shortTitle,
@@ -89,7 +112,7 @@
 }
 
 .shortSelected td {
-  background: var(--color-nav-active-bg);
+  background-color: var(--color-nav-active-bg);
 }
 
 .shortBody {

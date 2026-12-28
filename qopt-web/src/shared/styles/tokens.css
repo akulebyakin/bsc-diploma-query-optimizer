@@ -54,6 +54,8 @@
   --color-type-nplusone-bg: #f5efff;
   --color-type-fullscan-text: #0b5a80;
   --color-type-fullscan-bg: #eaf5fb;
+  --color-type-connection-text: #b0186f;
+  --color-type-connection-bg: #fdeef6;
   /*
    * The AI assistant's own colours (ADR 0055): one gradient in Light and Dark, so the assistant looks the same in both
    * themes. White text on it passes 4.5:1 at every stop. Only the gradient used as text on a dark surface takes brighter
@@ -177,6 +179,8 @@
     --color-type-nplusone-bg: #251c3b;
     --color-type-fullscan-text: #7fd3f4;
     --color-type-fullscan-bg: #0f2832;
+    --color-type-connection-text: #ff8ac6;
+    --color-type-connection-bg: #3a1a2c;
     --color-ai-text-1: #6585ff;
     --color-ai-text-2: #9b6bff;
     --color-ai-text-3: #2aa3d6;
@@ -231,6 +235,8 @@
   --color-type-nplusone-bg: #251c3b;
   --color-type-fullscan-text: #7fd3f4;
   --color-type-fullscan-bg: #0f2832;
+  --color-type-connection-text: #ff8ac6;
+  --color-type-connection-bg: #3a1a2c;
   --color-ai-text-1: #6585ff;
   --color-ai-text-2: #9b6bff;
   --color-ai-text-3: #2aa3d6;

@@ -331,7 +331,7 @@ function Connected({
       </Card>
       {workflowPullRequestUrl && !changing ? (
         <NextStep
-          turn="you"
+          label="Next"
           title="Two steps in GitHub"
           note="1. Add the key for Claude Code as a secret. 2. Merge the setup pull request. This page notices it by itself."
         >

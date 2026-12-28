@@ -288,6 +288,29 @@
   color: var(--color-text-secondary);
 }
 
+.relatedTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+/* The way back from a problem to the request it is a part of (ADR 0110). */
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.group:hover {
+  text-decoration: underline;
+}
+
+.group b {
+  color: var(--color-text-primary);
+}
+
 .sameQuery ul {
   flex: 1 1 12rem;
   margin: 0;
@@ -540,5 +563,11 @@
     overflow-wrap: anywhere;
     font: 400 0.8125rem/1.25rem var(--font-mono);
     color: var(--color-text-secondary);
+  }
+}
+
+@media (--touch) {
+  .group {
+    min-height: var(--size-target-min);
   }
 }

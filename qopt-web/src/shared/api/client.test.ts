@@ -84,13 +84,13 @@ describe('createApiClient', () => {
     expect(error).toMatchObject({ status: 409, code: 'PROJECT_NAME_TAKEN' });
   });
 
-  it('derives a code from the status when the error body is not JSON', async () => {
+  it('takes an answer that is not JSON for the web server during an update', async () => {
     const api = createApiClient({
       baseUrl: '/api',
       fetchImpl: vi.fn().mockResolvedValue(new Response('<html>', { status: 503 })),
     });
 
-    await expect(api.get('/x')).rejects.toMatchObject({ status: 503, code: 'INTERNAL' });
+    await expect(api.get('/x')).rejects.toMatchObject({ status: 503, code: 'UPDATING' });
   });
 
   it('turns a network failure into an ApiError with status 0', async () => {

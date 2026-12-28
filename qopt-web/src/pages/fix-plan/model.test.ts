@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { EndpointLoad, FixStep, PlannedFix, SuggestionKind } from '@/shared/api';
-import { effect, fixedBy, placeOf } from '@/entities/fix-plan';
-import { endpointQueries, instructionsFor, planSteps } from './model';
+import type { EndpointLoad, FixStep, PlannedFix, ProblemSummary, SuggestionKind } from '@/shared/api';
+import { effect, fixedBy, fixedRows, placeOf, shortTitle } from '@/entities/fix-plan';
+import { canGoIntoCode, endpointQueries, instructionsFor, planSteps, tickedAtFirst } from './model';
 
 const load = (queries: number, repeated: number, ms: number | null = 1): EndpointLoad => ({
   requests: 10,
@@ -37,21 +37,61 @@ function fix(step: FixStep, more: Partial<PlannedFix> = {}, kind: SuggestionKind
 }
 
 describe('planSteps (SCR-19)', () => {
-  it('puts each fix under what happens to it now', () => {
-    const steps: FixStep[] = [
-      'TEST',
-      'TESTING',
-      'NO_EFFECT',
-      'REJECTED',
-      'CHANGE_CODE',
-      'CANNOT_TEST',
-      'CHECK_LIVE',
-      'DONE',
-    ];
-    const { test, change, check } = planSteps(steps.map((s) => fix(s)));
-    expect(test.map((f) => f.step)).toEqual(['TEST', 'TESTING', 'NO_EFFECT', 'REJECTED']);
-    expect(change.map((f) => f.step)).toEqual(['CHANGE_CODE', 'CANNOT_TEST']);
+  it('has one list of what is not in the code, whatever its test says, and the live check (ADR 0110)', () => {
+    const open: FixStep[] = ['TEST', 'TESTING', 'NO_EFFECT', 'REJECTED', 'CHANGE_CODE', 'CANNOT_TEST'];
+    const { change, check } = planSteps([...open, 'CHECK_LIVE' as const, 'DONE' as const].map((s) => fix(s)));
+    expect(change.map((f) => f.step)).toEqual(open);
     expect(check.map((f) => f.step)).toEqual(['CHECK_LIVE']);
+  });
+
+  it('puts the fixes of one request together', () => {
+    const of = (id: number, endpoint: string) => fix('TEST', { id, endpoint });
+    const { change } = planSteps([of(1, 'GET /a'), of(2, 'GET /b'), of(3, 'GET /a')]);
+    expect(change.map((f) => f.id)).toEqual([1, 3, 2]);
+  });
+
+  it('ticks an untested fix, but not one that is tested now or showed no gain', () => {
+    const ticked = (['TEST', 'CANNOT_TEST', 'CHANGE_CODE', 'TESTING', 'NO_EFFECT'] as const).filter((s) =>
+      tickedAtFirst(fix(s)),
+    );
+    expect(ticked).toEqual(['TEST', 'CANNOT_TEST', 'CHANGE_CODE']);
+    expect(canGoIntoCode(fix('NO_EFFECT'))).toBe(true);
+    expect(canGoIntoCode(fix('REJECTED'))).toBe(false);
+  });
+});
+
+describe('fixedRows (SCR-22, ADR 0110)', () => {
+  const problem = (id: number, status: 'OPEN' | 'NOT_DETECTED') =>
+    ({ id, status, lastDetectedAt: '2026-12-26T10:00:00Z' }) as ProblemSummary;
+
+  it('has a row for every fix that works live, also two of one problem, and for problems that went away', () => {
+    const done = (id: number, problemId: number, at: string) =>
+      fix('DONE', { id, problemId, fixedAt: at, suggestion: null });
+    const rows = fixedRows(
+      [
+        done(1, 1, '2026-12-26T01:00:00Z'),
+        done(2, 1, '2026-12-26T02:00:00Z'),
+        done(3, 9, '2026-12-26T03:00:00Z'),
+      ],
+      [problem(1, 'OPEN'), problem(2, 'NOT_DETECTED'), problem(3, 'OPEN')],
+    );
+    expect(rows.map((r) => [r.fix?.id, r.problem?.id])).toEqual([
+      [3, undefined],
+      [2, 1],
+      [1, 1],
+      [undefined, 2],
+    ]);
+  });
+});
+
+describe('shortTitle', () => {
+  it('leaves the settings to the change', () => {
+    expect(
+      shortTitle(
+        'Send the 12 INSERTs of one request as one JDBC batch: hibernate.jdbc.batch_size=12 for all',
+      ),
+    ).toBe('Send the 12 INSERTs of one request as one JDBC batch');
+    expect(shortTitle('Same query repeated: pets')).toBe('Same query repeated: pets');
   });
 });
 
@@ -92,7 +132,7 @@ describe('instructionsFor', () => {
 describe('effect', () => {
   it('compares executions per request, and for an index the time of the query', () => {
     const loads = { before: load(44, 22, 9.61), after: load(23, 1, 1.24) };
-    expect(effect(fix('DONE', loads))).toEqual({ before: '22', after: '1', unit: 'per request' });
+    expect(effect(fix('DONE', loads))).toEqual({ before: '22', after: '1', unit: 'queries per request' });
     expect(effect(fix('DONE', loads, 'CREATE_INDEX'))).toEqual({ before: '9.6', after: '1.2', unit: 'ms' });
   });
 

@@ -12,6 +12,7 @@ const pages = [
   { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
   { name: 'Live with an open endpoint', path: '/projects/1/live?endpoint=GET+%2Fowners', ready: 'Live' },
   { name: 'Rejected problems', path: '/projects/1/problems?status=WONT_FIX', ready: 'Problems' },
+  { name: 'Fixed', path: '/projects/1/fixed', ready: 'Fixed' },
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

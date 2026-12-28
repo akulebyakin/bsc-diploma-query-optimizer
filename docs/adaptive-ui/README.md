@@ -49,8 +49,8 @@ How blocks reflow:
 - **Units:** rem everywhere, `clamp()` for titles and page padding, px only for 1 px borders.
 
 ## Navigation
-- **Phone:** top bar + bottom tab bar (Problems, Fix plan, Suggestions, Verifications, Versions, Settings; the
-  Administrator has Admin instead of Fix plan). Under 448 px only the active tab shows its label.
+- **Phone:** top bar + bottom tab bar (Problems, Fix plan, Fixed, Live, Versions, Settings; the
+  Administrator has Admin instead of Fixed). Under 448 px only the active tab shows its label.
 - **Tablet:** side rail with icons; "Expand menu" shows labels, the choice is remembered.
 - **Desktop and larger:** full sidebar (spec 3.2).
 - **Watch:** six icons in two rows of three, read-only: "Status only. Open on a larger screen to act." (I-11).

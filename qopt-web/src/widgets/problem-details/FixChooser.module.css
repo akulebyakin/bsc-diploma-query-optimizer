@@ -52,10 +52,6 @@
   accent-color: var(--color-action-primary);
 }
 
-.advice {
-  margin: 0;
-}
-
 .test {
   display: flex;
   flex-wrap: wrap;
@@ -102,9 +98,8 @@
 
 .state {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--spacing-12);
   padding: var(--spacing-12) var(--spacing-16);
   border-radius: var(--radius-card);
@@ -112,10 +107,6 @@
 
 .state > span:first-child > svg {
   display: inline-block;
-}
-
-.state > span:first-child {
-  flex: 1 1 14rem;
 }
 
 .state > span > svg {
@@ -135,6 +126,10 @@
 }
 
 .parts {
+  display: grid;
+  /* State and button stand next to the title they belong to, in one line for all rows. */
+  grid-template-columns: fit-content(22rem) max-content max-content 1fr;
+  column-gap: var(--spacing-24);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -142,25 +137,43 @@
 
 .parts li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 8rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--spacing-16);
-  min-height: 3rem;
+  justify-items: start;
+  row-gap: var(--spacing-8);
+  min-height: 2.75rem;
+  padding: var(--spacing-8) 0;
   border-top: 1px solid var(--color-border-default);
 }
 
-.where {
-  text-align: right;
+.openPlan {
+  align-self: flex-start;
 }
 
-@media (--mobile-only) {
-  .parts li {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: var(--spacing-8) 0;
+.part {
+  display: flex;
+  gap: var(--spacing-8);
+  overflow-wrap: anywhere;
+}
+
+.partIcon {
+  flex: none;
+  padding-top: 0.125rem;
+}
+
+@container details (width < 40rem) {
+  .parts {
+    grid-template-columns: max-content 1fr;
+    column-gap: var(--spacing-16);
   }
 
-  .parts .muted {
-    display: none;
+  .parts li > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .parts li > :nth-child(4) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -240,8 +253,7 @@
 @media (--touch) {
   label.title:has(input),
   .test a,
-  .linkButton,
-  .parts a {
+  .linkButton {
     display: inline-flex;
     align-items: center;
     min-width: 2.75rem;

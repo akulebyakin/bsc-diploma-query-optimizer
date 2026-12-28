@@ -26,6 +26,10 @@ export function handleApiError(error: unknown, kind: ErrorContext['kind'], handl
     useConnectionStore.getState().setLost(true);
     return;
   }
+  if (action.type === 'updating') {
+    useConnectionStore.getState().setUpdating(true);
+    return;
+  }
   if (handlesErrors) return;
   switch (action.type) {
     case 'access-denied':
@@ -47,7 +51,9 @@ export function createQueryClient(): QueryClient {
     queryCache: new QueryCache({
       onError: (error, query) => handleApiError(error, 'query', Boolean(query.meta?.handlesErrors)),
       onSuccess: () => {
-        if (useConnectionStore.getState().lost) useConnectionStore.getState().setLost(false);
+        const connection = useConnectionStore.getState();
+        if (connection.lost) connection.setLost(false);
+        if (connection.updating) connection.setUpdating(false);
       },
     }),
     mutationCache: new MutationCache({

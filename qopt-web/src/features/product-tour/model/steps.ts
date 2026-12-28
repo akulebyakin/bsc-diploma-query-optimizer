@@ -59,8 +59,8 @@ export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {
       target: 'fix-plan',
       title: 'Fix plan',
       text:
-        'The fixes you chose. Each one is tested on a copy of your database, goes into your code and is then checked ' +
-        'in the running application.',
+        'The fixes you chose. Test them on a copy of your database, change the code, then check them in the running ' +
+        'application. What works moves to Fixed.',
     },
     {
       id: 'connect',

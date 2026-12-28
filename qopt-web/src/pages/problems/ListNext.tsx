@@ -20,7 +20,7 @@ export function ListNext({
   if (!items.length) return null;
   if (planned)
     return (
-      <NextStep turn="you" title="Continue in the Fix plan">
+      <NextStep label="Next" title="Continue in the Fix plan">
         <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
           Open Fix plan
         </ButtonLink>

@@ -3,8 +3,8 @@ import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui';
 import styles from './FixPath.module.css';
 
-/** The one way of a problem: the same four words on the problem and in the plan. */
-const PATH = ['Choose a fix', 'Test', 'Change the code', 'Check live'] as const;
+/** The one way of a problem: the same four steps on the problem and in the plan. A test is advised, not required (ADR 0110). */
+const PATH = ['Choose a fix', 'Test (advised)', 'Change the code', 'Check live'] as const;
 
 /** `now` 1-4 is the current step, 5 = fixed. */
 export function FixPath({
@@ -37,6 +37,9 @@ export function FixPath({
               {skipped ? <Icon name="minus" /> : done ? <Icon name="check" /> : step}
             </span>
             <span className={styles.name}>{skipped ? 'No test' : name}</span>
+            {!counts && step > now && !skipped ? (
+              <span className="visually-hidden">, not done yet</span>
+            ) : null}
             {counts?.[i] ? <b className={styles.count}>{counts[i]}</b> : null}
           </>
         );
@@ -44,7 +47,11 @@ export function FixPath({
         return (
           <li
             key={name}
-            className={cx(done && !skipped && styles.done, current && styles.now)}
+            className={cx(
+              done && !skipped && styles.done,
+              current && styles.now,
+              !counts && step > now && styles.later,
+            )}
             aria-current={!counts && current ? 'step' : undefined}
           >
             {link ? link.startsWith('#') ? <a href={link}>{body}</a> : <Link to={link}>{body}</Link> : body}

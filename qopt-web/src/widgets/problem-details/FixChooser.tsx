@@ -1,18 +1,26 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { pathStep, plannedFor, testable, useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
+import {
+  Advice,
+  FixChange,
+  plannedFor,
+  shortTitle,
+  testable,
+  useFixPlan,
+  useRemovePlannedFix,
+} from '@/entities/fix-plan';
 import { useClearWontFix } from '@/entities/problem';
 import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { TestProgress } from '@/entities/verification';
 import { usePlanFix, useTestFix } from '@/features/plan-fix';
 import { errorText, WontFixButton } from '@/features/wont-fix';
-import type { PlannedFix, ProblemDetail, Suggestion } from '@/shared/api';
+import type { ProblemDetail, Suggestion } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { formatDate } from '@/shared/lib/format';
-import { Button, ButtonLink, CodeLine, Icon, InfoTip, toast, type IconName } from '@/shared/ui';
+import { Button, ButtonLink, Icon, InfoTip, toast, type IconName } from '@/shared/ui';
 import { factText } from './model';
 import styles from './FixChooser.module.css';
 
@@ -41,70 +49,40 @@ export function FixChooser({
   const rejected = p.status === 'WONT_FIX';
   const locked = rejected || Boolean(planned);
   const many = p.suggestions.length > 1;
-  const parts = p.topQueries.flatMap((q) => (q.problem ? [{ ...q.problem, n: q.perRequest }] : []));
   const shown = locked && planned ? p.suggestions.filter((s) => s.id === chosen) : p.suggestions;
   const noGain = Boolean(p.suggestions.find((s) => s.id === chosen && s.verdict && s.verdict !== 'IMPROVES'));
   const current = p.suggestions.find((s) => s.id === chosen);
-
-  if (parts.length > 0 && p.suggestions.length === 0)
-    return (
-      <section className={styles.block}>
-        <Heading>Fixed through these problems</Heading>
-        <ul className={styles.parts}>
-          {parts.map((x) => {
-            const inPlan =
-              plannedFor(plan.data?.fixes, x.id) ??
-              plan.data?.fixes.find((f) => f.step === 'DONE' && f.problemId === x.id);
-            return (
-              <li key={x.id}>
-                <Link to={paths.problem(projectId, x.id)}>{x.title}</Link>
-                <span className={styles.muted}>
-                  {x.n} of {p.measure?.value}
-                </span>
-                <span className={cx(styles.where, inPlan && styles.good)}>
-                  {inPlan ? stepName(inPlan) : 'To do'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <Decision>
-          <ButtonLink to={paths.problem(projectId, parts[0]?.id ?? p.id)} variant="primary">
-            Open the first one
-          </ButtonLink>
-          <WontFixButton key={p.id} problem={p} projectId={projectId} />
-        </Decision>
-      </section>
-    );
 
   return (
     <section className={styles.block}>
       <Heading>
         {planned ? 'Chosen fix' : many ? 'Choose a fix' : 'Fix'}
         <InfoTip>
-          A fix is tested on a copy of your database. If a copy cannot show its effect, it is checked in the
-          running application.
+          Test a fix on a copy of your database before you change the code. If a copy cannot show its effect,
+          you check it in the running application after the change.
         </InfoTip>
       </Heading>
       <div className={styles.fixes} role={many && !locked ? 'radiogroup' : undefined} aria-label="Fixes">
         {shown.length === 0 ? (
-          <Row title="Change it by hand" test={<Test icon="monitor" text="No test, checked live" />}>
-            <p className={styles.advice}>
-              {factText(p, 'advice') ??
+          <Row title="Change it by hand" test={<LiveLater />}>
+            <Advice
+              text={
+                factText(p, 'advice') ??
                 (p.noSuggestionReason
                   ? I.I05(p.noSuggestionReason)
-                  : 'Work it out from the query and its place in the code.')}
-            </p>
+                  : 'Work it out from the query and its place in the code.')
+              }
+            />
           </Row>
         ) : (
           shown.map((s) => (
             <Row
               key={s.id}
-              title={s.title}
+              title={shortTitle(s.title)}
               pick={many && !locked ? { on: s.id === chosen, set: () => setPicked(s.id) } : undefined}
               test={<TestOf fix={s} projectId={projectId} noCopy={noCopy} quiet={rejected} />}
             >
-              <CodeLine code={s.change} copyLabel={`Copy the fix: ${s.title}`} />
+              <FixChange title={shortTitle(s.title)} change={s.change} kind={s.kind} />
             </Row>
           ))
         )}
@@ -145,9 +123,9 @@ export function FixChooser({
         <Decision
           note={
             noGain
-              ? 'The test showed no gain, so it cannot go into the plan.'
+              ? 'The test showed no gain. The team can still choose this fix.'
               : mayPlan && !noCopy && current && testable(current)
-                ? 'Tested automatically once it is in the plan.'
+                ? 'The test starts when you add it to the plan.'
                 : undefined
           }
         >
@@ -156,7 +134,7 @@ export function FixChooser({
               variant="success"
               icon="list-checks"
               loading={add.isPending}
-              disabled={noGain || !plan.data}
+              disabled={!plan.data}
               onClick={() => add.mutate({ problemId: p.id, suggestion: current })}
             >
               Add to plan
@@ -223,6 +201,15 @@ function Test({
   );
 }
 
+/** No copy can show the effect: the check is still to come, in the running application. */
+function LiveLater() {
+  return (
+    <Test icon="monitor" text="Can't be tested on a copy. After the change, check it in the running app.">
+      <InfoTip>Fix plan, step "Check live": it compares the requests before and after the change.</InfoTip>
+    </Test>
+  );
+}
+
 /** Always one line in the same place, whatever the type of the problem. */
 function TestOf({
   fix: s,
@@ -263,7 +250,7 @@ function TestOf({
       </Test>
     );
   }
-  if (s.changesData) return <Test icon="monitor" text="No test, checked live" />;
+  if (s.changesData) return <LiveLater />;
   if (noCopy)
     return (
       <Test icon="circle" text="Needs a database copy">
@@ -288,6 +275,3 @@ function TestOf({
     </Test>
   );
 }
-
-const stepName = (f: PlannedFix) =>
-  ['', 'To do', 'Testing', 'Change the code', 'Check live', 'Fixed'][pathStep(f)];

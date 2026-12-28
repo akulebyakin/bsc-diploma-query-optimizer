@@ -31,9 +31,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await code.getByRole('button', { name: 'Check live' }).click();
     await running.getByRole('button', { name: 'Yes, check live' }).click();
 
-    await expect(page.getByText('1 fix works live.')).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('link', { name: 'Open Fixed' }).click();
-    await expect(shell.title('Problems')).toBeVisible();
+    await expect(page.getByText('A fix works live. It moved to Fixed.')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Fixed' }).click();
+    await expect(shell.title('Fixed')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Fixed problems, newest first' })).toContainText(
       'Same query repeated: visits',
     );

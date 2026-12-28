@@ -2749,3 +2749,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web` (`pages/settings`, `live`, `versions`, `problem-types`, `profile`, `projects-list`), `docs/ux` (D29).
 - Next: new Figma frames, SC3 diagram, visual snapshots.
 - Open questions: none.
+
+## 2026-12-28 - UX and coding role (owner's feedback on the live site)
+- Done: "Too many queries per request" is a group; a colour per family of types; one list in the Fix plan, a test is
+  advised and an untested fix is marked in the pull request; page Fixed; banner while the site is updated. The list of
+  problems asks for every status (rejected and fixed ones were missing on the server). ADR 0110.
+- Files: `qopt-web`, `qopt-api` (`fixplan`), `docs/api`, `docs/ux/ux-specification.md` (D30, SCR-22).
+- Next: new Figma frames, SC3 diagram, visual snapshots.
+- Open questions: none.

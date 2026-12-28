@@ -17,6 +17,7 @@ PALETTES = {
         "neutral.text": "#3F4652", "neutral.bg": "#F1F3F6",
         "type.nplusone.text": "#6526B8", "type.nplusone.bg": "#F5EFFF",
         "type.fullscan.text": "#0B5A80", "type.fullscan.bg": "#EAF5FB",
+        "type.connection.text": "#B0186F", "type.connection.bg": "#FDEEF6",
     },
     "Dark": {
         "bg.page": "#0E1014", "bg.surface": "#15181E", "bg.subtle": "#1C2028", "bg.sidebar": "#111318",
@@ -30,6 +31,7 @@ PALETTES = {
         "neutral.text": "#C5CBD5", "neutral.bg": "#232831",
         "type.nplusone.text": "#C9AEFF", "type.nplusone.bg": "#251C3B",
         "type.fullscan.text": "#7FD3F4", "type.fullscan.bg": "#0F2832",
+        "type.connection.text": "#FF8AC6", "type.connection.bg": "#3A1A2C",
     },
 }
 
@@ -52,6 +54,7 @@ PAIRS = [
     ("Neutral chip text on neutral background", "neutral.text", "neutral.bg", 4.5),
     ("N+1 chip text", "type.nplusone.text", "type.nplusone.bg", 4.5),
     ("Full table scan chip text", "type.fullscan.text", "type.fullscan.bg", 4.5),
+    ("Connection chip text", "type.connection.text", "type.connection.bg", 4.5),
     ("Error text under a field", "danger.strong", "bg.surface", 4.5),
     ("Code text on code background", "text.primary", "bg.subtle", 4.5),
     ("Input border on surface (non-text)", "border.control", "bg.surface", 3.0),

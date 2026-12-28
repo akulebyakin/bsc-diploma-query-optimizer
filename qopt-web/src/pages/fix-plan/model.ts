@@ -1,23 +1,31 @@
-import type { FixStep, PlannedFix } from '@/shared/api';
+import type { PlannedFix } from '@/shared/api';
 
-/** The steps of the plan and which fixes wait in each (ADR 0107). */
+/** The steps of the plan and which fixes wait in each (ADR 0107, ADR 0110). */
 export interface PlanSteps {
-  /** Waits for a test, is tested, or the test showed no gain. */
-  test: PlannedFix[];
+  /** The code does not have it yet; the test is a state of the fix, not a step before this one. */
   change: PlannedFix[];
   check: PlannedFix[];
 }
 
-const of = (fixes: readonly PlannedFix[], ...steps: FixStep[]) => fixes.filter((f) => steps.includes(f.step));
+export const planSteps = (fixes: readonly PlannedFix[]): PlanSteps => ({
+  change: byRequest(fixes.filter((f) => f.step !== 'CHECK_LIVE' && f.step !== 'DONE')),
+  check: fixes.filter((f) => f.step === 'CHECK_LIVE'),
+});
 
-export function planSteps(fixes: readonly PlannedFix[]): PlanSteps {
-  return {
-    test: of(fixes, 'TEST', 'TESTING', 'NO_EFFECT', 'REJECTED'),
-    // A fix of a query that changes data cannot be tested, so the code is the next step.
-    change: of(fixes, 'CHANGE_CODE', 'CANNOT_TEST'),
-    check: of(fixes, 'CHECK_LIVE'),
-  };
+/** Fixes of one request stand together, in the order in which the requests came into the plan. */
+function byRequest(fixes: PlannedFix[]): PlannedFix[] {
+  const order = [...new Set(fixes.map((f) => f.endpoint ?? ''))];
+  return order.flatMap((endpoint) => fixes.filter((f) => (f.endpoint ?? '') === endpoint));
 }
+
+/** The team decides, so every fix can go into the code, except one that was rejected as a suggestion. */
+export const canGoIntoCode = (fix: PlannedFix) => fix.step !== 'REJECTED';
+
+/** Ticked until the user says otherwise: a running test may still speak against the fix, and one without a gain did. */
+export const tickedAtFirst = (fix: PlannedFix) =>
+  canGoIntoCode(fix) && fix.step !== 'TESTING' && fix.step !== 'NO_EFFECT';
+
+export const untested = (fix: PlannedFix) => !fix.suggestion?.verdict && fix.step !== 'CHANGE_CODE';
 
 /** The text for Claude Code with the chosen fixes only; the platform writes it for all that are ready. */
 export function instructionsFor(text: string, ids: readonly number[]): string {

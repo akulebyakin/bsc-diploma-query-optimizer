@@ -12,18 +12,55 @@ const covers = (fix: PlannedFix, problemId: number) =>
 export const plannedFor = (fixes: readonly PlannedFix[] | undefined, problemId: number) =>
   fixes?.find((f) => f.step !== 'DONE' && covers(f, problemId));
 
+const doneAt = (f: PlannedFix) => Date.parse(f.fixedAt ?? f.codeChangedAt ?? f.addedAt);
+
+type Found = Pick<ProblemSummary, 'status' | 'lastDetectedAt'>;
+
+/** An analysis found the problem again after its fix had worked. */
+export const foundAgain = (fix: PlannedFix, problem: Found) =>
+  problem.status === 'OPEN' && Date.parse(problem.lastDetectedAt) > doneAt(fix) + OLD_REQUESTS_MS;
+
 /** The fix that solved the problem, the newest one; none when the problem came back after it. */
 export function fixedBy(
   fixes: readonly PlannedFix[] | undefined,
-  problem: Pick<ProblemSummary, 'id' | 'status' | 'lastDetectedAt'>,
+  problem: Pick<ProblemSummary, 'id'> & Found,
 ): PlannedFix | undefined {
-  const at = (f: PlannedFix) => Date.parse(f.fixedAt ?? f.codeChangedAt ?? f.addedAt);
   const fix = (fixes ?? [])
     .filter((f) => f.step === 'DONE' && covers(f, problem.id))
-    .sort((a, b) => at(b) - at(a))[0];
-  if (!fix) return undefined;
-  const back = problem.status === 'OPEN' && Date.parse(problem.lastDetectedAt) > at(fix) + OLD_REQUESTS_MS;
-  return back ? undefined : fix;
+    .sort((a, b) => doneAt(b) - doneAt(a))[0];
+  return fix && !foundAgain(fix, problem) ? fix : undefined;
+}
+
+export interface FixedRow {
+  /** None when the problem went away without a fix of the plan. */
+  fix?: PlannedFix;
+  problem?: ProblemSummary;
+  at: string;
+}
+
+/**
+ * The page "Fixed" and its count in the menu (ADR 0110): every fix that works live, then the problems that an analysis
+ * no longer finds although the plan had no fix for them.
+ */
+export function fixedRows(
+  fixes: readonly PlannedFix[] | undefined,
+  problems: readonly ProblemSummary[],
+): FixedRow[] {
+  const done = (fixes ?? []).filter((f) => f.step === 'DONE');
+  const newest = (a: FixedRow, b: FixedRow) => b.at.localeCompare(a.at);
+  return [
+    ...done
+      .map((fix) => ({
+        fix,
+        problem: problems.find((p) => p.id === fix.problemId),
+        at: fix.fixedAt ?? fix.codeChangedAt ?? fix.addedAt,
+      }))
+      .sort(newest),
+    ...problems
+      .filter((p) => p.status === 'NOT_DETECTED' && !(fixes ?? []).some((f) => covers(f, p.id)))
+      .map((problem) => ({ problem, at: problem.lastDetectedAt }))
+      .sort(newest),
+  ];
 }
 
 /** Where a problem stands for its reader; the platform knows only whether an analysis still finds it. */
@@ -60,6 +97,9 @@ export const testable = (
   s: Pick<Suggestion, 'changesData' | 'verdict' | 'runningVerificationId' | 'status'>,
 ) => !s.changesData && !s.verdict && !s.runningVerificationId && s.status !== 'REJECTED';
 
+/** The name of a fix without the settings that some titles add after a colon; the change itself holds them. */
+export const shortTitle = (title: string) => /^([^:]{10,}): .*[=(]/.exec(title)?.[1] ?? title;
+
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const fixCount = (n: number) => count(n, 'fix', 'fixes');
 
@@ -90,7 +130,7 @@ export function effect(fix: PlannedFix): { before: string; after: string | null;
   return {
     before: round(before.problemQueriesPerRequest),
     after: after ? round(after.problemQueriesPerRequest) : null,
-    unit: 'per request',
+    unit: 'queries per request',
   };
 }
 

@@ -818,8 +818,8 @@ export interface paths {
         /**
          * Record that fixes are in the code
          * @description The platform then compares the requests that come after it, or after the next start of the application, with the
-         *     earlier ones. A fix must be in the plan and tested with a gain, or impossible to test: its query changes data,
-         *     or it is advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+         *     earlier ones. A fix must be in the plan and not rejected, tested or not (ADR 0110). Otherwise 422
+         *     `VALIDATION_FAILED`, and none is recorded.
          */
         post: operations["markCodeChanged"];
         delete?: never;
@@ -3133,7 +3133,7 @@ export interface components {
         };
         /**
          * @description TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
-         *     there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement;
+         *     there is only advice, so no test is possible; NO_EFFECT = the test showed no improvement;
          *     REJECTED; CHANGE_CODE = the test showed an improvement; CHECK_LIVE = waits for new requests, or they show no effect; DONE
          * @enum {string}
          */

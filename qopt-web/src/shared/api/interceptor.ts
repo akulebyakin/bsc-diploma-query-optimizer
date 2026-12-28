@@ -14,6 +14,7 @@ export type ErrorAction =
   | { type: 'access-denied' }
   | { type: 'not-found' }
   | { type: 'connection-lost' }
+  | { type: 'updating' }
   | { type: 'toast'; message: string };
 
 /**
@@ -22,6 +23,7 @@ export type ErrorAction =
  */
 export function classifyApiError(error: ApiError, context: ErrorContext): ErrorAction {
   if (error.status === 0) return { type: 'connection-lost' };
+  if (error.code === 'UPDATING') return { type: 'updating' };
   // 401 UNAUTHENTICATED: no session or it ended (ADR 0019). The client opens SCR-01 with I-02 and keeps the page
   // for the return; a guest's session check gets 204, not 401, so every 401 means "sign in again".
   if (error.status === 401) return { type: 'sign-in' };

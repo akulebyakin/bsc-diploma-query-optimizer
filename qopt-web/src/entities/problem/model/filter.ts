@@ -1,5 +1,6 @@
 import type { ProblemSummary, ProblemType } from '@/shared/api/types';
 
+import { isPartType, partsOf } from './group';
 import { problemTypeValues } from './labels';
 
 export type StatusFilter = 'OPEN' | 'IN_PLAN' | 'NOT_DETECTED' | 'WONT_FIX' | 'ALL';
@@ -74,13 +75,48 @@ function compare(a: number | null, b: number | null, direction: 1 | -1): number 
   return direction * (a - b);
 }
 
-/** Puts the other findings of a query right after its lead finding (ADR 0074); a lead that is filtered out changes nothing. */
-function groupByLead(sorted: Row[]): Row[] {
+/**
+ * Puts the other findings of a query right after its lead finding (ADR 0074); a lead that is filtered out changes
+ * nothing. A group is no lead: its problems stand under it on their own (ADR 0110).
+ */
+function groupByLead(sorted: Row[], groups: readonly Row[]): Row[] {
   const shown = new Set(sorted.map((p) => p.id));
-  const isFollower = (p: Row) => p.leadProblemId !== p.id && shown.has(p.leadProblemId);
+  const isFollower = (p: Row) =>
+    p.leadProblemId !== p.id &&
+    shown.has(p.leadProblemId) &&
+    !groups.some((g) => g.id === p.leadProblemId || g.id === p.id);
   return sorted
     .filter((p) => !isFollower(p))
     .flatMap((lead) => [lead, ...sorted.filter((p) => isFollower(p) && p.leadProblemId === lead.id)]);
+}
+
+/** Puts a request with too many queries above the problems that cause them; the first of them sets the place. */
+function groupByRequest(rows: Row[], groups: readonly Row[], keepAlone: boolean): Row[] {
+  const blocks = new Map<number, Row[]>();
+  const order: (Row | number)[] = [];
+  let last: number | undefined;
+  for (const p of rows) {
+    const group = groups.find((g) => g.id === p.id || (isPartType(p.type) && g.endpoint === p.endpoint));
+    // another finding of the query of a part stays with it
+    const id = group?.id ?? (rows.some((r) => r.id === p.leadProblemId && r.id !== p.id) ? last : undefined);
+    last = id;
+    if (id === undefined) {
+      order.push(p);
+      continue;
+    }
+    if (!blocks.has(id)) {
+      blocks.set(id, []);
+      order.push(id);
+    }
+    if (p.id !== id) blocks.get(id)?.push(p);
+  }
+  return order.flatMap((x) => {
+    if (typeof x !== 'number') return [x];
+    const parts = blocks.get(x) ?? [];
+    const group = groups.find((g) => g.id === x);
+    // all its problems are on another tab: there is nothing to do here
+    return group && (parts.length > 0 || keepAlone) ? [group, ...parts] : [];
+  });
 }
 
 /** Endpoint, type, status and search filter; sort by share of time (default) or calls. Pure: input unchanged. */
@@ -111,5 +147,8 @@ export function applyProblemFilters(
         compare(secondary(a), secondary(b), direction) ||
         a.id - b.id,
     );
-  return groupByLead(sorted);
+  // The tabs "Fixed" and "Rejected" and a list of one type name single problems.
+  const grouped = filters.type === 'ALL' && !['NOT_DETECTED', 'WONT_FIX'].includes(filters.status);
+  const groups = grouped ? items.filter((p) => partsOf(p, items).length > 0) : [];
+  return groupByRequest(groupByLead(sorted, groups), groups, q !== '');
 }

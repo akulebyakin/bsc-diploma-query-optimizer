@@ -115,8 +115,8 @@ public class FixPlanService {
     /**
      * Records that the code was changed; the live check starts again for a fix that was changed before.
      *
-     * @throws ApiException {@code VALIDATION_FAILED} when a fix is not in the plan, or neither tested with a gain nor
-     *                      impossible to test; then none is recorded
+     * @throws ApiException {@code VALIDATION_FAILED} when a fix is not in the plan or its suggestion was rejected; then
+     *                      none is recorded
      */
     @Transactional
     public FixPlanView codeChanged(long projectId, Set<Long> fixIds) {
@@ -142,8 +142,7 @@ public class FixPlanService {
     /**
      * Fixes of the plan that may go into the code.
      *
-     * @throws ApiException {@code VALIDATION_FAILED} when one is not in the plan, or neither tested with a gain nor
-     *                      impossible to test
+     * @throws ApiException {@code VALIDATION_FAILED} when one is not in the plan or its suggestion was rejected
      */
     List<PlannedFix> readyForCode(long projectId, Set<Long> fixIds) {
         List<PlannedFix> ready = read(projectId).fixes().stream()
@@ -183,22 +182,16 @@ public class FixPlanService {
             }
         }
         return new FixPlanView(fixes, FixInstructions.of(fixes.stream()
-                .filter(f -> f.step() == FixStep.CHANGE_CODE || f.step() == FixStep.CANNOT_TEST).toList()),
+                .filter(f -> f.codeChangedAt() == null && mayGoIntoCode(f.suggestion())).toList()),
                 repository, applicationUrl, pullRequest);
     }
 
     /**
-     * A fix whose test showed a gain, one accepted before ADR 0107, or one that no test can measure, so only the live
-     * check shows it: of a statement that changes data, or advice without a suggestion.
+     * The team decides what goes into the code (ADR 0110): a test is advice, and the texts say what it showed or that
+     * there was none. Only a suggestion that somebody rejected stays out.
      */
     private static boolean mayGoIntoCode(SuggestionDetails suggestion) {
-        if (suggestion == null) {
-            return true;
-        }
-        RecommendationStatus status = suggestion.summary().status();
-        return status == RecommendationStatus.ACCEPTED
-                || status == RecommendationStatus.VERIFIED && suggestion.summary().verdict() == VerdictCode.IMPROVES
-                || suggestion.changesData() && status == RecommendationStatus.UNVERIFIED;
+        return suggestion == null || suggestion.summary().status() != RecommendationStatus.REJECTED;
     }
 
     private PlannedFix fix(FixPlanRow row, SuggestionDetails suggestion) {

@@ -2,7 +2,7 @@ package io.github.akulebyakin.qopt.api.fixplan.service;
 
 /** Where a fix of the plan stands (ADR 0091). */
 public enum FixStep {
-    /** Not tested yet. */
+    /** Not tested yet; a test is advised, but the code can be changed without it (ADR 0110). */
     TEST,
     /** A verification is queued or running. */
     TESTING,

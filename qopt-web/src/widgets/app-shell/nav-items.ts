@@ -4,7 +4,7 @@ import { paths } from '@/shared/config/routes';
 import type { TourTarget } from '@/features/product-tour';
 import type { IconName } from '@/shared/ui';
 
-export type NavCount = 'problems' | 'fixPlan' | 'problemTypes';
+export type NavCount = 'problems' | 'fixPlan' | 'fixed' | 'problemTypes';
 
 export interface NavItem {
   to: string;
@@ -33,7 +33,7 @@ export const problemTypesItem: NavItem = {
 
 /**
  * The destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration is in the
- * list only for the Administrator (3.3); a phone then has no room for the fix plan (tabItems, ADR 0091).
+ * list only for the Administrator (3.3); a phone then has no room for "Fixed" (tabItems, ADR 0110).
  */
 export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   const user = useCurrentUser();
@@ -57,6 +57,13 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       icon: 'list-checks',
       tour: 'fix-plan',
       count: 'fixPlan',
+    },
+    {
+      to: inProject(paths.fixed),
+      label: 'Fixed',
+      shortLabel: 'Fixed',
+      icon: 'circle-check',
+      count: 'fixed',
     },
     { to: inProject(paths.live), label: 'Live', shortLabel: 'Live', icon: 'clock' },
     {
@@ -84,9 +91,9 @@ export function belongsTo(item: NavItem, pathname: string): boolean {
   return item.count === 'fixPlan' && /^\/projects\/\d+\/report$/.test(pathname);
 }
 
-/** At most six tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */
+/** At most six tabs fit on a phone or a watch: an administrator opens "Fixed" from the fix plan there. */
 export function tabItems(items: NavItem[]): NavItem[] {
-  return items.length > 6 ? items.filter((item) => item.count !== 'fixPlan') : items;
+  return items.length > 6 ? items.filter((item) => item.count !== 'fixed') : items;
 }
 
 /**

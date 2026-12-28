@@ -59,7 +59,7 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].after").value(nullValue()));
         add(fix).andExpect(jsonPath("$.fixes", hasSize(1)));
 
-        codeChanged(fix).andExpect(status().isUnprocessableContent());
+        plan().andExpect(jsonPath("$.instructions").value(containsString("Tested: no; check the behaviour")));
         FIXTURES.finishedVerification(project, fix, "IMPROVES", 0.25);
         plan().andExpect(jsonPath("$.fixes[0].step").value("CHANGE_CODE"))
                 .andExpect(jsonPath("$.instructions").value(containsString("## Fix " + fixId(fix) + ": Load visits in batches")))
@@ -118,8 +118,12 @@ class FixPlanApiIT extends AbstractApiIT {
             add(id).andExpect(status().isOk());
         }
         plan().andExpect(jsonPath("$.fixes[*].step").value(contains("CANNOT_TEST", "NO_EFFECT", "TESTING")))
-                .andExpect(jsonPath("$.instructions").value(containsString("Tested: no, the query changes data")));
+                .andExpect(jsonPath("$.instructions").value(containsString("Tested: no, the query changes data")))
+                .andExpect(jsonPath("$.instructions").value(containsString("showed no gain; leave it out")));
         codeChanged(write).andExpect(status().isOk()).andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
+        // a test is advice, so a fix without a gain or with a running test can go into the code too
+        codeChanged(tested).andExpect(status().isOk()).andExpect(jsonPath("$.fixes[1].step").value("CHECK_LIVE"));
+        codeChanged(queued).andExpect(status().isOk()).andExpect(jsonPath("$.fixes[2].step").value("CHECK_LIVE"));
     }
 
     @Test
