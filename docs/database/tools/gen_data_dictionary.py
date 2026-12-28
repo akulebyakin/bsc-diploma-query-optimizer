@@ -311,6 +311,8 @@ COLS_T = {
  ("verification_run", "status"): "Job status (reference verification_status)",
  ("verification_run", "workload_period"): "Period before the start whose recorded executions are replayed (ADR 0086); NULL = all, for older jobs",
  ("endpoint", "kind"): "HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER, computed from the first word of name (ADR 0086)",
+ ("verification_run", "progress_step"): "Last step of SCR-08 the worker reported, 2 to 4 (ADR 0103); NULL while the copy is restored and for older jobs",
+ ("verification_run", "progress_run"): "Measured run of step 3, counted over both variants; NULL in other steps",
  ("verification_run", "scenario_version_id"): "Stored scenario the job ran (ADR 0042); NULL for a job with the defaults",
  ("scenario_version", "recommendation_id"): "Suggestion whose verification the scenario describes",
  ("scenario_version", "version"): "Version number per suggestion, from 1",

@@ -3187,9 +3187,9 @@ export interface components {
             repetitions: number;
             /** @description Only for QUEUED: position in the worker queue of all projects, 1 = next */
             queuePosition?: number | null;
-            /** @description Progress step of SCR-08; 4 when DONE, null otherwise (finer progress is not reported yet) */
+            /** @description Progress step of SCR-08 while RUNNING: 1 copy, 2 preparation, 3 measured runs, 4 verdict; 4 when DONE, null otherwise */
             step?: number | null;
-            /** @description Reserved for the current run; always null */
+            /** @description Measured run in step 3, counted over both variants: 1 to 2 x repetitions; null otherwise */
             run?: number | null;
             /** @description Reserved for the remaining time; always null */
             secondsLeft?: number | null;

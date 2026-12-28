@@ -638,6 +638,9 @@ CREATE TABLE verification_run (
     -- stored scenario the job ran (V23, ADR 0042); NULL for a job with the defaults
     scenario_version_id  bigint,
     workload_period      varchar(3)   CHECK (workload_period IN ('24h', '7d', '30d')),  -- V38, ADR 0086
+    -- how far a running job has come (V49, ADR 0103)
+    progress_step        integer,
+    progress_run         integer,
     CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
         REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
@@ -649,8 +652,15 @@ CREATE TABLE verification_run (
     CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)),
     CHECK (status NOT IN ('FAILED', 'REFUSED') OR failure_reason IS NOT NULL),
     CHECK (status NOT IN ('DONE', 'FAILED') OR finished_at IS NOT NULL),
-    CHECK (status <> 'RUNNING' OR started_at IS NOT NULL)
+    CHECK (status <> 'RUNNING' OR started_at IS NOT NULL),
+    CONSTRAINT verification_run_progress_ck CHECK (
+        (progress_step IS NULL OR progress_step BETWEEN 2 AND 4)
+        AND (progress_run IS NULL OR (progress_run >= 1 AND progress_step IS NOT DISTINCT FROM 3)))
 );
+COMMENT ON COLUMN verification_run.progress_step IS
+    'Last step of SCR-08 the worker reported, 2 to 4; NULL while the copy is restored and for jobs before ADR 0103';
+COMMENT ON COLUMN verification_run.progress_run IS
+    'Measured run of step 3, counted over both variants; NULL in other steps';
 COMMENT ON COLUMN verification_run.workload_period IS
     'Period before requested_at whose recorded executions are replayed; NULL = all (jobs before ADR 0086)';
 -- business rule: at most one waiting or running verification per recommendation

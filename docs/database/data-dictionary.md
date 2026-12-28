@@ -1053,6 +1053,8 @@ Table constraints:
 | `evidence` | jsonb | yes |  | `'{}'::jsonb` | `((jsonb_typeof(evidence) = 'object'::text))` | JSON object with the rest of the replay evidence: serverSettings, statements (sql, bindings, notes, valuesDigest), workload statistics |
 | `scenario_version_id` | bigint |  | FK → scenario_version(id, recommendation_id) |  |  | Stored scenario the job ran (ADR 0042); NULL for a job with the defaults |
 | `workload_period` | character varying(3) |  |  |  | `(((workload_period)::text = ANY ((ARRAY['24h'::character varying, '7d'::character varying, '30d'::character varying])::text[])))` | Period before the start whose recorded executions are replayed (ADR 0086); NULL = all, for older jobs |
+| `progress_step` | integer |  |  |  |  | Last step of SCR-08 the worker reported, 2 to 4 (ADR 0103); NULL while the copy is restored and for older jobs |
+| `progress_run` | integer |  |  |  |  | Measured run of step 3, counted over both variants; NULL in other steps |
 
 Table constraints:
 - `verification_run_check`: `CHECK (((started_at IS NULL) OR (started_at >= requested_at)))`
@@ -1060,6 +1062,7 @@ Table constraints:
 - `verification_run_check2`: `CHECK ((((status)::text <> ALL ((ARRAY['FAILED'::character varying, 'REFUSED'::character varying])::text[])) OR (failure_reason IS NOT NULL)))`
 - `verification_run_check3`: `CHECK ((((status)::text <> ALL ((ARRAY['DONE'::character varying, 'FAILED'::character varying])::text[])) OR (finished_at IS NOT NULL)))`
 - `verification_run_check4`: `CHECK ((((status)::text <> 'RUNNING'::text) OR (started_at IS NOT NULL)))`
+- `verification_run_progress_ck`: `CHECK ((((progress_step IS NULL) OR ((progress_step >= 2) AND (progress_step <= 4))) AND ((progress_run IS NULL) OR ((progress_run >= 1) AND (NOT (progress_step IS DISTINCT FROM 3))))))`
 - `verification_run_recommendation_fk`: `FOREIGN KEY (recommendation_id, project_id) REFERENCES recommendation(id, project_id) ON DELETE CASCADE`
 - `verification_run_scenario_version_fk`: `FOREIGN KEY (scenario_version_id, recommendation_id) REFERENCES scenario_version(id, recommendation_id)`
 - `verification_run_snapshot_fk`: `FOREIGN KEY (snapshot_id, project_id) REFERENCES database_snapshot(id, project_id)`

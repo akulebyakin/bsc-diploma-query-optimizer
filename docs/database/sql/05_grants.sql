@@ -174,3 +174,6 @@ REVOKE SELECT ON github_app FROM app_read;
 GRANT SELECT (id, app_id, slug, client_id, created_at, created_by_user_id) ON github_app TO app_read;
 GRANT SELECT, INSERT, UPDATE ON github_app TO svc_api;
 GRANT SELECT (installation_id, workflow_pull_number, workflow_pull_url) ON repository_connection TO app_read;
+
+-- progress of a running verification (V49, ADR 0103)
+GRANT UPDATE (progress_step, progress_run) ON verification_run TO svc_worker;

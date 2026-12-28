@@ -322,8 +322,16 @@ public class VerificationService {
         return new VerificationView(r.id(), r.recommendationId(), SuggestionTitles.of(r.suggestionTitle()), r.problemId(), r.status(),
                 r.requestedAt(), r.startedAt(), r.finishedAt(), r.requestedBy(), r.repetitions(),
                 queued ? Math.toIntExact(r.queuedAhead() + 1) : null,
-                r.status() == VerificationStatus.DONE ? VerificationRules.LAST_STEP : null, null, null,
+                step(r), r.status() == VerificationStatus.RUNNING ? r.progressRun() : null, null,
                 r.failureReason(), r.verdict());
+    }
+
+    private static Integer step(VerificationRow r) {
+        return switch (r.status()) {
+            case RUNNING -> Objects.requireNonNullElse(r.progressStep(), VerificationRules.FIRST_STEP);
+            case DONE -> VerificationRules.LAST_STEP;
+            default -> null;
+        };
     }
 
     static VerificationListItem listItem(VerificationListRow r) {

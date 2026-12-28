@@ -2,8 +2,11 @@ package io.github.akulebyakin.qopt.worker.verification;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +22,8 @@ import io.github.akulebyakin.qopt.verdict.BootstrapInterval;
 import io.github.akulebyakin.qopt.verdict.VerdictResult;
 import tools.jackson.databind.json.JsonMapper;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -34,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class VerificationRepository {
 
+    private static final Logger log = LoggerFactory.getLogger(VerificationRepository.class);
+    /** Advisory lock keys of the leases start here, away from any other use of advisory locks in this database. */
+    private static final long LEASE_KEYS = 0x514F_5054L << 32;
     private static final int BATCH = 500;
     private static final Pattern DIGEST = Pattern.compile("sha256:[0-9a-f]{64}");
     private static final long MIB = 1024L * 1024L;
@@ -46,6 +54,16 @@ public class VerificationRepository {
     /** A job claimed by a worker. */
     public record Claimed(long id, long projectId, long recommendationId, long snapshotId, int repetitions,
                           int warmupRuns, long orderSeed, long synthesisSeed) {
+    }
+
+    /** A job whose worker is gone, ended by {@link #failAbandoned}. */
+    public record Abandoned(long id, long projectId, Duration duration) {
+    }
+
+    /** Held while a job runs; the database frees it by itself when the worker's connection ends. */
+    public interface Lease extends AutoCloseable {
+        @Override
+        void close();
     }
 
     /** One stored raw run time. */
@@ -141,6 +159,69 @@ public class VerificationRepository {
                 WHERE id = (SELECT id FROM verification_run WHERE id = ? AND status = 'QUEUED'
                             FOR UPDATE SKIP LOCKED)
                 RETURNING """ + CLAIMED_COLUMNS, CLAIMED, verificationId).stream().findFirst();
+    }
+
+    /** Step (2 to 4) and measured run of a RUNNING job, for the progress page (ADR 0103). */
+    public void storeProgress(long verificationId, int step, Integer run) {
+        jdbc.update("UPDATE verification_run SET progress_step = ?, progress_run = ? WHERE id = ? AND status = 'RUNNING'",
+                step, run, verificationId);
+    }
+
+    /**
+     * Marks the job as worked on: a session advisory lock on a connection of its own, taken for the whole replay
+     * (ADR 0103). A worker that dies loses the connection and with it the lock.
+     */
+    public Lease lease(long verificationId) throws SQLException {
+        Connection connection = Objects.requireNonNull(jdbc.getDataSource(), "dataSource").getConnection();
+        try {
+            advisory(connection, "SELECT pg_advisory_lock(?)", verificationId);
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
+        return () -> {
+            try (connection) {
+                advisory(connection, "SELECT pg_advisory_unlock(?)", verificationId);
+            } catch (SQLException e) {
+                // the connection is gone, so the lock is too
+                log.warn("Lease of verification {} not returned: {}", verificationId, e.getMessage());
+            }
+        };
+    }
+
+    private static void advisory(Connection connection, String sql, long verificationId) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setLong(1, LEASE_KEYS + verificationId);
+            ps.execute();
+        }
+    }
+
+    /**
+     * Ends the RUNNING jobs that no worker holds a {@link #lease} on, so that they can be started again.
+     *
+     * @param minAge  jobs claimed later are left alone: their worker may not have taken the lease yet
+     * @param ownJob  job this process is running, never ended here even if its lease was lost; null for none
+     */
+    @Transactional
+    public List<Abandoned> failAbandoned(Duration minAge, Long ownJob, String reason) {
+        List<Long> running = jdbc.queryForList("""
+                SELECT id FROM verification_run
+                WHERE status = 'RUNNING' AND started_at <= now() - make_interval(secs => ?) ORDER BY id""",
+                Long.class, minAge.toMillis() / 1000.0);
+        List<Abandoned> ended = new ArrayList<>();
+        for (Long id : running) {
+            if (id.equals(ownJob) || !Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT pg_try_advisory_xact_lock(?)", Boolean.class, LEASE_KEYS + id))) {
+                continue;
+            }
+            ended.addAll(jdbc.query("""
+                    UPDATE verification_run SET status = 'FAILED', failure_reason = ?, finished_at = now()
+                    WHERE id = ? AND status = 'RUNNING'
+                    RETURNING id, project_id, extract(epoch FROM finished_at - started_at)""",
+                    (rs, n) -> new Abandoned(rs.getLong(1), rs.getLong(2),
+                            Duration.ofMillis(Math.round(rs.getDouble(3) * 1000))), reason, id));
+        }
+        return ended;
     }
 
     /** Number of QUEUED jobs (partial index {@code verification_run_queue_idx}). */

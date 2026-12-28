@@ -38,9 +38,11 @@ seconds and so should a script. Stop when the status is final (`DONE`, `FAILED`,
 | `finishedAt` | null | null | set | set | null |
 | `verdict` | null | null | set | null | null |
 | `failureReason` | null | null | null | set | null |
-| `step` | null | null | 4 | null | null |
+| `step` | null | 1 to 4 | 4 | null | null |
 
-`run` and `secondsLeft` are reserved and always null: the worker does not report finer progress yet.
+Steps: 1 copy, 2 preparation of both variants, 3 measured runs, 4 verdict. In step 3 `run` counts the runs of both
+variants, 1 to 2 x `repetitions`, and is updated at most once a second. `secondsLeft` is reserved and always null.
+A job whose worker stopped is ended as `FAILED` within about a minute after a worker runs again (ADR 0103).
 
 **Result.** For `DONE`, `GET /verifications/{verificationId}/result` returns the verdict and the evidence; for any
 other status it answers 404.

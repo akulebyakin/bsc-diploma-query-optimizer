@@ -21,7 +21,7 @@ public class StubReplay {
     @Bean
     @Primary
     ReplayRunner stubReplayRunner() {
-        return (spec, file) -> {
+        return (spec, file, progress) -> {
             CALLS.incrementAndGet();
             return VerificationResults.improves();
         };

@@ -76,7 +76,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(indexSpec(), Path.of("/srv/copies/shop.dump"))).thenReturn(result);
+        when(runner.run(eq(indexSpec()), eq(Path.of("/srv/copies/shop.dump")), any())).thenReturn(result);
 
         assertThat(worker.runOnce()).isTrue();
         verify(repository).storeResult(41, result, null, indexSpec());
@@ -89,7 +89,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenThrow(new ReplayRefusedException("statement is not a SELECT"));
+        when(runner.run(any(), any(), any())).thenThrow(new ReplayRefusedException("statement is not a SELECT"));
 
         assertThat(worker.runOnce()).isTrue();
         verify(repository).refuse(41, "statement is not a SELECT");
@@ -104,7 +104,7 @@ class VerificationWorkerTest {
 
         worker.runOnce();
         verify(repository).refuse(eq(41L), org.mockito.ArgumentMatchers.contains("QOPT_SNAPSHOT_DIR"));
-        verify(runner, never()).run(any(), any());
+        verify(runner, never()).run(any(), any(), any());
     }
 
     @Test
@@ -116,7 +116,7 @@ class VerificationWorkerTest {
         when(snapshots.uploads()).thenReturn(Optional.of(uploads));
 
         worker.runOnce();
-        verify(runner).run(indexSpec(), file);
+        verify(runner).run(eq(indexSpec()), eq(file), any());
     }
 
     @Test
@@ -130,7 +130,7 @@ class VerificationWorkerTest {
         verify(repository).refuse(41, "database copy file not found: shop.dump");
         worker.runOnce();
         verify(repository).refuse(eq(41L), org.mockito.ArgumentMatchers.contains("QOPT_SNAPSHOT_UPLOAD_DIR"));
-        verify(runner, never()).run(any(), any());
+        verify(runner, never()).run(any(), any(), any());
     }
 
     @Test
@@ -138,7 +138,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB), Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any()))
+        when(runner.run(any(), any(), any()))
                 .thenThrow(new NoClassDefFoundError("org/testcontainers/postgresql/PostgreSQLContainer"))
                 .thenThrow(new StackOverflowError());
 
@@ -157,7 +157,7 @@ class VerificationWorkerTest {
         when(repository.claim(41)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenThrow(new OutOfMemoryError("Java heap space"));
+        when(runner.run(any(), any(), any())).thenThrow(new OutOfMemoryError("Java heap space"));
 
         assertThatThrownBy(() -> worker.run(41)).isInstanceOf(OutOfMemoryError.class);
         verify(repository).fail(41, "OutOfMemoryError: Java heap space");
@@ -169,7 +169,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenThrow(new SQLException("x".repeat(5000)));
+        when(runner.run(any(), any(), any())).thenThrow(new SQLException("x".repeat(5000)));
 
         worker.runOnce();
         ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
@@ -184,7 +184,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenReturn(result);
+        when(runner.run(any(), any(), any())).thenReturn(result);
         org.mockito.Mockito.doThrow(new IllegalStateException("verification 41 is not running"))
                 .when(repository).storeResult(41, result, null, indexSpec());
 
@@ -202,6 +202,44 @@ class VerificationWorkerTest {
         verify(repository, times(3)).claimNext(Duration.ZERO);
         verify(repository).refuse(41, "no recorded execution");
         verify(repository).refuse(42, "no recorded execution");
+    }
+
+    @Test
+    void sweepEndsAbandonedJobsAndReportsThem() {
+        when(repository.failAbandoned(VerificationWorker.LEASE_GRACE, null, VerificationWorker.ABANDONED))
+                .thenReturn(List.of(new VerificationRepository.Abandoned(40, 1, Duration.ofMinutes(3))));
+        when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.empty());
+
+        worker.poll();
+        assertThat(finished).containsExactly(new VerificationObserver.Finished(40, 1, VerificationStatus.FAILED, null,
+                Duration.ofMinutes(3)));
+    }
+
+    @Test
+    void failedSearchForAbandonedJobsDoesNotStopTheQueue() {
+        when(repository.failAbandoned(any(), any(), any())).thenThrow(new IllegalStateException("database gone"));
+        when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.empty());
+
+        worker.poll();
+        verify(repository).claimNext(Duration.ZERO);
+    }
+
+    @Test
+    void leaseIsHeldUntilTheResultIsStored() throws Exception {
+        VerificationRepository.Lease lease = mock(VerificationRepository.Lease.class);
+        when(repository.claim(41)).thenReturn(Optional.of(JOB));
+        when(repository.lease(41)).thenReturn(lease);
+        when(specs.load(41)).thenReturn(indexSpec());
+        when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
+        VerificationResult result = mock(VerificationResult.class);
+        when(runner.run(any(), any(), any())).thenReturn(result);
+
+        worker.run(41);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(repository, runner, lease);
+        order.verify(repository).lease(41);
+        order.verify(runner).run(any(), any(), any());
+        order.verify(repository).storeResult(eq(41L), any(), any(), any());
+        order.verify(lease).close();
     }
 
     @Test
@@ -228,7 +266,7 @@ class VerificationWorkerTest {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenAnswer(i -> {
+        when(runner.run(any(), any(), any())).thenAnswer(i -> {
             thread[0] = Thread.currentThread().getName();
             assertThat(Thread.currentThread().isVirtual()).isFalse();
             return result;
@@ -288,7 +326,7 @@ class VerificationWorkerTest {
         when(repository.claim(41)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenReturn(result);
+        when(runner.run(any(), any(), any())).thenReturn(result);
 
         assertThat(worker.run(41)).contains(VerificationStatus.DONE);
         verify(repository).storeResult(41, result, null, indexSpec());
@@ -325,7 +363,7 @@ class VerificationWorkerTest {
         when(repository.claim(41)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
-        when(runner.run(any(), any())).thenThrow(new InterruptedException("stopped"));
+        when(runner.run(any(), any(), any())).thenThrow(new InterruptedException("stopped"));
 
         assertThat(worker.run(41)).contains(VerificationStatus.FAILED);
         assertThat(Thread.interrupted()).isTrue();
