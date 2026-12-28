@@ -206,7 +206,8 @@
 }
 
 .heading {
-  font: 600 0.9375rem/1.375rem var(--font-sans);
+  font: var(--type-caption-strong);
+  color: var(--color-text-muted);
 }
 
 .example {

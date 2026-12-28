@@ -13,7 +13,7 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param type         problem type
  * @param status       problem status; null = every status
  * @param detectedFrom only open problems last detected at or after this time (the period); the
- *                     fixed and the rejected ones are history and always there (ADR 0107)
+ *                     planned, fixed and rejected ones are always there (ADR 0107)
  * @param search       text searched case-insensitively in the query text, the endpoint and the place in code
  * @param sort         sort key
  * @param ascending    sort direction

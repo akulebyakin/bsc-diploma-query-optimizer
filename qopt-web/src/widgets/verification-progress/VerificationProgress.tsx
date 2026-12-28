@@ -123,7 +123,7 @@ export function VerificationProgress({
         })}
       </ol>
       <p className={styles.note}>
-        You can leave this page. The verification continues and its result appears under Verifications.
+        You can leave this page. The test continues, its result appears with the fix.
       </p>
       <p className={styles.note}>
         <Icon name="shield-check" /> The production database is not touched.

@@ -40,8 +40,6 @@ export const ERR = {
   ERR07:
     'No recorded execution of this query in the selected period can be replayed. Choose a longer period.',
   ERR08: 'You do not have permission to start a verification. Ask an administrator for the Developer role.',
-  ERR09: (verb: 'accepted' | 'rejected', who: string, time: string) =>
-    `This suggestion was already ${verb} by ${who} at ${time}. Reload the page to see the current decision.`,
   ERR10: (reason: string) => `The verification stopped: ${reason}. The production database was not touched.`,
   ERR11: (noun: string) => `Could not load the ${noun}. Check your connection and try again.`,
   ERR12: (reason: string) => `The verification did not start: ${reason}.`,
@@ -69,13 +67,10 @@ export const I = {
   I02: 'Session expired',
   I03: 'Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies.',
   I04: 'No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector.',
-  I05: (reason: string) => `This fix cannot be tested automatically: ${reason.trim().replace(/\.+$/, '')}.`,
+  I05: (reason: string) => `No automatic fix: ${reason.trim().replace(/\.+$/, '')}.`,
   /** Next to a disabled "Verify" (issues 6 and 16 of the system test). */
   I18: 'Needs the Developer, Tech lead or DBA role.',
-  I19: 'Needs a database copy.',
-  I06: 'Verification covers read queries in this release.',
   I07: 'Verification cancelled. Nothing was changed. You can start it again.',
-  I08: 'Only suggestions with the verdict "Improves" can be accepted.',
   I09: 'You cannot deactivate your own account.',
   /** SCR-13 "Change roles" (ADR 0038). */
   I13: 'Your own account keeps the role Administrator.',
@@ -94,15 +89,12 @@ export const S = {
   S02: 'Copied.',
   S03: (queries: string, endpoints: number) =>
     `First queries received: ${queries} queries from ${endpoints} endpoints. Values inside queries are hidden.`,
-  S04: 'Suggestion accepted. Apply the change in your code or a migration.',
-  S05: 'Suggestion rejected. The reason is saved in the history.',
   S06: 'Member added.',
   S07: 'Member removed.',
   S08: 'Copy added. Suggestions can be verified now.',
   S09: 'Copy deleted.',
   S10: 'Repository connected.',
   S11: 'Marked as "Won\'t fix". New analyses keep the mark.',
-  S12: 'Mark removed.',
 } as const;
 
 export const E = {
@@ -110,8 +102,6 @@ export const E = {
   E03: 'No queries collected yet. Connect your application to start.',
   E04: 'No problems match these filters.',
   E05: 'No problems found in the queries of the selected period.',
-  E06: 'No suggestions yet. Suggestions appear when problems are found.',
-  E07: 'No verifications yet. Start one from a suggestion.',
   E08: 'No database copy',
   E09: 'No members yet.',
   E10: 'The plan is empty. Add fixes from a problem.',
@@ -133,11 +123,6 @@ export const C = {
     confirm: 'Cancel verification',
     cancel: 'Keep running',
   },
-  C04: {
-    text: 'Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision.',
-    confirm: 'Reopen',
-    cancel: 'Cancel',
-  },
   C05: {
     text: 'Deactivate this user? They cannot sign in, and their history is kept.',
     confirm: 'Deactivate',
@@ -151,11 +136,6 @@ export const C = {
   C07: {
     text: 'Disconnect the repository? The access to it is deleted here. Open pull requests stay in GitHub.',
     confirm: 'Disconnect',
-    cancel: 'Cancel',
-  },
-  C08: {
-    text: 'The mark "Won\'t fix" and its reason are removed.',
-    confirm: 'Reopen',
     cancel: 'Cancel',
   },
 } as const;
@@ -218,11 +198,7 @@ export const PR = {
   RUNNER_HINT:
     'Labels separated by commas, such as self-hosted, linux. The machine needs Git and your build tool. Claude Code runs commands on it, so use it for private repositories only.',
   NO_SECRET: 'Pull requests are not set up on this server. In Fix plan, use Claude Code or By hand instead.',
-  NOT_CONNECTED: 'Claude Code changes the code on a new branch in GitHub.',
   ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',
-  ONE_AT_A_TIME: 'One pull request at a time.',
-  RUNNING_HINT: 'It runs in GitHub Actions of your repository. You can close this page.',
-  OPEN_HINT: 'Query Optimizer reads its state from GitHub and never merges.',
   CLOSED: (number: number | null | undefined) => `Pull request #${number ?? ''} was closed without merging.`,
   FAILURE: {
     NO_ACCESS: 'GitHub refuses the access. Connect the repository again.',

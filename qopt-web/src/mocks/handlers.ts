@@ -1095,7 +1095,9 @@ export const handlers = [
       .filter(
         (x) =>
           x.projectId === projectId &&
-          (x.status === 'NOT_DETECTED' || new Date(x.lastDetectedAt).getTime() >= since),
+          (x.status !== 'OPEN' ||
+            db.fixPlan.some((f) => f.problemId === x.id) ||
+            new Date(x.lastDetectedAt).getTime() >= since),
       )
       .map(
         ({

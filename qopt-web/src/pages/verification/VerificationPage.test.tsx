@@ -56,14 +56,14 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Load visits in batches' }),
     ).toBeInTheDocument();
     const summary = await screen.findByRole('region', { name: 'Summary' });
-    expect(within(summary).getByText('Improves')).toBeInTheDocument();
-    // Speedup is 1 / ratio of geometric means (1 / 0.22), not the ratio of medians 14.2 / 3.1 (E2E-7).
-    expect(within(summary).getByText('4.5x faster')).toBeInTheDocument();
-    expect(within(summary).getByText('95% range 4.3x to 4.8x')).toBeInTheDocument();
+    expect(within(summary).getByText('Faster')).toBeInTheDocument();
+    // Speedup is 1 / ratio of geometric means (1 / 0.2183), not the ratio of medians 14.2 / 3.1 (E2E-7).
+    expect(within(summary).getByText('4.6x faster')).toBeInTheDocument();
     expect(
       within(summary).getByRole('group', { name: /10 runs before the change, median 14.2 ms/ }),
     ).toBeInTheDocument();
     await user.click(within(summary).getByRole('button', { name: 'More information' }));
+    expect(within(summary).getByRole('note')).toHaveTextContent('95% range 4.3x to 4.8x');
     expect(within(summary).getByRole('note')).toHaveTextContent(/consistent enough to be sure/);
 
     const numbers = screen.getByRole('tabpanel', { name: 'Numbers' });
@@ -162,45 +162,48 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(screen.queryByRole('region', { name: 'Decision' })).not.toBeInTheDocument();
   });
 
-  it('offers no Accept for an inconclusive result and says when more runs will not help (I-08)', async () => {
+  it('offers no "Add to plan" for an unsure result and says when more runs will not help', async () => {
+    const user = userEvent.setup();
     renderApp('/projects/1/verifications/302', { as: 'tech.lead@example.org' });
-    expect(await screen.findByRole('link', { name: 'Verify again' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Test again' })).toHaveAttribute(
       'href',
       '/projects/1/suggestions/203/verify',
     );
-    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to plan' })).not.toBeInTheDocument();
     expect(screen.getByText('0.92x to 1.23x')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'More information' }).at(-1)!);
     expect(
       screen.getByText('More runs will hardly change this. Use a less busy machine or longer runs.'),
     ).toBeInTheDocument();
   });
 
-  it('shows the decision panel without buttons to a developer (SC3, role table 3.3)', async () => {
-    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
-    const panel = await screen.findByRole('region', { name: 'Decision' });
-    expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(panel).getByText('A tech lead can accept it.')).toBeInTheDocument();
+  it('leads to the other fixes of the problem when the change made it slower', async () => {
+    const v = db.verifications.find((x) => x.id === 302)!;
+    v.verdict = 'DEGRADES';
+    renderApp('/projects/1/verifications/302', { as: 'developer@example.org' });
+    expect(await screen.findByRole('link', { name: 'Choose another fix' })).toHaveAttribute(
+      'href',
+      `/projects/1/problems/${v.problemId}`,
+    );
+    expect(screen.queryByRole('button', { name: 'Add to plan' })).not.toBeInTheDocument();
   });
 
-  it('lets the tech lead accept, then reopen the decision', async () => {
+  it('puts a fix that helps into the plan, and rejecting is for a tech lead only (ADR 0107)', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/verifications/301', { as: 'tech.lead@example.org' });
-    const panel = await screen.findByRole('region', { name: 'Decision' });
-    await user.click(within(panel).getByRole('button', { name: 'Accept' }));
-    const dialog = screen.getByRole('dialog', { name: 'Accept this suggestion?' });
-    await user.type(within(dialog).getByLabelText('Note (optional)'), 'Clear gain.');
-    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
-    expect(
-      await screen.findByText('Suggestion accepted. Apply the change in your code or a migration.'),
-    ).toBeInTheDocument();
-    expect(await within(panel).findByRole('button', { name: 'Reopen' })).toBeInTheDocument();
-    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('ACCEPTED');
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Add to plan' }));
+    expect(await screen.findByRole('link', { name: 'Open Fix plan' })).toHaveAttribute(
+      'href',
+      '/projects/1/fix-plan',
+    );
+    expect(db.fixPlan).toMatchObject([{ suggestionId: 201 }]);
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
 
-    await user.click(within(panel).getByRole('button', { name: 'Reopen' }));
-    const confirm = screen.getByRole('dialog', { name: 'Reopen the decision?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Reopen' }));
-    expect(await within(panel).findByRole('button', { name: 'Accept' })).toBeEnabled();
-    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('VERIFIED');
+  it('offers a tech lead both choices side by side', async () => {
+    renderApp('/projects/1/verifications/301', { as: 'tech.lead@example.org' });
+    const add = await screen.findByRole('button', { name: 'Add to plan' });
+    expect(add.nextElementSibling).toBe(screen.getByRole('button', { name: 'Reject' }));
   });
 });
 

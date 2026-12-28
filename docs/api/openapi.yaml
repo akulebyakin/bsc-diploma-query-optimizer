@@ -840,7 +840,8 @@ paths:
       description: |
         Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
         search, sorting and paging are done by the server. `period` applies to open problems: one last detected more
-        than 30 days ago is not listed. Fixed and rejected problems are listed whatever their age.
+        than 30 days ago is not listed. Fixed and rejected problems, and those with a fix in the plan, are listed
+        whatever their age.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
         - name: endpoint
@@ -857,7 +858,7 @@ paths:
           schema: { type: string, enum: [OPEN, NOT_DETECTED, WONT_FIX, ALL], default: OPEN }
         - name: period
           in: query
-          description: Of the open problems, only those detected within this period before the request
+          description: Of the open problems without a fix in the plan, only those detected within this period before the request
           schema: { $ref: '#/components/schemas/Period' }
         - name: q
           in: query

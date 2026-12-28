@@ -15,10 +15,17 @@ async function sections() {
 
 describe('Main menu (3.2)', () => {
   it('marks the open section', async () => {
-    renderApp('/projects/1/suggestions', { as: 'developer@example.org' });
+    renderApp('/projects/1/fix-plan', { as: 'developer@example.org' });
     const menu = await sections();
     expect(current(menu)).toHaveLength(1);
-    expect(current(menu)[0]).toMatch(/^Suggestions/);
+    expect(current(menu)[0]).toMatch(/^Fix plan/);
+  });
+
+  it('marks Problems on the page of a test, which has no item of its own', async () => {
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    const menu = await sections();
+    expect(current(menu)).toHaveLength(1);
+    expect(current(menu)[0]).toMatch(/^Problems/);
   });
 
   it('marks no section on the project list while no project is chosen', async () => {

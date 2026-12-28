@@ -66,7 +66,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'suggestions',
-            lazy: () => import('@/pages/suggestions').then((m) => ({ Component: m.SuggestionsPage })),
+            element: <Navigate to="../problems" relative="path" replace />,
           },
           {
             path: 'fix-plan',
@@ -99,25 +99,22 @@ export const routes: RouteObject[] = [
             path: 'verifications/:verificationId',
             lazy: () => import('@/pages/verification').then((m) => ({ Component: m.VerificationPage })),
           },
-          {
-            path: 'settings',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
-          },
+          { path: 'settings', element: <Navigate to="connection" replace /> },
           {
             path: 'settings/connection',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.ConnectionPage })),
           },
           {
             path: 'settings/database-copies',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SnapshotsPage })),
           },
           {
             path: 'settings/members',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.MembersPage })),
           },
           {
             path: 'settings/repository',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.RepositoryPage })),
           },
         ],
       },
@@ -128,6 +125,10 @@ export const routes: RouteObject[] = [
       {
         path: 'profile',
         lazy: () => import('@/pages/profile').then((m) => ({ Component: m.ProfilePage })),
+      },
+      {
+        path: 'settings/display',
+        lazy: () => import('@/pages/display-settings').then((m) => ({ Component: m.DisplaySettingsPage })),
       },
       {
         path: 'admin',

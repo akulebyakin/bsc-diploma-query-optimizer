@@ -151,8 +151,7 @@ GRANT SELECT ON request_event TO svc_worker;
 
 -- fix plan of a project, and when an application started (V41, ADR 0091)
 GRANT SELECT, INSERT, DELETE ON fix_plan_item TO svc_api;
-GRANT UPDATE (code_changed_at, code_changed_by_user_id, fixed_at, after_requests, after_statements, after_executions,
-              after_duration_ns, after_held_median_ns, after_held_max_ns) ON fix_plan_item TO svc_api;
+GRANT UPDATE (code_changed_at, code_changed_by_user_id) ON fix_plan_item TO svc_api;
 GRANT SELECT (project_id, received_at) ON mapping_report TO svc_api;
 
 -- pull requests from the fix plan; the GitHub token is readable by svc_api only (V42, ADR 0092)
@@ -178,3 +177,7 @@ GRANT SELECT (installation_id, workflow_pull_number, workflow_pull_url) ON repos
 
 -- progress of a running verification (V49, ADR 0103)
 GRANT UPDATE (progress_step, progress_run) ON verification_run TO svc_worker;
+
+-- result of a fix that works live (V51, ADR 0107)
+GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns,
+              after_held_max_ns) ON fix_plan_item TO svc_api;

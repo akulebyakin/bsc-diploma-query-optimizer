@@ -44,17 +44,35 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
   });
 
-  it('switches status with the segments, which count the problems of each status', async () => {
+  it('has a tab for every place a problem can be in, with its count', async () => {
     const user = userEvent.setup();
+    db.fixPlan.push({
+      id: 1,
+      projectId: 1,
+      problemId: 101,
+      suggestionId: 201,
+      addedAt: new Date().toISOString(),
+      codeChangedAt: null,
+    });
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     const status = await screen.findByRole('group', { name: 'Status' });
-    const open = expectedTitles((p) => p.status === 'OPEN');
-    const all = expectedTitles(() => true);
-    expect(await within(status).findByRole('radio', { name: `Open ${open.length}` })).toBeChecked();
-    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
-    await user.click(within(status).getByRole('radio', { name: `All ${all.length}` }));
-    expect(await listedTitles()).toEqual(all);
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    const open = expectedTitles((p) => p.status === 'OPEN' && p.id !== 101);
+    expect(await within(status).findByRole('radio', { name: `To do ${open.length}` })).toBeChecked();
+    expect(await listedTitles()).toEqual(open);
+    await user.click(within(status).getByRole('radio', { name: 'In plan 1' }));
+    expect(await listedTitles()).toEqual(['Same query repeated: visits']);
+    expect(within(status).getByRole('radio', { name: 'Fixed 1' })).toBeInTheDocument();
+    expect(within(status).getByRole('radio', { name: /^Rejected \d/ })).toBeInTheDocument();
+  });
+
+  it('says where to start: the problem whose fix already showed a gain', async () => {
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    const next = await screen.findByRole('region', { name: 'Next step' });
+    expect(await within(next).findByText('Fix: 4.6× faster')).toBeInTheDocument();
+    expect(within(next).getByRole('link', { name: 'Choose a fix' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems/101',
+    );
   });
 
   it('filters by type and endpoint through the address', async () => {
@@ -74,9 +92,9 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     );
   });
 
-  it('reads the filters of a shared link and shows problems not found in the latest analysis', async () => {
+  it('reads the filters of a shared link and lists the fixed problems', async () => {
     renderApp('/projects/1/problems?status=NOT_DETECTED&period=30d', { as: 'developer@example.org' });
-    const table = await screen.findByRole('table', { name: /Problems/ });
+    const table = await screen.findByRole('table', { name: 'Fixed problems, newest first' });
     expect(within(table).getByRole('link', { name: 'Search without an index: types' })).toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(2);
   });
@@ -97,15 +115,13 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     await waitFor(async () => expect(await listedTitles()).toEqual(expected));
   });
 
-  it('sorts by calls, then reverses the order on a second press', async () => {
+  it('reverses the order when the sorted column is pressed', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     await listedTitles();
-    await user.click(screen.getByRole('button', { name: /Calls/ }));
-    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'calls', -1));
-    await user.click(screen.getByRole('button', { name: /Calls/ }));
+    await user.click(screen.getByRole('button', { name: /Share of time/ }));
     expect(new URLSearchParams(window.location.search).get('order')).toBe('asc');
-    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'calls', 1));
+    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'shareOfTime', 1));
   });
 
   it('shows E-04 with "Clear filters" when nothing matches, and clearing restores the list', async () => {
@@ -183,17 +199,16 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(await within(pane).findByRole('heading', { level: 2 })).toBeInTheDocument();
   });
 
-  it('shows an index suggestion under every problem it addresses, with links to the others (ADR 0034)', async () => {
+  it('offers an index at every problem it solves, and plans it for all of them (ADR 0034)', async () => {
+    const user = userEvent.setup();
     const index = db.suggestions.find((s) => s.id === 206);
     if (index) index.linkedProblemIds = [107];
     renderApp('/projects/1/problems/107', { as: 'developer@example.org' });
     const pane = await screen.findByRole('complementary', { name: /Details/ });
-    const card = await within(pane).findByRole('article', { name: 'Add an index on visits.pet_id' });
-    expect(card).toHaveTextContent('Also addresses 1 other problem: Problem 105');
-    expect(within(card).getByRole('link', { name: 'Problem 105' })).toHaveAttribute(
-      'href',
-      '/projects/1/problems/105',
-    );
+    expect(await within(pane).findByText('Add an index on visits.pet_id')).toBeInTheDocument();
+    await user.click(within(pane).getByRole('button', { name: 'Add to plan' }));
+    expect(await within(pane).findByText('In the plan')).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'In plan 2' })).toBeInTheDocument();
   });
 
   it('shows ERR-11 in place with "Try again" and loads the list on retry', async () => {
@@ -226,7 +241,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
 });
 
 describe('Problem details (SCR-06, SC2.2)', () => {
-  it('opens a problem in the pane, with the repeat strip, the query and the suggestions', async () => {
+  it('opens a problem in the pane, with the repeat strip, the fixes and one decision', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'tech.lead@example.org' });
     await user.click(await screen.findByRole('link', { name: 'Same query repeated: visits' }));
@@ -239,23 +254,21 @@ describe('Problem details (SCR-06, SC2.2)', () => {
         name: '21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query',
       }),
     ).toBeInTheDocument();
-    expect(within(pane).getByLabelText('Repeated query')).toBeInTheDocument();
-    expect(
-      within(pane).getByRole('heading', { level: 4, name: 'Load visits in batches' }),
-    ).toBeInTheDocument();
-    const card = within(pane).getByRole('article', { name: 'Load visits in batches' });
-    expect(card).toHaveTextContent('4.6× faster');
-    expect(within(card).getByRole('link', { name: 'Open fix: Load visits in batches' })).toHaveAttribute(
+    const fixes = within(pane).getByRole('radiogroup', { name: 'Fixes' });
+    expect(within(fixes).getByRole('radio', { name: 'Load visits in batches' })).toBeChecked();
+    expect(within(fixes).getByText('4.6× faster')).toBeInTheDocument();
+    expect(within(fixes).getByRole('link', { name: 'Details' })).toHaveAttribute(
       'href',
       '/projects/1/verifications/301',
     );
-    expect(
-      within(pane).getByRole('link', { name: 'Test fix: Fetch visits with a join' }),
-    ).toBeInTheDocument();
+    // one decision for the problem, both sides next to each other
+    expect(within(pane).getByRole('button', { name: 'Add to plan' }).nextElementSibling).toBe(
+      within(pane).getByRole('button', { name: 'Reject' }),
+    );
     expect(
       within(pane).getByRole('heading', { level: 2, name: 'The same query runs 14 times in one request' }),
     ).toHaveFocus();
-    expect(within(pane).getByText('of the database time, 14.2 of 22.9 ms', { exact: false })).toBeVisible();
+    expect(within(pane).getByText(/of the database time$/)).toBeVisible();
   });
 
   it('closes the pane with Escape and keeps the filters of the list', async () => {
@@ -298,7 +311,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     );
   });
 
-  it('shows where the queries of a chatty request come from, each with its own fix (ADR 0081)', async () => {
+  it('leads from a chatty request to the problems that make it up (ADR 0081, ADR 0107)', async () => {
     renderApp('/projects/1/problems/108', { as: 'developer@example.org' });
     const pane = await screen.findByRole('complementary', { name: 'Details: Too many queries per request' });
     expect(
@@ -309,20 +322,14 @@ describe('Problem details (SCR-06, SC2.2)', () => {
         name: 'Usually 21 queries per request, at most 27; up to 20 is normal',
       }),
     ).toBeInTheDocument();
-    const rows = within(within(pane).getByRole('region', { name: 'Where the 21 come from' })).getAllByRole(
-      'listitem',
-    );
-    expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining('visits by pet_id14Load visits in batches4.6× faster'),
-      'types by id4',
-      expect.stringContaining('owners by last_name1Add an index on owners.last_name'),
-      'other 2 queries2',
-    ]);
-    expect(within(rows[0]!).getByRole('link', { name: 'Open fix: Load visits in batches' })).toHaveAttribute(
+    expect(
+      within(pane).getByRole('heading', { level: 3, name: 'Fixed through these problems' }),
+    ).toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: 'Open the first one' })).toHaveAttribute(
       'href',
       '/projects/1/problems/101',
     );
-    expect(within(pane).queryByRole('heading', { name: 'How to fix it' })).toBeNull();
+    expect(within(pane).queryByRole('button', { name: 'Add to plan' })).toBeNull();
     // Always 100% for this type, so it is not shown.
     expect(within(pane).queryByText(/of the database time/)).toBeNull();
   });
@@ -343,15 +350,6 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     expect(pane).toBeInTheDocument();
   });
 
-  it('opens Live for the period of the list from the queries chart (ADR 0100)', async () => {
-    renderApp('/projects/1/problems?period=7d', { as: 'developer@example.org' });
-    const tile = await screen.findByRole('region', { name: 'Problem queries' });
-    expect(within(tile).getByRole('link', { name: /Open Live/ })).toHaveAttribute(
-      'href',
-      '/projects/1/live?period=7d',
-    );
-  });
-
   it('explains why there is no suggestion (I-05)', async () => {
     renderApp('/projects/1/problems/107?view=full', { as: 'developer@example.org' });
     expect(
@@ -359,23 +357,20 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     ).toBeInTheDocument();
   });
 
-  it('disables "Test fix" with I-06 for a suggestion that changes data', async () => {
+  it('says that a fix which changes data is checked live', async () => {
     renderApp('/projects/1/problems/106?view=full', { as: 'developer@example.org' });
-    const note = await screen.findByText(I.I06);
-    const button = screen.getByRole('button', { name: /^Test fix/ });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('aria-describedby', note.id);
+    expect(await screen.findByText('No test, checked live')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Test now' })).not.toBeInTheDocument();
   });
 
-  it('shows no test action to an administrator, who may not start verifications', async () => {
+  it('shows no action to an administrator, who may not plan or test', async () => {
     renderApp('/projects/1/problems/105?view=full', { as: 'admin@example.org' });
-    expect(
-      await screen.findByRole('heading', { level: 3, name: 'Add an index on visits.pet_id' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Test fix/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('Add an index on visits.pet_id')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Test now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to plan' })).not.toBeInTheDocument();
   });
 
-  it('links to the running verification instead of offering a second one (ERR-06)', async () => {
+  it('shows the running test instead of offering a second one', async () => {
     db.verifications.push({
       ...db.verifications[0]!,
       id: 399,
@@ -386,10 +381,8 @@ describe('Problem details (SCR-06, SC2.2)', () => {
       finishedAt: null,
     });
     renderApp('/projects/1/problems/105?view=full', { as: 'developer@example.org' });
-    expect(await screen.findByRole('link', { name: ERR.ERR06 })).toHaveAttribute(
-      'href',
-      '/projects/1/verifications/399',
-    );
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Test now' })).not.toBeInTheDocument();
   });
 });
 
@@ -466,18 +459,5 @@ describe('AI assistant of a problem (ADR 0051, ADR 0083)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('region', { name: 'AI assistant' })).toBeNull();
     expect(within(pane).getByRole('button', { name: 'Ask AI' })).toHaveFocus();
-  });
-
-  it('explains the top problem from the hint on the list', async () => {
-    const sent = assistantOn();
-    const user = userEvent.setup();
-    renderApp('/projects/1/problems', { as: 'developer@example.org' });
-    await user.click(await screen.findByRole('button', { name: 'Explain the top problem' }));
-    const chat = await screen.findByRole('region', { name: 'AI assistant' });
-    const [topTitle] = expectedTitles((p) => p.status === 'OPEN');
-    const top = db.problems.find((p) => p.title === topTitle);
-    expect(window.location.pathname).toBe(`/projects/1/problems/${top?.id}`);
-    expect(await within(chat).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
-    expect(sent).toHaveLength(1);
   });
 });

@@ -13,9 +13,9 @@ describe('ProductTour (ADR 0057)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     const dialog = await tour();
-    expect(within(dialog).getByText('Step 1 of 7')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 6')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Start the tour' }));
-    for (const title of ['Your project', 'Problems', 'Suggestions', 'Verifications']) {
+    for (const title of ['Your project', 'Problems', 'Fix plan']) {
       expect(within(dialog).getByRole('heading', { name: title })).toHaveFocus();
       await user.click(within(dialog).getByRole('button', { name: 'Next' }));
     }
@@ -46,7 +46,7 @@ describe('ProductTour (ADR 0057)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'admin@example.org' });
     const dialog = await tour();
-    expect(within(dialog).getByText('Step 1 of 8')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 7')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Welcome to Query Optimizer')).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /Account menu/ }));

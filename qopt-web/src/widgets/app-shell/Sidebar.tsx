@@ -1,7 +1,8 @@
+import { useLocation } from 'react-router';
 import { cx } from '@/shared/lib/cx';
 import { Icon, IconButton } from '@/shared/ui';
 import { AccountMenu } from './AccountMenu';
-import { problemTypesItem, useNavItems, type NavItem } from './nav-items';
+import { belongsTo, problemTypesItem, useNavItems, type NavItem } from './nav-items';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { SectionLink } from './SectionLink';
 import { useNavCounts } from './useNavCounts';
@@ -19,12 +20,14 @@ interface SidebarProps {
 /** Main menu: full sidebar on desktop, side rail on tablets (3.2, ADR 0014). */
 export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarProps) {
   const { items, projectId } = useNavItems();
+  const { pathname } = useLocation();
   const counts = useNavCounts(projectId);
   const link = (item: NavItem, className?: string) => (
     <li key={item.label} className={className}>
       <SectionLink
         to={item.to}
         className={styles.item}
+        marked={belongsTo(item, pathname)}
         title={collapsed ? item.label : undefined}
         data-tour={item.tour}
       >

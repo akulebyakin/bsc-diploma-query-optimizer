@@ -20,9 +20,9 @@ export function ServerFolder({ projectId, folder, second, onAdded }: ServerFolde
   const add = useAddSnapshot(projectId);
   const [error, setError] = useState<string | null>(null);
   return (
-    <details className={styles.folder} open={!second}>
-      <summary>From the server folder</summary>
+    <div className={styles.folder}>
       <div className={styles.folderPath}>
+        <span className={styles.muted}>{second ? 'Or copy' : 'Copy'} the file to this server folder</span>
         <code className={styles.code}>{folder.path}</code>
         <CopyLink text={folder.path} label="Copy the folder path" />
       </div>
@@ -52,6 +52,6 @@ export function ServerFolder({ projectId, folder, second, onAdded }: ServerFolde
           {error}
         </p>
       ) : null}
-    </details>
+    </div>
   );
 }

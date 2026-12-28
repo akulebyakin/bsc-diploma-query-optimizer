@@ -5,7 +5,7 @@ import { paths } from '@/shared/config/routes';
 import { Icon } from '@/shared/ui';
 import styles from './SetupSteps.module.css';
 
-/** The way from a new project to a tested suggestion; gone once every step is done (ADR 0074). */
+/** The way from a new project to a tested fix; gone once every step is done (ADR 0074). */
 export function SetupSteps({ projectId, connected }: { projectId: number; connected: boolean }) {
   const project = useProject(projectId);
   const verifications = useVerifications(projectId);
@@ -13,7 +13,7 @@ export function SetupSteps({ projectId, connected }: { projectId: number; connec
   const steps = [
     { label: 'Connect the application', to: paths.connection(projectId), done: connected },
     { label: 'Add a database copy', to: paths.snapshots(projectId), done: project.data.hasSnapshot },
-    { label: 'Test a suggestion', to: paths.suggestions(projectId), done: verifications.data.length > 0 },
+    { label: 'Test a fix', to: paths.problems(projectId), done: verifications.data.length > 0 },
   ];
   if (steps.every((s) => s.done)) return null;
   return (

@@ -315,6 +315,10 @@ class ProblemSearchImpl implements ProblemSearch {
         return rows;
     }
 
+    /** The problem has a fix in the plan or one that works live, also when no analysis finds it any more (ADR 0107). */
+    private static final String PLANNED =
+            "sql('EXISTS (SELECT 1 FROM fix_plan_item i WHERE i.problem_id = ?)', v.problemId) = true";
+
     /** Predicates of the set filters; the values go into {@code parameters}, never into the JPQL text. */
     static String where(ProblemCriteria criteria, Map<String, Object> parameters) {
         StringBuilder where = new StringBuilder(" where v.projectId = :projectId");
@@ -332,7 +336,7 @@ class ProblemSearchImpl implements ProblemSearch {
             parameters.put("status", criteria.status());
         }
         if (criteria.detectedFrom() != null) {
-            where.append(" and (v.lastDetectedAt >= :detectedFrom or v.status <> :open)");
+            where.append(" and (v.lastDetectedAt >= :detectedFrom or v.status <> :open or ").append(PLANNED).append(')');
             parameters.put("detectedFrom", criteria.detectedFrom());
             parameters.put("open", ProblemStatus.OPEN);
         }

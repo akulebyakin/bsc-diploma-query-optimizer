@@ -7,7 +7,7 @@ import type { SnapshotList } from '@/shared/api';
 import { E, I, S } from '@/shared/config/messages';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { announce, Banner, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
-import { settingsCrumbs } from './crumbs';
+import { SettingsTabs } from './SettingsTabs';
 import styles from './SnapshotsPage.module.css';
 import { SnapshotsTable } from './SnapshotsTable';
 
@@ -18,7 +18,8 @@ export function SnapshotsPage() {
   const skeleton = useDelayedFlag(snapshots.isPending);
   return (
     <>
-      <PageHeader title="Database copies" breadcrumbs={settingsCrumbs(projectId, 'Database copies')} />
+      <PageHeader title="Project settings" />
+      <SettingsTabs projectId={projectId} />
       {snapshots.isError ? (
         <InlineError
           noun="database copies"

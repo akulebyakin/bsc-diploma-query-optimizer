@@ -26,7 +26,7 @@ export const verdicts: Record<
     tone: 'success',
     icon: 'check',
     sentence: 'The change makes the query faster, and the measurements are consistent enough to be sure.',
-    next: 'A tech lead can accept it.',
+    next: 'Add it to the plan.',
   },
   NEUTRAL: {
     label: 'No clear gain',

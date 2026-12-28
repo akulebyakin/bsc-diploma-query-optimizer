@@ -1,0 +1,1 @@
+export { DisplaySettingsPage } from './DisplaySettingsPage';

@@ -138,7 +138,7 @@ const ShortRow = memo(function ShortRow({
               <span className={styles.shortEndpoint}>{p.endpoint}</span>
             ) : null}
             {showStatus && p.status !== 'OPEN' ? (
-              <span className={styles.shortEndpoint}>{wontFix ? "Won't fix" : 'No longer found'}</span>
+              <span className={styles.shortEndpoint}>{wontFix ? 'Rejected' : 'Fixed'}</span>
             ) : null}
           </span>
           {p.measure && !follower ? (

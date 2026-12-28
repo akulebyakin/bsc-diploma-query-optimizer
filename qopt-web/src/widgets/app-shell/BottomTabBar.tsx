@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router';
 import { paths } from '@/shared/config/routes';
 import { Icon } from '@/shared/ui';
-import { tabItems, tabName, useNavItems } from './nav-items';
+import { belongsTo, tabItems, tabName, useNavItems } from './nav-items';
 import { SectionLink } from './SectionLink';
 import styles from './BottomTabBar.module.css';
 
@@ -12,7 +12,8 @@ import styles from './BottomTabBar.module.css';
 export function BottomTabBar() {
   const items = tabItems(useNavItems().items);
   // The catalogue of problem types is opened from Problems and has no tab, so that tab stays marked (ADR 0084).
-  const inTypes = useLocation().pathname.startsWith(paths.problemTypes);
+  const { pathname } = useLocation();
+  const inTypes = pathname.startsWith(paths.problemTypes);
   return (
     <nav className={styles.bar} aria-label="Sections" data-count={items.length}>
       <ul className={styles.list}>
@@ -21,7 +22,7 @@ export function BottomTabBar() {
             <SectionLink
               to={item.to}
               className={styles.tab}
-              marked={inTypes && item.tour === 'problems'}
+              marked={(inTypes && item.tour === 'problems') || belongsTo(item, pathname)}
               aria-label={tabName(item)}
               data-tour={item.tour}
             >

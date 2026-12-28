@@ -103,7 +103,7 @@ export function EndpointTable({
           {header('average', 'Average response', 'left')}
           {header('p95', 'p95', 'right')}
           {header('database', 'Total SQL', 'right')}
-          <th scope="col">Problems</th>
+          <th scope="col">Found</th>
         </tr>
       </thead>
       <tbody>
@@ -138,7 +138,7 @@ export function EndpointTable({
               <td className={tableStyles.num}>{e.p95ResponseMs == null ? '–' : ms(e.p95ResponseMs)}</td>
               <td className={tableStyles.num}>{totalTime(e.totalDatabaseMs)}</td>
               <td>
-                <FoundLinks projectId={projectId} endpoint={e} />
+                <FoundLinks projectId={projectId} endpoint={e} detailsHref={hrefFor(e.name)} />
               </td>
             </tr>
           );
@@ -161,7 +161,7 @@ export function EndpointList({ projectId, endpoints, hrefFor }: Omit<Props, 'sel
           </Link>
           <Marks endpoint={e} />
           <SplitBar endpoint={e} max={max} />
-          <FoundLinks projectId={projectId} endpoint={e} />
+          <FoundLinks projectId={projectId} endpoint={e} detailsHref={hrefFor(e.name)} />
         </li>
       ))}
     </ul>

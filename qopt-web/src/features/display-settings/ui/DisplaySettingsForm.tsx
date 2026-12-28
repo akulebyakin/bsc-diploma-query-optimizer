@@ -74,6 +74,9 @@ export function DisplaySettingsForm() {
         hint="Reduce motion turns off the slide and fade of panes, dialogs and messages."
       />
       <div className={styles.footer}>
+        <p className={styles.saved} role="status">
+          Saved on this device.
+        </p>
         <Button onClick={reset}>Reset to defaults</Button>
       </div>
     </form>

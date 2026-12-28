@@ -29,10 +29,10 @@ COMMENT ON COLUMN fix_plan_item.after_held_median_ns IS
     'Only for a held connection: median time these requests kept a connection';
 COMMENT ON COLUMN fix_plan_item.after_held_max_ns IS 'Longest time one of these requests kept a connection';
 
-GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns,
-              after_held_max_ns) ON fix_plan_item TO svc_api;
-
 ALTER TABLE project
     ADD COLUMN application_url varchar(300) CHECK (application_url ~ '^https?://[^[:space:]]+$');
 COMMENT ON COLUMN project.application_url IS
     'Where the application runs, without a slash at the end; for links of the live check (ADR 0107)';
+
+GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns,
+              after_held_max_ns) ON fix_plan_item TO svc_api;

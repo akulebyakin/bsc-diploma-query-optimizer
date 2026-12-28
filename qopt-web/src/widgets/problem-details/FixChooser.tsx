@@ -8,6 +8,7 @@ import { TestProgress } from '@/entities/verification';
 import { usePlanFix, useTestFix } from '@/features/plan-fix';
 import { errorText, WontFixButton } from '@/features/wont-fix';
 import type { PlannedFix, ProblemDetail, Suggestion } from '@/shared/api';
+import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { formatDate } from '@/shared/lib/format';
@@ -89,7 +90,10 @@ export function FixChooser({
         {shown.length === 0 ? (
           <Row title="Change it by hand" test={<Test icon="monitor" text="No test, checked live" />}>
             <p className={styles.advice}>
-              {factText(p, 'advice') ?? 'Work it out from the query and its place in the code.'}
+              {factText(p, 'advice') ??
+                (p.noSuggestionReason
+                  ? I.I05(p.noSuggestionReason)
+                  : 'Work it out from the query and its place in the code.')}
             </p>
           </Row>
         ) : (

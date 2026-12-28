@@ -55,7 +55,15 @@ export function AccountMenu({ placement = 'up', compact = false }: AccountMenuPr
         <div id={panelId} className={styles.panel}>
           <ThemeSwitch />
           <ButtonLink to={paths.profile} icon="user" variant="ghost" onClick={() => setOpen(false)}>
-            Account
+            Profile
+          </ButtonLink>
+          <ButtonLink
+            to={paths.displaySettings}
+            icon="sliders-horizontal"
+            variant="ghost"
+            onClick={() => setOpen(false)}
+          >
+            Display settings
           </ButtonLink>
           <Button
             icon="circle-help"

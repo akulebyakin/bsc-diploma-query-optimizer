@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { applyProblemFilters, defaultProblemFilters, type ProblemFilters } from '@/entities/problem';
 import { initialProblems } from '@/mocks/data';
 import type { ProblemSummary } from '@/shared/api';
-import { formatCount } from '@/shared/lib/format';
 import { ProblemsTable } from './ProblemsTable';
 
 const items: ProblemSummary[] = initialProblems()
@@ -42,6 +41,7 @@ function setup({
         hrefFor={(id) => `/projects/1/problems/${id}`}
         onOpen={onOpen}
         onSort={onSort}
+        fixFor={(p) => `Fix of ${p.id}`}
       />
     </MemoryRouter>,
   );
@@ -51,7 +51,7 @@ function setup({
 const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row');
 
 describe('ProblemsTable (SCR-05)', () => {
-  it('shows one row per problem in the given order, with calls and place in code', () => {
+  it('shows one row per problem in the given order, with its endpoint, size and fix', () => {
     const { sorted } = setup();
     const rows = bodyRows();
     expect(rows).toHaveLength(sorted.length);
@@ -60,21 +60,17 @@ describe('ProblemsTable (SCR-05)', () => {
         'href',
         `/projects/1/problems/${p.id}`,
       );
-      expect(rows[i]).toHaveTextContent(formatCount(p.calls));
-      expect(rows[i]).toHaveTextContent(p.placeInCode ?? 'No application frame');
+      if (p.endpoint) expect(rows[i]).toHaveTextContent(p.endpoint);
+      expect(rows[i]).toHaveTextContent(`Fix of ${p.id}`);
     });
   });
 
-  it('marks the sorted column with aria-sort and leaves the other one unsorted', () => {
-    setup({ sort: 'calls', order: 'asc' });
-    expect(screen.getByRole('columnheader', { name: /Calls/ })).toHaveAttribute('aria-sort', 'ascending');
-    expect(screen.getByRole('columnheader', { name: /Share of time/ })).toHaveAttribute('aria-sort', 'none');
-  });
-
-  it('asks for a new sort when a sortable header is pressed', async () => {
-    const { user, onSort } = setup();
-    await user.click(screen.getByRole('button', { name: /Calls/ }));
-    expect(onSort).toHaveBeenCalledWith('calls');
+  it('marks the sorted column with aria-sort and asks for the other direction', async () => {
+    const { user, onSort } = setup({ order: 'asc' });
+    expect(screen.getByRole('columnheader', { name: /Share of time/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
     await user.click(screen.getByRole('button', { name: /Share of time/ }));
     expect(onSort).toHaveBeenLastCalledWith('share');
   });
@@ -109,9 +105,9 @@ describe('ProblemsTable (SCR-05)', () => {
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
   });
 
-  it('marks the selected row and drops the place-in-code column when compact', () => {
+  it('marks the selected row and drops the other columns when compact', () => {
     const { sorted } = setup({ compact: true, selectedId: sorted0() });
-    expect(screen.queryByRole('columnheader', { name: 'Place in code' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Fix' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
     const selected = bodyRows().find((r) => r.getAttribute('aria-selected') === 'true');
     expect(selected).toHaveAttribute('data-problem-id', String(sorted[0]!.id));
