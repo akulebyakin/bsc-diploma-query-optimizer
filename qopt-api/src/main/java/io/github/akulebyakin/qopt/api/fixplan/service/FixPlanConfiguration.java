@@ -7,6 +7,7 @@ import java.time.Duration;
 
 import io.github.akulebyakin.qopt.api.fixplan.persistence.GitHubAppRows;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.PullRequestRows;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.security.SecretCipher;
@@ -55,5 +56,11 @@ public class FixPlanConfiguration {
     PullRequestService pullRequestService(PullRequestRows rows, FixPlanService plan, RepositoryService repositories,
             GitHubClient github, CurrentUser currentUser, Clock clock) {
         return new PullRequestService(rows, plan, repositories, github, currentUser, clock);
+    }
+
+    @Bean
+    CodeLinkService codeLinkService(ProblemService problems, PullRequestRows rows, RepositoryService repositories,
+            GitHubClient github, Clock clock) {
+        return new CodeLinkService(problems, rows, repositories, github, clock);
     }
 }

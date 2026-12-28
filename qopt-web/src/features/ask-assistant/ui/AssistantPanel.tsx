@@ -7,7 +7,7 @@ import {
   type ProblemType,
   type SendMessageRequest,
 } from '@/shared/api';
-import { problemTypes, ProblemTypeChip } from '@/entities/problem';
+import { OpenInGitHub, problemTypes, ProblemTypeChip } from '@/entities/problem';
 import { useCurrentUser } from '@/entities/session';
 import { env } from '@/shared/config/env';
 import { cx } from '@/shared/lib/cx';
@@ -328,10 +328,11 @@ export function AssistantPanel({
         aria-label="Conversation"
         aria-live="polite"
       >
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <Message
             key={m.id}
             message={m}
+            placeOf={messages[i - 1]?.template === 'PROBLEM_PLACE' ? conversation?.problemId : null}
             compact={side}
             onRate={(r) => rate(m, r)}
             rating={feedback.isPending}
@@ -570,6 +571,7 @@ function historySubject(e: HistoryEntry): string {
 
 function Message({
   message: m,
+  placeOf,
   onRate,
   rating,
   compact,
@@ -577,6 +579,8 @@ function Message({
   /** Side layout: no names and icon buttons, so a narrow column keeps its room for the text. */
   compact: boolean;
   message: AssistantMessage;
+  /** The problem whose place in the code this answer tells: its link comes from the server, not from the model. */
+  placeOf?: number | null;
   onRate: (rating: FeedbackRequest['rating']) => void;
   rating: boolean;
 }) {
@@ -601,6 +605,7 @@ function Message({
         </p>
       )}
       <AnswerText text={m.text} />
+      {placeOf ? <OpenInGitHub problemId={placeOf} /> : null}
       {m.changesData ? (
         <Banner tone="warning">{A.CHANGES_DATA}</Banner>
       ) : m.containsSql ? (
