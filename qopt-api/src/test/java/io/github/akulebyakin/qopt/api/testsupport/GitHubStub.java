@@ -58,8 +58,9 @@ public final class GitHubStub {
     public static void registerApp(KeyPair keys) {
         byte[] key = keys.getPrivate().getEncoded();
         // GitHub gives the key as PKCS #1, which is what follows the 26 bytes of the PKCS #8 header of a 2048-bit key
-        String pem = "-----BEGIN RSA PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(
-                Arrays.copyOfRange(key, 26, key.length)) + "\n-----END RSA PRIVATE KEY-----\n";
+        String marker = "RSA PRIVATE KEY-----\n";
+        String pem = "-----BEGIN " + marker + Base64.getMimeEncoder().encodeToString(
+                Arrays.copyOfRange(key, 26, key.length)) + "\n-----END " + marker;
         answer("POST /app-manifests/code1/conversions", 201, "{\"id\":77,\"slug\":\"query-optimizer-test\","
                 + "\"client_id\":\"Iv1.test\",\"client_secret\":\"app-secret\",\"webhook_secret\":null,\"pem\":\""
                 + pem.replace("\r", "").replace("\n", "\\n") + "\"}");

@@ -31,3 +31,15 @@ regexes = [
     '''^Keycloak User', '0b5f1c9e-3c1d-4d61-9a43-6f1e2f7d8a10'$''',
     '''^Keycloak BFF, Prometheus/Grafana/Loki\s*$''',
 ]
+
+# private-key reads the begin and end markers of a PEM text in a test that makes its key at run time (ADR 0102); no
+# key is in the file. The test no longer writes the markers in one piece.
+[[allowlists]]
+description = "PEM markers without a key in GitHubStub"
+targetRules = ["private-key"]
+commits = [
+    "76836e85d4c2db1c3e3d96ed9971e87be867099d",
+    "1c2acfadabf973036af8d42bffc647ca22cfb463",
+]
+paths = ['''^qopt-api/src/test/java/io/github/akulebyakin/qopt/api/testsupport/GitHubStub\.java$''']
+condition = "AND"
