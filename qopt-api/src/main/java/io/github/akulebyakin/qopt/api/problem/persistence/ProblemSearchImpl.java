@@ -317,7 +317,7 @@ class ProblemSearchImpl implements ProblemSearch {
 
     /** The problem has a fix in the plan or one that works live, also when no analysis finds it any more (ADR 0107). */
     private static final String PLANNED =
-            "sql('EXISTS (SELECT 1 FROM fix_plan_item i WHERE i.problem_id = ?)', v.problemId) = true";
+            "cast(sql('EXISTS (SELECT 1 FROM fix_plan_item i WHERE i.problem_id = ?)', v.problemId) as Boolean) = true";
 
     /** Predicates of the set filters; the values go into {@code parameters}, never into the JPQL text. */
     static String where(ProblemCriteria criteria, Map<String, Object> parameters) {
