@@ -174,6 +174,7 @@ visits.visit_date.
 1. Выберите проблему, нажмите **Add to plan**, откройте **Fix plan**.
 2. На шаге **Change the code** выберите вкладку **Pull request** и нажмите **Create pull request**.
 3. Claude Code меняет код, через несколько минут появится **Pull request #N**: откройте его в GitHub.
+   **Не сливайте его**: демо должно остаться прежним для следующих участников.
 
 ![Готовый pull request](img/guide-6-pull-request.png)
 
