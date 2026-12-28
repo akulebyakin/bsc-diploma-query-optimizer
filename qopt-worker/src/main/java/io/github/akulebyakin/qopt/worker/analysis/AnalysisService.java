@@ -104,7 +104,6 @@ public class AnalysisService {
         AnalysisWindow window = repository.window(projectId, properties.window());
         long[] counts = repository.counts(projectId, window);
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId, window);
-        NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
         List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
         // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks; ADR 0098:
         // of every service, which is checked with its own statements only
@@ -113,11 +112,13 @@ public class AnalysisService {
                 .toList() : List.of();
         Set<String> senders = services.isEmpty() ? Set.of() : repository.services(projectId);
         boolean several = senders.size() > 1;
+        Set<String> openInView = services.stream().filter(s -> s.report().openInView()).map(ServiceMapping::name)
+                .collect(Collectors.toSet());
+        NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold(), openInView);
         if (checks.enabled()) {
             requestChecks.add(new HeldConnectionCheck(
-                    repository.longConnectionUses(projectId, window, checks.heldConnection()),
-                    services.stream().filter(s -> s.report().openInView()).map(ServiceMapping::name)
-                            .collect(Collectors.toSet()), several));
+                    repository.longConnectionUses(projectId, window, checks.heldConnection()), openInView,
+                    several));
         }
         repository.forEachRequest(projectId, window, request -> {
             detector.acceptRequest(request);
@@ -411,7 +412,9 @@ public class AnalysisService {
                 withoutCatalog.orElseThrow().fkColumn()));
         boolean byId = withoutCatalog.isPresent() && referenced.isEmpty() && oneToOne.isEmpty()
                 && loadedById(withoutCatalog.get(), child.orElse(null), session);
-        NPlusOneFinding f = byId || found.ownTransactions() ? found.withoutParent() : referenced.map(found::withParentOn).orElse(found);
+        // the GROUP BY query for aggregates is replayed with the ids of the parent statement (DEF-84)
+        boolean noParent = byId || found.ownTransactions() && !NPlusOneAdvisor.isAggregate(found.sql());
+        NPlusOneFinding f = noParent ? found.withoutParent() : referenced.map(found::withParentOn).orElse(found);
         Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, f.endpoint(), f.fingerprint(), f.sql(),
                 f.calls(), f.durationNanos(), f.shareOfEndpointTime(), f.location(),
                 new Problem.NPlusOne(f.parentSql(), f.repeatMax(), f.repeatMedian(), f.affectedRequests()), null);

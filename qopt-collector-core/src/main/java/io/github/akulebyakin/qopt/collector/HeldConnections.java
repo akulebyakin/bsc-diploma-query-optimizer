@@ -87,19 +87,18 @@ final class HeldConnections {
     }
 
     /**
-     * Number of the transaction that a statement on the connection {@code id} belongs to; with auto-commit every
-     * statement is one of its own. Null for a connection that was taken before the request.
+     * Number of the transaction that a statement on the connection {@code id} belongs to. Null with auto-commit: such
+     * statements can still share one Hibernate session, so they are no evidence of separate units of work (DEF-83).
+     * Null also for a connection that was taken before the request.
      */
     synchronized Integer transactionOf(String id) {
-        if (!held.contains(id)) {
+        if (!manual.contains(id)) {
             return null;
         }
-        Integer number = manual.contains(id) ? numbers.get(id) : null;
+        Integer number = numbers.get(id);
         if (number == null) {
             number = ++transactions;
-            if (manual.contains(id)) {
-                numbers.put(id, number);
-            }
+            numbers.put(id, number);
         }
         return number;
     }

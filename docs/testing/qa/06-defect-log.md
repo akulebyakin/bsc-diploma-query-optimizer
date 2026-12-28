@@ -101,8 +101,10 @@ DEF-82; retested by automated tests only, DEF-63 and DEF-81 by hand). Every row 
 | DEF-80 | No full scan is found with PostgreSQL 12 to 15 ([#495](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/495)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `JdbcAnalysisDatabaseIT`, PostgreSQL 12) |
 | DEF-81 | qopt-local.sh report stops on macOS ([#496](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/496)) | Minor | product | R09 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (by hand with bash 3.2 in a container) |
 | DEF-82 | A duplicate index names a place in the code that has nothing to do with it ([#498](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/498)) | Minor | product | R12 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `ProblemTextsTest`) |
+| DEF-83 | An N+1 read with auto-commit is said not to be batchable ([#505](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/505)) | Major | product | R08 | 2026-12-28 | check of the PetClinic demo | post-merge | Closed | [PR 507](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/507), ADR 0105 | PASS (automated: `HeldConnectionsTest`, `CatalogChecksIT`) |
+| DEF-84 | The GROUP BY fix cannot be verified if each value is read in its own transaction ([#506](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/506)) | Major | product | R08 | 2026-12-28 | check of the PetClinic demo | post-merge | Closed | [PR 507](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/507), ADR 0105 | PASS (automated: `CatalogChecksIT`) |
 
-## Details of the defects DEF-18 to DEF-82
+## Details of the defects DEF-18 to DEF-84
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -170,6 +172,8 @@ DEF-82; retested by automated tests only, DEF-63 and DEF-81 by hand). Every row 
 | DEF-80 | the plan needed an option of version 16 | a prepared statement gives it from version 12 on |
 | DEF-81 | bash 3.2 takes an empty array for an unset one under `set -u` | the arrays are expanded only if set |
 | DEF-82 | every problem showed the code of its example statement | none for problems of the schema or of a setting |
+| DEF-83 | auto-commit was taken for one transaction per statement | auto-commit gets no number; Open Session in View counts as one session |
+| DEF-84 | the parent was dropped for every read in its own transaction | it stays for aggregates |
 
 The state of DEF-18 to DEF-26 at the end of cycle 2 is in [05](05-execution-report.md); the log shows the current one.
 
@@ -185,6 +189,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (73 product
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (75 product
 defects, 54 of them from three system tests), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.
