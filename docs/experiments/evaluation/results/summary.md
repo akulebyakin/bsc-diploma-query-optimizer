@@ -4,23 +4,23 @@
 
 | App | Defects (injected + natural) | Platform found | B1 found | Reported problems (without C04) | TP (of them not in ground truth) | FP | C04 triage findings | B1 top-10 that are defects |
 |---|---|---|---|---|---|---|---|---|
-| PetClinic | 13 (11 + 2) | 13 | 9 | 21 | 18 (3) | 3 | 4 | 9/10 |
-| RealWorld | 19 (10 + 9) | 19 | 10 | 33 | 31 (9) | 2 | 4 | 10/10 |
+| PetClinic | 13 (11 + 2) | 13 | 9 | 18 | 17 (2) | 1 | 4 | 9/10 |
+| RealWorld | 19 (10 + 9) | 19 | 10 | 31 | 29 (7) | 2 | 4 | 10/10 |
 | JHipster | 12 (10 + 2) | 12 | 8 | 21 | 16 (1) | 5 | 3 | 8/10 |
-| **All** | 44 (31 + 13) | 44 | 27 | 75 | 65 (13) | 10 | 11 | 27/30 |
+| **All** | 44 (31 + 13) | 44 | 27 | 70 | 62 (10) | 8 | 11 | 27/30 |
 
 | Approach | Recall | Precision | F1 |
 |---|---|---|---|
-| Platform (P) | 1.000 | 0.867 | 0.929 |
+| Platform (P) | 1.000 | 0.886 | 0.939 |
 | B1 manual top 10 | 0.614 | 0.900 | 0.730 |
 
-Recall on defects of implemented checks: platform 38/38, B1 23/38. On C12/C13 (no own check, found as FULL_SCAN without a suggestion): platform 6/6, B1 4/6.
+Recall on defects of implemented checks: platform 38/38, B1 22/38. On C12/C13 (no own check, found as FULL_SCAN without a suggestion): platform 6/6, B1 5/6.
 
 Injected: platform 31/31, B1 17/31. Natural: platform 13/13, B1 10/13.
 
 | Check | Defects | Platform | B1 |
 |---|---|---|---|
-| C01 | 7 | 7 | 6 |
+| C01 | 7 | 7 | 5 |
 | C02 | 9 | 9 | 6 |
 | C03 | 3 | 3 | 0 |
 | C05 | 3 | 3 | 1 |
@@ -28,7 +28,7 @@ Injected: platform 31/31, B1 17/31. Natural: platform 13/13, B1 10/13.
 | C07 | 6 | 6 | 5 |
 | C08 | 4 | 4 | 4 |
 | C09 | 3 | 3 | 0 |
-| C12 | 3 | 3 | 2 |
+| C12 | 3 | 3 | 3 |
 | C13 | 3 | 3 | 2 |
 
 ## Experiments 2 and 3: verification of every suggestion (KPI2, KPI3)

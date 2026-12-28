@@ -1,0 +1,15 @@
+id	kind	status	problem_id	index_ddl	batch	after_note	summary
+8	N_PLUS_ONE_FIX	UNVERIFIED	23		32		N+1 on articles -> article_favorites.article_id: up to 20 aggregate queries per request at ReportController.favoriteCounts():31; read all values with one query and GROUP BY f.article_id
+9	N_PLUS_ONE_FIX	UNVERIFIED	24		32		N+1 on articles -> articles_tags.article_id: up to 20 statements per request at ArticleService.getArticles():42; batch the loads with @BatchSize(size = 32) on the articles_tags collection of the articles entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)
+10	N_PLUS_ONE_FIX	UNVERIFIED	25		32		N+1 on articles -> article_favorites.article_id: up to 20 statements per request at ArticleService.getArticles():42; batch the loads with @BatchSize(size = 32) on the article_favorites collection of the articles entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)
+11	N_PLUS_ONE_FIX	UNVERIFIED	26		32		N+1 on articles -> users.id: up to 20 statements per request at ArticleService.lambda$getArticlesByTag$0():69; batch the loads with @BatchSize(size = 32) on the users collection of the articles entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)
+12	BATCH_WRITE	UNVERIFIED	32				Send the 20 INSERTs of one request as one JDBC batch
+13	BATCH_WRITE	UNVERIFIED	33				Send the 20 INSERTs of one request as one JDBC batch
+14	CREATE_INDEX	UNVERIFIED	38	CREATE INDEX "qopt_comments_created_at_idx" ON "public"."comments" ("created_at")			Add an index on comments.created_at
+15	CREATE_INDEX	UNVERIFIED	39	CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id")			Add an index on comments.article_id
+16	CREATE_INDEX	UNVERIFIED	44	CREATE INDEX "qopt_articles_created_at_idx" ON "public"."articles" ("created_at")			Add an index on articles.created_at
+17	CREATE_INDEX	UNVERIFIED	47	CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id")			Add an index on articles_tags.tag_id
+18	CREATE_INDEX	UNVERIFIED	48	CREATE INDEX "qopt_articles_slug_idx" ON "public"."articles" ("slug")			Add an index on articles.slug
+19	CREATE_INDEX	UNVERIFIED	52	CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id")			Add an index on article_favorites.user_id
+20	CREATE_INDEX	UNVERIFIED	54	CREATE INDEX "qopt_users_name_idx" ON "public"."users" ("name")			Add an index on users.name
+21	CREATE_INDEX	UNVERIFIED	55	CREATE INDEX "qopt_users_email_idx" ON "public"."users" ("email")			Add an index on users.email

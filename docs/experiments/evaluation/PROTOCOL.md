@@ -134,3 +134,17 @@ run.
   cause in two endpoints before. Because this can raise precision without finding more, precision is also reported
   without C21.
 - Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.
+
+**Outcome of the fifth run.** It is valid (the setup did not fail) and is reported, but two faults of the platform at this
+commit distort it: C21 was not connected to a copy restored from a snapshot, and an application without a name lost all
+mapping checks because its mapping report and its statements carried different default names.
+
+## Sixth run, Experiment 1 only, written before it started (2026-12-28)
+Reason: the two faults above. The run was decided after the figures of the fifth run were known (precision 0.886, F1
+0.939, 44 of 44 defects).
+
+- Platform: the commit in main that fixes both faults; it is named in the report. Everything else as in the fifth run,
+  including the labels of C21. A returning mapping finding gets its label of the fourth run.
+- The report shows both runs. The sixth one describes the platform, also if its figures are lower.
+- Expected from calling the check directly on the RealWorld dump: three findings of C21 (`article_favorites.user_id`,
+  `articles_tags.tag_id`, `comments.article_id`), and the five mapping findings return.
