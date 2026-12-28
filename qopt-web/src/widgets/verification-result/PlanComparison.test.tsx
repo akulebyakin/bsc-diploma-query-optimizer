@@ -71,6 +71,10 @@ describe('PlanComparison (ADR 0043)', () => {
     const batch = screen.getByRole('region', { name: 'Plans of child -> batch' });
     expect(within(batch).getByText('select c')).toBeInTheDocument();
     expect(within(batch).getByText('select b')).toBeInTheDocument();
+    // Code stands in a block with "Copy" (principle 4 of the UX specification).
+    expect(screen.getByRole('button', { name: 'Copy the query of parent' })).toBeInTheDocument();
+    expect(within(batch).getByRole('button', { name: 'Copy the query before' })).toBeInTheDocument();
+    expect(within(batch).getByRole('button', { name: 'Copy the query after' })).toBeInTheDocument();
     expect(within(batch).queryByText('Changed')).not.toBeInTheDocument();
   });
 

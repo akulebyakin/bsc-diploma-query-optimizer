@@ -10,6 +10,8 @@ export function AddToPlanButton({
   problemId,
   title,
   className,
+  variant = 'primary',
+  before,
 }: {
   projectId: number;
   /** Left out for the advice of the problem. */
@@ -17,6 +19,10 @@ export function AddToPlanButton({
   problemId: number;
   title: string;
   className?: string;
+  /** Quiet beside a brighter next step. */
+  variant?: 'primary' | 'ghost';
+  /** Runs first: takes back "Won't fix". */
+  before?: () => Promise<unknown>;
 }) {
   const user = useCurrentUser();
   const plan = useFixPlan(projectId);
@@ -27,7 +33,7 @@ export function AddToPlanButton({
       ? !f.suggestion && f.problemId === problemId
       : f.suggestion?.id === suggestionId,
   );
-  if (planned)
+  if (planned && !before)
     return (
       <ButtonLink
         className={className}
@@ -42,10 +48,14 @@ export function AddToPlanButton({
   return (
     <Button
       className={className}
-      variant="primary"
+      variant={variant}
       icon="list-checks"
       loading={add.isPending}
-      onClick={() => add.mutate(suggestionId === undefined ? { problemId } : { suggestionId })}
+      onClick={() =>
+        void Promise.resolve(before?.()).then(() =>
+          add.mutate(suggestionId === undefined ? { problemId } : { suggestionId }),
+        )
+      }
       aria-label={`Add to plan: ${title}`}
     >
       Add to plan

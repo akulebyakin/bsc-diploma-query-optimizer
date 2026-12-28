@@ -26,6 +26,7 @@ import {
 } from '@/shared/ui';
 import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
+import { FixedList } from './FixedList';
 import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
 import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
@@ -155,6 +156,8 @@ export function ProblemsPage() {
         }
       />
     );
+  } else if (filters.status === 'NOT_DETECTED' && selectedId === null) {
+    body = <FixedList items={visible} hrefFor={hrefFor} />;
   } else {
     body = (
       <ProblemsTable

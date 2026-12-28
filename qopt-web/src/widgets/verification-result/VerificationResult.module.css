@@ -187,13 +187,6 @@
   gap: var(--spacing-8);
 }
 
-.planSql {
-  display: block;
-  font: var(--type-code);
-  overflow-wrap: anywhere;
-  color: var(--color-text-secondary);
-}
-
 .planTree,
 .planTree ul {
   list-style: none;
@@ -260,6 +253,9 @@
 
 .planConditions dd {
   margin: 0;
+  padding: 0 var(--spacing-4);
+  border-radius: var(--radius-chip);
+  background: var(--color-bg-code);
   font: var(--type-code);
   overflow-wrap: anywhere;
   min-width: 0;
@@ -267,14 +263,6 @@
 
 .planRaw summary {
   cursor: pointer;
-}
-
-.plans pre {
-  margin: 0;
-  padding: var(--spacing-12);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-subtle);
-  overflow-x: auto;
 }
 
 .conditions {

@@ -1,6 +1,7 @@
 import type { ProblemDetail } from '@/shared/api';
 import { formatCount, formatMs, formatShare } from '@/shared/lib/format';
-import { CodeBlock, Icon } from '@/shared/ui';
+import { CodeBlock } from '@/shared/ui';
+import { More } from './More';
 import { requestsMeasured, timePerRequest } from './model';
 import styles from './ProblemDetails.module.css';
 
@@ -47,31 +48,25 @@ export function RawNumbers({ problem: p }: { problem: ProblemDetail }) {
       .map((f): [string, string] => [f.label, f.unit ? `${f.value} ${f.unit}` : f.value]),
   ];
   return (
-    <details className={styles.raw}>
-      <summary>
-        <Icon name="chevron-right" />
-        {hasQuery ? 'SQL and raw numbers' : 'Raw numbers'}
-      </summary>
-      <div className={styles.rawBody}>
-        {hasQuery && p.type !== 'CHATTY_REQUEST' ? (
-          <CodeBlock
-            label={p.nPlusOne ? 'Repeated query' : 'Query'}
-            className={styles.sql}
-            code={p.query}
-            highlight
-            hideLabel
-          />
-        ) : null}
-        <dl className={styles.rawRows}>
-          {rows.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {p.fullScan?.plan ? <CodeBlock label="Execution plan" code={p.fullScan.plan} /> : null}
-      </div>
-    </details>
+    <More title={hasQuery ? 'SQL and raw numbers' : 'Raw numbers'}>
+      {hasQuery && p.type !== 'CHATTY_REQUEST' ? (
+        <CodeBlock
+          label={p.nPlusOne ? 'Repeated query' : 'Query'}
+          className={styles.sql}
+          code={p.query}
+          highlight
+          hideLabel
+        />
+      ) : null}
+      <dl className={styles.rawRows}>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {p.fullScan?.plan ? <CodeBlock label="Execution plan" code={p.fullScan.plan} /> : null}
+    </More>
   );
 }

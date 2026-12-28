@@ -163,6 +163,24 @@
   white-space: nowrap;
 }
 
+/* Other findings of the query above: one quiet line under it. */
+.short .shortFollower {
+  padding: 0 0.875rem 0.625rem 2.5rem;
+}
+
+.short:has(+ .short .shortFollower) td {
+  border-bottom: 0;
+}
+
+.shortFollower .shortIcon {
+  display: none;
+}
+
+.shortFollower .shortTitle {
+  font: 400 0.8125rem/1.25rem var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
 /* A laptop: the number goes under the text, so the title keeps the width. */
 @container rail (width < 16rem) {
   .shortBody {

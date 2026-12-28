@@ -3,12 +3,13 @@ import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip } from '@/entities/suggestion';
 import { AddToPlanButton } from '@/features/plan-fix';
-import type { Suggestion } from '@/shared/api';
+import type { ProblemDetail, Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatMs } from '@/shared/lib/format';
-import { ButtonLink } from '@/shared/ui';
+import { ButtonLink, CodeLine } from '@/shared/ui';
 import { Bar } from './Bar';
+import { FixChoice } from './FixChoice';
 import { FixResult } from './FixResult';
 import styles from './ProblemDetails.module.css';
 
@@ -23,23 +24,26 @@ const AFTER = {
 export function SuggestionCard({
   suggestion: s,
   projectId,
-  problemId,
+  problem,
   plannable = true,
+  lead = true,
   headingLevel,
 }: {
   suggestion: Suggestion;
   projectId: number;
   /** The problem the card is shown for; the other problems of the suggestion are linked (ADR 0034). */
-  problemId: number;
+  problem: ProblemDetail;
   /** False for a problem that will not be fixed (ADR 0099): no "Add to plan". */
   plannable?: boolean;
+  /** The fix to start with: only its next step is a bright button. */
+  lead?: boolean;
   headingLevel: 3 | 4;
 }) {
   const user = useCurrentUser();
   const mayVerify = can(user, 'verify');
   const noCopy = useProject(projectId).data?.hasSnapshot === false;
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
-  const others = s.problemIds.filter((id) => id !== problemId);
+  const others = s.problemIds.filter((id) => id !== problem.id);
   const resultHref =
     s.lastVerificationId != null && s.verdict != null
       ? paths.verification(projectId, s.lastVerificationId)
@@ -74,7 +78,9 @@ export function SuggestionCard({
         {decided ? <SuggestionStatusChip status={s.status} /> : null}
       </div>
       <div className={styles.suggestionBody}>
-        <code className={styles.change}>{s.change}</code>
+        <div className={styles.change}>
+          <CodeLine code={s.change} copyLabel={`Copy the fix: ${s.title}`} />
+        </div>
         {compared && before != null && after != null ? (
           <dl className={styles.nowAfter} aria-label="Typical database time per request">
             <div>
@@ -93,46 +99,57 @@ export function SuggestionCard({
             </div>
           </dl>
         ) : null}
-        {plannable ? (
-          <AddToPlanButton
-            projectId={projectId}
-            suggestionId={s.id}
-            problemId={s.problemId}
-            title={s.title}
-            className={styles.action}
-          />
-        ) : null}
-        {s.runningVerificationId ? (
-          <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
-        ) : resultHref ? (
-          <ButtonLink
-            to={resultHref}
-            variant="secondary"
-            className={styles.action}
-            aria-label={`Open fix: ${s.title}`}
-          >
-            Open fix
-          </ButtonLink>
-        ) : blocked ? (
-          <button
-            type="button"
-            disabled
-            className={styles.disabledButton}
-            aria-label={`Test fix: ${s.title}`}
-            aria-describedby={`why-${s.id}`}
-          >
-            Test fix
-          </button>
-        ) : decided ? null : (
-          <ButtonLink
-            to={paths.verify(projectId, s.id)}
-            variant="secondary"
-            className={styles.action}
-            aria-label={`Test fix: ${s.title}`}
-          >
-            Test fix
-          </ButtonLink>
-        )}
+        <div className={styles.fixActions}>
+          {s.runningVerificationId ? (
+            <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
+          ) : resultHref ? (
+            <ButtonLink
+              to={resultHref}
+              variant={lead && plannable ? 'primary' : 'secondary'}
+              className={styles.action}
+              aria-label={`Open fix: ${s.title}`}
+            >
+              Open fix
+            </ButtonLink>
+          ) : blocked ? (
+            <button
+              type="button"
+              disabled
+              className={styles.disabledButton}
+              aria-label={`Test fix: ${s.title}`}
+              aria-describedby={`why-${s.id}`}
+            >
+              Test fix
+            </button>
+          ) : decided ? null : (
+            <ButtonLink
+              to={paths.verify(projectId, s.id)}
+              variant={lead && plannable ? 'primary' : 'secondary'}
+              className={styles.action}
+              aria-label={`Test fix: ${s.title}`}
+            >
+              Test fix
+            </ButtonLink>
+          )}
+          {lead ? (
+            <FixChoice
+              problem={problem}
+              projectId={projectId}
+              suggestionId={s.id}
+              title={s.title}
+              bright={Boolean(blocked) || (decided && !resultHref)}
+            />
+          ) : plannable ? (
+            <AddToPlanButton
+              projectId={projectId}
+              suggestionId={s.id}
+              problemId={s.problemId}
+              title={s.title}
+              className={styles.action}
+              variant="ghost"
+            />
+          ) : null}
+        </div>
       </div>
       {blocked ? (
         <p className={styles.note}>

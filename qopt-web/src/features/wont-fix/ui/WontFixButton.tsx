@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
 import { useMarkWontFix } from '@/entities/problem';
 import { can, useCurrentUser } from '@/entities/session';
 import type { ProblemDetail } from '@/shared/api';
@@ -10,9 +11,22 @@ import { errorText } from '../model/error-text';
 import { wontFixSchema } from '../model/schema';
 
 /** "Won't fix" of an open problem, for a tech lead: asks for the reason (ADR 0099). */
-export function WontFixButton({ problem }: { problem: ProblemDetail }) {
+export function WontFixButton({
+  problem,
+  projectId,
+  className,
+  variant = 'ghost',
+}: {
+  problem: ProblemDetail;
+  projectId: number;
+  className?: string;
+  variant?: 'ghost' | 'secondary';
+}) {
   const user = useCurrentUser();
   const mark = useMarkWontFix(problem.id);
+  const plan = useFixPlan(projectId);
+  const remove = useRemovePlannedFix(projectId);
+  const planned = plan.data?.fixes.filter((f) => f.problemId === problem.id) ?? [];
   const [asking, setAsking] = useState(false);
   const form = useForm({
     resolver: zodResolver(wontFixSchema),
@@ -25,6 +39,7 @@ export function WontFixButton({ problem }: { problem: ProblemDetail }) {
   // The button leaves with the status, so the result is awaited here and not in callbacks of the mutation.
   async function send({ reason }: { reason: string }) {
     try {
+      for (const f of planned) await remove.mutateAsync(f.id);
       await mark.mutateAsync({ reason });
       toast.success(S.S11);
     } catch (error) {
@@ -34,7 +49,9 @@ export function WontFixButton({ problem }: { problem: ProblemDetail }) {
 
   return (
     <>
-      <Button onClick={() => setAsking(true)}>Won&apos;t fix</Button>
+      <Button variant={variant} className={className} onClick={() => setAsking(true)}>
+        Won&apos;t fix
+      </Button>
       <Dialog
         open={asking}
         title="Leave this problem as it is?"
@@ -49,6 +66,7 @@ export function WontFixButton({ problem }: { problem: ProblemDetail }) {
         }
       >
         <form id="wont-fix-form" noValidate onSubmit={(e) => void form.handleSubmit(send)(e)}>
+          {planned.length > 0 ? <p>It also leaves the fix plan.</p> : null}
           <TextArea
             label="Reason"
             counterMax={500}

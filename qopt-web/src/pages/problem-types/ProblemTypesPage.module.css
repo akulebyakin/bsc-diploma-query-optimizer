@@ -260,16 +260,6 @@
   min-width: 0;
 }
 
-.code {
-  margin: var(--spacing-4) 0 0;
-  padding: 0.625rem var(--spacing-12);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-subtle);
-  font: 400 0.75rem/1.125rem var(--font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .more {
   display: inline-flex;
   align-items: center;

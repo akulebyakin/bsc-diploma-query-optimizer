@@ -1,14 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { AddToPlanButton } from '@/features/plan-fix';
 import { WontFixButton, WontFixNote } from '@/features/wont-fix';
 import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { Banner } from '@/shared/ui';
 import { CodePath } from './CodePath';
+import { FixChoice } from './FixChoice';
 import { HowBad } from './HowBad';
+import { More } from './More';
 import { factText, headline } from './model';
 import { RawNumbers } from './RawNumbers';
 import { Section } from './Section';
@@ -55,15 +56,21 @@ export function ProblemDetails({
   }, [p.id, p.status]);
   const wontFix = p.status === 'WONT_FIX';
   const advice = factText(p, 'advice');
-  const addAdvice = wontFix ? null : (
+  const addAdvice = (
     <span>
-      <AddToPlanButton projectId={projectId} problemId={p.id} title={p.title} />
+      <FixChoice problem={p} projectId={projectId} title={p.title} bright />
     </span>
   );
+  // One bright button per page: on the fix that a test proved, else on the first one.
+  const lead = p.suggestions.find((s) => s.verdict === 'IMPROVES') ?? p.suggestions[0];
   // A chatty request is fixed query by query: its fixes stand in the rows of "Where they come from".
   const fixes =
     p.type === 'CHATTY_REQUEST' && p.suggestions.length === 0 ? (
-      p.topQueries.some((q) => q.problem ?? q.suggestion) || !advice ? null : (
+      p.topQueries.some((q) => q.problem ?? q.suggestion) || !advice ? (
+        <div>
+          <WontFixButton key={p.id} problem={p} projectId={projectId} variant="secondary" />
+        </div>
+      ) : (
         <Section title="How to fix it" level={level}>
           <p>{advice}</p>
           {addAdvice}
@@ -91,28 +98,24 @@ export function ProblemDetails({
               key={s.id}
               suggestion={s}
               projectId={projectId}
-              problemId={p.id}
+              problem={p}
               plannable={!wontFix}
+              lead={s === lead}
               headingLevel={headingLevel === 1 ? 3 : 4}
             />
           ))
         )}
       </Section>
     );
-  const aside = split && fixes !== null;
+  const aside = split;
   return (
     <div className={styles.details}>
       <header className={styles.head}>
         <div className={styles.headRow}>
           <ProblemTypeChip type={p.type} />
-          {p.status === 'OPEN' ? null : <ProblemStatusChip status={p.status} />}
+          {p.status === 'NOT_DETECTED' ? <ProblemStatusChip status={p.status} /> : null}
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
-          {actions ? (
-            <span className={styles.actions}>
-              <WontFixButton key={p.id} problem={p} />
-              {actions}
-            </span>
-          ) : null}
+          {actions ? <span className={styles.actions}>{actions}</span> : null}
         </div>
         <Title
           ref={title}
@@ -123,17 +126,12 @@ export function ProblemDetails({
         >
           {headline(p)}
         </Title>
-        {actions ? null : (
-          <div className={styles.below}>
-            {below}
-            <WontFixButton key={p.id} problem={p} />
-          </div>
-        )}
+        {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
       <WontFixNote key={p.id} problem={p} />
       <div className={aside ? styles.split : styles.contents}>
         <div className={aside ? styles.column : styles.contents}>
-          <HowBad problem={p} level={level} />
+          <HowBad problem={p} />
           <TopQueries problem={p} projectId={projectId} level={level} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
@@ -149,13 +147,15 @@ export function ProblemDetails({
             </div>
           ) : null}
           {aside ? null : fixes}
-          {p.trace ? <TraceCompare trace={p.trace} headingLevel={level} /> : null}
-          {p.callPath.length > 0 ? (
-            <Section title="Where in the code" level={level}>
-              <CodePath frames={p.callPath} />
-            </Section>
-          ) : null}
-          <RawNumbers problem={p} />
+          <div className={styles.more}>
+            {p.callPath.length > 0 ? (
+              <More title="Where in the code" brief={<code>{p.placeInCode ?? p.callPath[0]}</code>}>
+                <CodePath frames={p.callPath} />
+              </More>
+            ) : null}
+            {p.trace ? <TraceCompare trace={p.trace} /> : null}
+            <RawNumbers problem={p} />
+          </div>
         </div>
         {aside ? <div className={styles.column}>{fixes}</div> : null}
       </div>

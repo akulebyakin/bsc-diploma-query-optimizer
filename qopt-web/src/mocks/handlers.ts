@@ -338,6 +338,8 @@ function toSummary(s: Suggestion): SuggestionSummary {
 
 /** The fix plan of a project (ADR 0091). The demo has no live traffic, so changed code works at the next look. */
 function toFixPlan(projectId: number): FixPlan {
+  const shown = localStorage.getItem('mockup.plan');
+  if (shown) return JSON.parse(shown) as FixPlan;
   const fixes = db.fixPlan
     .filter((x) => x.projectId === projectId)
     .flatMap((item): PlannedFix[] => {
@@ -1075,7 +1077,11 @@ export const handlers = [
     const period: keyof typeof periodMinutes = raw === '7d' || raw === '30d' ? raw : '24h';
     const since = Date.now() - periodMinutes[period] * 60_000;
     const items: ProblemSummary[] = db.problems
-      .filter((x) => x.projectId === projectId && new Date(x.lastDetectedAt).getTime() >= since)
+      .filter(
+        (x) =>
+          x.projectId === projectId &&
+          (x.status === 'NOT_DETECTED' || new Date(x.lastDetectedAt).getTime() >= since),
+      )
       .map(
         ({
           id,
@@ -1093,7 +1099,8 @@ export const handlers = [
         }) => ({
           id,
           type,
-          status,
+          // Mockup: problems whose fix works live.
+          status: (localStorage.getItem('mockup.fixed') ?? '').includes(`"${id}":`) ? 'NOT_DETECTED' : status,
           title,
           summary,
           endpoint,
@@ -1291,6 +1298,12 @@ export const handlers = [
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     db.fixPlan = db.fixPlan.filter((x) => x.id !== Number(params.fixId));
+    const shown = localStorage.getItem('mockup.plan');
+    if (shown) {
+      const plan = JSON.parse(shown) as FixPlan;
+      plan.fixes = plan.fixes.filter((f) => f.id !== Number(params.fixId));
+      localStorage.setItem('mockup.plan', JSON.stringify(plan));
+    }
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
   http.post(api('/projects/:projectId/fix-plan/code-changed'), async ({ params, request }) => {

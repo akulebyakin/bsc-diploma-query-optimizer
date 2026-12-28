@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ProblemTypeExample, ProblemTypeInfo } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { Icon } from '@/shared/ui';
+import { CodeLine, Icon } from '@/shared/ui';
 import { TypeIcon } from './TypeIcon';
 import { typeLook } from './type-look';
 import styles from './ProblemTypesPage.module.css';
@@ -50,7 +50,7 @@ export function ProblemTypeDescription({ type: t, open, problemsHref, action, pa
       <div className={styles.fact}>
         <Heading className={styles.heading}>Typical fix</Heading>
         <p>{t.fix}</p>
-        {t.fixCode ? <pre className={styles.code}>{t.fixCode}</pre> : null}
+        {t.fixCode ? <CodeLine code={t.fixCode} copyLabel="Copy the typical fix" /> : null}
       </div>
       {open > 0 && problemsHref ? (
         <Link to={problemsHref} className={styles.more}>

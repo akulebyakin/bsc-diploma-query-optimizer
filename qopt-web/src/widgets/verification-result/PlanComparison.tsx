@@ -7,7 +7,7 @@ import {
   type NodeMark,
 } from '@/entities/verification';
 import type { PlanPair } from '@/shared/api';
-import { Chip, type ChipTone, type IconName } from '@/shared/ui';
+import { Chip, CodeBlock, CodeLine, type ChipTone, type IconName } from '@/shared/ui';
 import styles from './VerificationResult.module.css';
 
 const marks: Record<NodeMark, { label: string; tone: ChipTone; icon: IconName } | null> = {
@@ -78,7 +78,7 @@ function Side({
   return (
     <section aria-label={`Plan ${title.toLowerCase()}`} className={styles.planSide}>
       <h4>{title}</h4>
-      {sql ? <code className={styles.planSql}>{sql}</code> : null}
+      {sql ? <CodeLine code={sql} copyLabel={`Copy the query ${title.toLowerCase()}`} /> : null}
       {root ? (
         <ul className={styles.planTree} aria-label={`Plan tree ${title.toLowerCase()}`}>
           <Node c={root} />
@@ -90,10 +90,10 @@ function Side({
         root ? (
           <details className={styles.planRaw}>
             <summary>Show JSON</summary>
-            <pre>{raw}</pre>
+            <CodeBlock label={`Plan ${title.toLowerCase()}`} code={raw} />
           </details>
         ) : (
-          <pre className={styles.planText}>{raw}</pre>
+          <CodeBlock label={`Plan ${title.toLowerCase()}`} code={raw} />
         )
       ) : null}
     </section>
@@ -134,7 +134,9 @@ export function PlanComparison({ pairs }: { pairs: PlanPair[] }) {
                 <span className={styles.planNodeMeta}>{summary(c.changed, c.onlyBefore, c.onlyAfter)}</span>
               ) : null}
             </div>
-            {sameSql && p.sqlBefore ? <code className={styles.planSql}>{p.sqlBefore}</code> : null}
+            {sameSql && p.sqlBefore ? (
+              <CodeLine code={p.sqlBefore} copyLabel={`Copy the query of ${p.label}`} />
+            ) : null}
             <div className={styles.plans}>
               <Side title="Before" root={c.before} raw={p.before} sql={sameSql ? null : p.sqlBefore} />
               <Side title="After" root={c.after} raw={p.after} sql={sameSql ? null : p.sqlAfter} />

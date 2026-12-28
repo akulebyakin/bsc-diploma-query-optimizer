@@ -133,7 +133,7 @@ const ShortRow = memo(function ShortRow({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td className={cx(follower && styles.follower)}>
+      <td className={cx(follower && styles.shortFollower)}>
         <span className={styles.shortBody}>
           <span className={styles.shortIcon} style={{ color }} title={type.long}>
             <Icon name={type.icon} />
@@ -147,14 +147,16 @@ const ShortRow = memo(function ShortRow({
             >
               {p.title}
             </Link>
-            {follower || p.endpoint ? (
-              <span className={styles.shortEndpoint}>{follower ? 'Same cause as above' : p.endpoint}</span>
+            {follower ? (
+              <span className="visually-hidden">Same cause as above</span>
+            ) : p.endpoint ? (
+              <span className={styles.shortEndpoint}>{p.endpoint}</span>
             ) : null}
             {showStatus && p.status !== 'OPEN' ? (
               <span className={styles.shortEndpoint}>{wontFix ? "Won't fix" : 'No longer found'}</span>
             ) : null}
           </span>
-          {p.measure ? (
+          {p.measure && !follower ? (
             <span className={styles.shortValue} style={{ color }}>
               <MeasureValue measure={p.measure} />
             </span>

@@ -12,7 +12,7 @@ interface Props {
 
 const LABELS: Record<Status, string> = {
   OPEN: 'Open',
-  NOT_DETECTED: 'No longer found',
+  NOT_DETECTED: 'Fixed',
   WONT_FIX: "Won't fix",
   ALL: 'All',
 };
