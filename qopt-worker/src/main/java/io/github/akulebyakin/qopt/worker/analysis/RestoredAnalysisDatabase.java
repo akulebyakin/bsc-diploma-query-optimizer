@@ -108,8 +108,23 @@ final class RestoredAnalysisDatabase implements AnalysisDatabase {
         }
 
         @Override
+        public Optional<String> primaryKey(long tableOid) {
+            return session.primaryKey(tableOid);
+        }
+
+        @Override
+        public boolean references(long tableOid, long referencedOid) {
+            return session.references(tableOid, referencedOid);
+        }
+
+        @Override
         public List<IndexEntry> indexCatalog() {
             return session.indexCatalog();
+        }
+
+        @Override
+        public List<ForeignKey> foreignKeysWithoutIndex() {
+            return session.foreignKeysWithoutIndex();
         }
 
         @Override

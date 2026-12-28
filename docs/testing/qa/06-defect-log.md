@@ -83,8 +83,10 @@ automated tests only, DEF-63 by hand). Every row has evidence.
 | DEF-62 | A fix for a held connection is marked as done without a measurement ([#449](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/449)) | Major | product | R12 | 2026-12-27 | manual system test by the owner | system | Closed | [PR 453](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/453), ADR 0098 | PASS (automated: `LiveCheckTest`, `FixPlanApiIT`, `AgentMcpIT`) |
 | DEF-63 | The local script prints the agent key of another project ([#450](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/450)) | Minor | product | R09 | 2026-12-27 | manual system test by the owner | system | Closed | [PR 453](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/453), ADR 0098 | PASS (script run by hand) |
 | DEF-64 | A held connection does not name Open Session in View as its cause ([#451](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/451)) | Minor | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR 453](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/453), ADR 0098 | PASS (automated: `RunChecksTest`, `HeldConnectionsTest`, `ProblemsApiIT`) |
+| DEF-65 | Foreign keys are not checked on a copy restored from a snapshot ([#456](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/456)) | Major | product | R08 | 2026-12-28 | Experiment 1 repeated | post-merge | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `AnalysisCopyIT`) |
+| DEF-66 | An application without a name gets no mapping checks ([#457](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/457)) | Major | product | R08 | 2026-12-28 | Experiment 1 repeated | post-merge | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `CatalogChecksIT`, `MappingScannerTest`) |
 
-## Details of the defects DEF-18 to DEF-64
+## Details of the defects DEF-18 to DEF-66
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -134,6 +136,8 @@ automated tests only, DEF-63 by hand). Every row has evidence.
 | DEF-62 | what the plan could not measure counted as done | held time before and after is compared (V45) |
 | DEF-63 | the script checked that the key is active, not its project; `up` could not give the project key to another project | the project is part of the check; the project key moves with the name |
 | DEF-64 | the collector did not tell whether the wait was inside a transaction | it does (V46), and the finding names the setting |
+| DEF-65 | the wrapper of the restored copy did not pass on three catalog methods, and their defaults were empty | they are passed on; the methods have no defaults any more, so the compiler finds a gap |
+| DEF-66 | the collector used two names for an application without one, and the analysis matches by name (ADR 0098) | one name in the collector; reports of older collectors are matched in the analysis |
 
 For DEF-18 to DEF-26 the log keeps the state of cycle 2; later updates are in the last column here.
 
@@ -149,6 +153,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (55 product
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (57 product
 defects, 38 of them from two system tests), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.

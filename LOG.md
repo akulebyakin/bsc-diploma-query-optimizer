@@ -2563,3 +2563,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: Experiment 1 again: the new check adds findings in RealWorld (`comments.article_id`, `articles_tags.tag_id`,
   `article_favorites.user_id`, perhaps `articles.author_id`). Deploy the platform before the new starters.
 - Open questions: none.
+
+## 2026-12-28 - coding role (two defects found by repeating Experiment 1)
+- Done: DEF-65 (catalog of a restored copy read completely) and DEF-66 (mapping report of an application without a name).
+- Files: `RestoredAnalysisDatabase`, `AnalysisDatabase`, `AnalysisRepository`, `CollectorConfig`, `MappingScanner`.
+- Next: Experiment 1 on the fixed version.
+- Open questions: none.
