@@ -2607,3 +2607,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ux/usability/petclinic-demo-answers.md`.
 - Next: participants 2-5 and P1's repeat on the updated demo; then section 9.7.
 - Open questions: none.
+
+## 2026-12-28 - DevOps role (PetClinic with every problem type on the server)
+- Done: `petclinic-qopt-demo` moved to platform `9905a50` with examples of all 15 problem types (its PR 1, `273d24f`);
+  the same code runs on the server at https://petclinic.kulebiakin.com behind a password and feeds `petclinic-live`.
+- Files: `deploy/live-demo/` removed, `docs/backend/deployment.md` 11.9, `docs/realtime/README.md` section 7.
+- Next: database copy for `petclinic-live`, then check all 15 types in production; access of Coolify to the
+  repository before it becomes private.
+- Open questions: none.
