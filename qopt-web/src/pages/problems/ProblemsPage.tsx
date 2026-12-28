@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   applyProblemFilters,
@@ -7,13 +7,7 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
-import {
-  ConnectionBadge,
-  ConnectionBanner,
-  useConnection,
-  useProject,
-  useProjectId,
-} from '@/entities/project';
+import { ConnectionBanner, useConnection, useProjectId } from '@/entities/project';
 import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
@@ -28,7 +22,6 @@ import {
   EmptyState,
   Icon,
   InlineError,
-  PageHeader,
   SkeletonRows,
 } from '@/shared/ui';
 import { ProblemsOverview } from '@/widgets/problems-overview';
@@ -37,19 +30,11 @@ import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
 import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
 
-/** Short period names of the header and the Calls column (ADR 0061). */
+/** Short period names of the Calls column (ADR 0061). */
 const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
   '24h': '24 h',
   '7d': '7 days',
   '30d': '30 days',
-};
-
-/** "6 open, 24 h": what the list beside an open problem holds. */
-const LISTED: Record<ProblemFilters['status'], string> = {
-  OPEN: 'open',
-  NOT_DETECTED: 'no longer found',
-  WONT_FIX: "won't fix",
-  ALL: 'in total',
 };
 
 /** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
@@ -65,7 +50,6 @@ export function ProblemsPage() {
   // No tab for the catalogue of problem types on a phone (ADR 0084): it opens from here.
   const phone = device.navigation === 'tab-bar' || device.navigation === 'icon-row';
   const { filters, update, clear, search } = useProblemFilters();
-  const project = useProject(projectId);
   const connection = useConnection(projectId);
   const problems = useProblems(projectId, filters.period);
   const endpoints = useEndpoints(projectId);
@@ -114,8 +98,6 @@ export function ProblemsPage() {
       ALL: count('ALL'),
     };
   }, [problems.data, filters]);
-  // With a problem open the filters wait behind their button, unless they are what made this list (ADR 0081).
-  const [filtersOpen, setFiltersOpen] = useState(() => hasActiveFilters(filters));
   const query = search ? `?${search}` : '';
   const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
   const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
@@ -190,15 +172,13 @@ export function ProblemsPage() {
     );
   }
 
-  const state = connection.data?.state;
-
   const paneOpen = selectedId !== null;
-  const showFilters = !paneOpen || filtersOpen;
   const statusTabs = (
     <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
   );
   return (
     <>
+      {/* Everything above the data in one row (ADR 0100). */}
       <header className={styles.head}>
         <h1 tabIndex={-1} data-page-title>
           Problems

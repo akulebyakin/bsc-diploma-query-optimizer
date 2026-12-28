@@ -145,7 +145,8 @@
   }
 }
 
-@media (--mobile-only) {
+/* Phone, and a desktop at 200 % zoom: the status tabs in a row of their own. */
+@media (width < 46.5rem) {
   .bar {
     flex-wrap: wrap;
     flex-basis: 100%;

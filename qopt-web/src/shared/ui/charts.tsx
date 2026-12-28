@@ -144,17 +144,33 @@ export function AreaChart({
   values,
   label,
   ticks,
+  points,
   height = 64,
 }: {
   values: number[];
   label: string;
   ticks?: string[];
+  /** One text per value, such as "14:00 · 3,210": shown over the chart at the point under the mouse. */
+  points?: string[];
   height?: number;
 }) {
   const [id] = useState(() => `area-${(gradientId += 1)}`);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const last = values.length - 1;
+  const text = hovered === null ? undefined : points?.[hovered];
+  const at = hovered === null || last < 1 ? 0 : hovered / last;
   const line = linePath(values, 400, height);
   return (
     <div className={styles.area}>
+      {text ? (
+        <span
+          className={styles.point}
+          style={{ left: `${at * 100}%`, height, '--shift': `${at * -100}%` } as CSSProperties}
+          aria-hidden="true"
+        >
+          <span>{text}</span>
+        </span>
+      ) : null}
       <svg
         className={styles.areaSvg}
         viewBox={`0 0 400 ${height}`}
@@ -162,6 +178,16 @@ export function AreaChart({
         style={{ height }}
         role="img"
         aria-label={label}
+        onMouseMove={
+          points && last > 0
+            ? (e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                const share = (e.clientX - box.left) / box.width;
+                setHovered(Math.max(0, Math.min(last, Math.round(share * last))));
+              }
+            : undefined
+        }
+        onMouseLeave={() => setHovered(null)}
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">

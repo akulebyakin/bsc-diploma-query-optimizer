@@ -144,4 +144,4 @@ All at 1x (the connector cannot export 2x; full detail in the file).
 | Fixes | ERR-10 no longer clips "2,048 MB"; SCR-05 second suggestion card not cut; suggestion text wraps; charts stretch |
 | Checks | 1,252 texts on page 08: lowest 4.99:1 Light, 5.89:1 Dark (SCR-09 redrawn 22 Dec 2026: 5.71:1 and 7.95:1); page 09 none under 4.5:1; every control on 19 mobile/tablet frames ≥ 44 x 44 |
 | Exports | `adaptive/frames/*.png` (31), `adaptive/adaptive-components.png`, `adaptive/breakpoints-and-adaptive-grid.png`, [`adaptive/adaptive-layouts.pdf`](adaptive/adaptive-layouts.pdf) (assembled from PNGs) |
-| Build difference | phone SCR-05 groups filters behind "Filters"; the app wraps the filter bar over two lines |
+| Build difference | SCR-05 shows the title, status and filters in several rows; the app has one row with "Filters" (ADR 0100) |

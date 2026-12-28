@@ -26,7 +26,10 @@ const PERIODS = [
   { value: '30d', label: '30 days' },
 ];
 
-/** One row above the data: status tabs, search and "Filters", which opens the selects over the page. */
+/**
+ * SCR-05 filter bar in one row (ADR 0100): status tabs, search and "Filters", which opens Endpoint, Type and Period over
+ * the page. A filter that is set has a chip beside the button; without room for chips the button shows their number.
+ */
 export function FilterBar({ filters, endpoints, onChange, onClear, start, end }: Props) {
   const [q, setQ] = useState(filters.q);
   const [open, setOpen] = useState(false);
@@ -40,19 +43,23 @@ export function FilterBar({ filters, endpoints, onChange, onClear, start, end }:
   }, [q, filters.q, onChange]);
   useEffect(() => {
     if (!open) return undefined;
-    const outside = (e: PointerEvent) => {
+    const outside = (e: Event) => {
       if (!menu.current?.contains(e.target as Node)) setOpen(false);
     };
+    // Before the listeners of the page: Esc closes the filters first, the open problem stays (ADR 0100).
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      e.stopPropagation();
       setOpen(false);
       menu.current?.querySelector('button')?.focus();
     };
     document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape, true);
     return () => {
       document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', escape);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape, true);
     };
   }, [open]);
 
@@ -87,8 +94,13 @@ export function FilterBar({ filters, endpoints, onChange, onClear, start, end }:
           onClick={() => setOpen((o) => !o)}
         >
           <Icon name="sliders-horizontal" />
-          <span className={styles.toggleText}>Filters</span>
-          {active.length ? <span className={styles.count}>{active.length}</span> : null}
+          Filters
+          {active.length ? (
+            <span className={styles.count}>
+              {active.length}
+              <span className="visually-hidden"> set</span>
+            </span>
+          ) : null}
         </button>
         {open ? (
           <div id="problem-filters" className={styles.panel}>

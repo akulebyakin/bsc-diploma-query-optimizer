@@ -95,6 +95,7 @@
 }
 
 .area {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -112,6 +113,28 @@
   justify-content: space-between;
   font: 400 0.6875rem/1rem var(--font-mono);
   color: var(--color-text-muted);
+}
+
+/* The value under the mouse: a line at its point, the text above it and inside the chart at both ends. */
+.point {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  background: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.point > span {
+  position: absolute;
+  bottom: 100%;
+  padding: 0.125rem var(--spacing-8);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font: 500 0.75rem/1.125rem var(--font-mono);
+  white-space: nowrap;
+  transform: translateX(var(--shift));
 }
 
 /* Before and after on one line (ADR 0062). */

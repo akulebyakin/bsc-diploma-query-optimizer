@@ -42,7 +42,6 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Problems' })).toBeInTheDocument();
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
-    expect(await screen.findByText('Spring PetClinic · 24 h')).toBeInTheDocument();
   });
 
   it('switches status with the segments, which count the problems of each status', async () => {
@@ -62,6 +61,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     await listedTitles();
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
     await user.selectOptions(screen.getByLabelText('Type'), 'FULL_SCAN');
     expect(new URLSearchParams(window.location.search).get('type')).toBe('FULL_SCAN');
     expect(await listedTitles()).toEqual(
@@ -112,8 +112,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems?q=no-such-problem', { as: 'developer@example.org' });
     expect(await screen.findByText(E.E04)).toBeInTheDocument();
-    const clear = screen.getAllByRole('button', { name: 'Clear filters' });
-    await user.click(clear[clear.length - 1]!);
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
     expect(window.location.search).toBe('');
   });
@@ -142,18 +141,15 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(screen.queryByRole('button', { name: 'Show the last 30 days' })).not.toBeInTheDocument();
   });
 
-  it('shows the connection state next to the title and no banner while data arrives (ADR 0060)', async () => {
+  it('shows the connection state in the project switcher and no banner while data arrives (ADR 0060)', async () => {
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
-    expect(await screen.findByRole('link', { name: 'Connection: Live' })).toHaveAttribute(
-      'href',
-      '/projects/1/live',
-    );
+    const [live] = await screen.findAllByRole('link', { name: 'Live, open the Live page' });
+    expect(live).toHaveAttribute('href', '/projects/1/live');
     expect(screen.queryByRole('link', { name: 'Check' })).not.toBeInTheDocument();
   });
 
   it('shows a one-line banner with "Check" when the application stopped sending (ADR 0060)', async () => {
     renderApp('/projects/2/problems', { as: 'developer@example.org' });
-    expect(await screen.findByRole('link', { name: 'Connection: Not connected' })).toBeInTheDocument();
     expect(
       await screen.findByText('The application is not connected, last contact 3 h ago.'),
     ).toBeInTheDocument();
@@ -331,16 +327,29 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     expect(within(pane).queryByText(/of the database time/)).toBeNull();
   });
 
-  it('keeps the filters behind their button while a problem is open', async () => {
+  it('opens the filters over an open problem, and Escape closes them first (ADR 0100)', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems/101', { as: 'developer@example.org' });
-    const button = await screen.findByRole('button', { name: 'Filters' });
+    const pane = await screen.findByRole('complementary', { name: 'Details: Same query repeated: visits' });
+    const button = screen.getByRole('button', { name: 'Filters' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull();
-    expect(await screen.findByText('6 open, 24 h')).toBeInTheDocument();
-    await user.click(button);
-    expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Type')).toBeNull();
+    await user.click(button);
+    screen.getByLabelText('Type').focus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByLabelText('Type')).toBeNull();
+    expect(button).toHaveFocus();
+    expect(pane).toBeInTheDocument();
+  });
+
+  it('opens Live for the period of the list from the queries chart (ADR 0100)', async () => {
+    renderApp('/projects/1/problems?period=7d', { as: 'developer@example.org' });
+    const tile = await screen.findByRole('region', { name: 'Problem queries' });
+    expect(within(tile).getByRole('link', { name: /Open Live/ })).toHaveAttribute(
+      'href',
+      '/projects/1/live?period=7d',
+    );
   });
 
   it('explains why there is no suggestion (I-05)', async () => {

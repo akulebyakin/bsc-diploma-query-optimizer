@@ -446,15 +446,16 @@ qopt.app-packages=org.springframework.samples.petclinic
 
 | Element | Content (example) | Result of interaction |
 |---|---|---|
-| Title and subtitle | "Problems", "Found in queries collected in the last 24 hours" | - |
-| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status (tabs with counts): Open / No longer found / Won't fix / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
+| Header, one row (D27, ADR 0100) | "Problems", status tabs, search, "Filters", "Explain the top problem" | "Filters" opens Endpoint, Type and Period over the page; Esc or a press outside closes it |
+| Problem queries chart | queries per hour or day | The mouse shows hour or day and value; a click opens Live for the period |
+| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status (tabs with counts): Open / No longer found / Won't fix / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; a filter that is set has a chip with "x" and is counted on the button; "Clear filters" appears when any filter is set |
 | Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%", or "Not measured"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
 | Row | "Visits loaded one pet at a time - 14 repeated queries per request"; the endpoint under the title | Whole row opens SCR-06; the title is the link for keyboard users |
 | Row marked "Won't fix" (ADR 0099) | grey text and bar, no colour of the type | As every row |
 | Rows with one cause | the finding closest to the cause first, the others below it with "Same cause as above" (ADR 0074, 0085) | - |
 | Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
-| Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; filters fold behind "Filters", the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
+| Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; the header stays, the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
 
 Example rows: N+1 "Visits loaded one pet at a time", `OwnerController.processFindForm()`, 1,840 calls, 62%; Full table
 scan "Owners searched without an index", `OwnerRepository.findByLastNameStartingWith()`, 1,840 calls, 31%.
@@ -1200,6 +1201,7 @@ Problems found and changes made:
 | D24 | First-visit tour over the real interface (owner's request, 21 Dec 2026; ADR 0057): highlights each section and ends with how to connect a project; once per user and browser, reopened from the account menu | New users did not know what the five sections hold and did not find the connection steps under "Project settings"; pointing at the real element works on every navigation pattern | A welcome page with text (does not show where things are); a third-party tour library (one more dependency, its own focus handling and styles) |
 | D25 | Verification result in one column: the fix, one large answer, the decision, evidence in tabs (owner's choice of three mockups, 22 Dec 2026; ADR 0069) | The verdict was told three times (tiles and two charts) while the fix and the next step were hard to find | Same two columns with one chart; before and after side by side with the plan |
 | D26 | A selected problem fills the window beside a short list; the headline says in words what happens; one number per problem; SQL and totals closed; the assistant opens with "Ask AI" (owner's choice of two mockups, 25 Dec 2026; ADR 0081) | The owner could not read the 368 px pane: "446 calls", "100% of time" and "48 max" had no meaning on their own | Separate page per problem: no list beside it |
+| D27 | Everything above the problems in one row; Endpoint, Type and Period behind "Filters" beside the search (owner's request, 28 Dec 2026; ADR 0100) | Title, status and filters took three rows before the data, and "Filters" stood alone in the far corner | Filters always visible in a row of their own |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
