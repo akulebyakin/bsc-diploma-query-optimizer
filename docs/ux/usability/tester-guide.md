@@ -8,8 +8,8 @@ taken on petclinic-qopt-demo. -->
 Вы проверяете **Query Optimizer**. Он находит медленные запросы к базе данных в Java-приложении и проверяет,
 помогает ли исправление. Тестовое приложение — **Spring PetClinic**, оно уже подключено к платформе.
 
-> **Задания — в форме: [Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform).**
-> Откройте её сразу и держите рядом. Эта инструкция только о том, как запустить демо и где что находится.
+> **Задания — в [разделе 4](#4-задания), ответы — в форме [Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform).**
+> Откройте форму сразу и держите рядом.
 
 > Мы проверяем интерфейс, а не вас. Если что-то непонятно, это ошибка интерфейса, и именно её мы ищем.
 
