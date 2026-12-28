@@ -288,6 +288,36 @@ const cases: Case[] = [
   { operationId: 'getProblem', path: '/problems/101', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/102', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/999', as: 'developer', status: 404 },
+  {
+    operationId: 'markWontFix',
+    path: '/problems/101/wont-fix',
+    as: 'tech.lead',
+    body: { reason: 'The table is small and does not grow.' },
+    status: 200,
+  },
+  {
+    operationId: 'markWontFix',
+    path: '/problems/101/wont-fix',
+    as: 'developer',
+    body: { reason: 'The table is small and does not grow.' },
+    status: 403,
+  },
+  {
+    operationId: 'markWontFix',
+    path: '/problems/101/wont-fix',
+    as: 'tech.lead',
+    body: { reason: 'short' },
+    status: 422,
+  },
+  {
+    operationId: 'markWontFix',
+    path: '/problems/999/wont-fix',
+    as: 'tech.lead',
+    body: { reason: 'The table is small and does not grow.' },
+    status: 404,
+  },
+  { operationId: 'clearWontFix', path: '/problems/109/wont-fix', as: 'tech.lead', status: 200 },
+  { operationId: 'clearWontFix', path: '/problems/109/wont-fix', as: 'developer', status: 403 },
   // suggestions
   { operationId: 'listSuggestions', path: '/projects/1/suggestions', as: 'developer', status: 200 },
   {

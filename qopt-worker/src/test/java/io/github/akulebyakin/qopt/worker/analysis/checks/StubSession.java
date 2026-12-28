@@ -69,6 +69,16 @@ final class StubSession implements AnalysisDatabase.Session {
     }
 
     @Override
+    public Optional<String> primaryKey(long tableOid) {
+        return Optional.empty();
+    }
+
+    @Override
+    public boolean references(long tableOid, long referencedOid) {
+        return false;
+    }
+
+    @Override
     public List<AnalysisDatabase.IndexEntry> indexCatalog() {
         return indexes;
     }

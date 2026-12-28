@@ -73,9 +73,7 @@ public record CollectorConfig(
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("token must be set");
         }
-        if (appName == null || appName.isBlank()) {
-            appName = "application";
-        }
+        appName = nameOrDefault(appName);
         appPackages = appPackages == null ? List.of() : List.copyOf(appPackages);
         if (queueCapacity < 1 || batchSize < 1) {
             throw new IllegalArgumentException("queueCapacity and batchSize must be positive");
@@ -95,6 +93,11 @@ public record CollectorConfig(
         if (appVersion != null && appVersion.length() > MAX_APP_VERSION) {
             appVersion = appVersion.substring(0, MAX_APP_VERSION);
         }
+    }
+
+    /** The name under which an application appears: statements and mapping report have to agree on it (ADR 0098). */
+    static String nameOrDefault(String appName) {
+        return appName == null || appName.isBlank() ? "application" : appName;
     }
 
     /** Settings with default queue, batch and timeout values. */

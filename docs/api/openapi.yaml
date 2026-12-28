@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.13.0
+  version: 0.14.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -811,7 +811,7 @@ paths:
         - name: status
           in: query
           description: Only problems with this status; ALL turns the filter off
-          schema: { type: string, enum: [OPEN, NOT_DETECTED, ALL], default: OPEN }
+          schema: { type: string, enum: [OPEN, NOT_DETECTED, WONT_FIX, ALL], default: OPEN }
         - name: period
           in: query
           description: Only problems detected within this period before the request
@@ -870,6 +870,68 @@ paths:
               examples:
                 200-full-scan: { $ref: ./examples/getProblem/200-full-scan.json }
                 200-n-plus-one: { $ref: ./examples/getProblem/200-n-plus-one.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /problems/{problemId}/wont-fix:
+    parameters:
+      - name: problemId
+        in: path
+        required: true
+        description: Id of the problem
+        schema: { type: integer, format: int64 }
+    put:
+      tags: [problems]
+      operationId: markWontFix
+      summary: Mark a problem as "Won't fix"
+      description: |
+        The team decided to leave this problem as it is (SCR-06, ADR 0099). It leaves the open problems and keeps the
+        mark after later analyses, until `clearWontFix`. The reason has 10 to 500 characters (V-23); a repeated call
+        replaces it. Other problems of the same query and the suggestions do not change.
+      x-qopt-roles: [TECH_LEAD]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WontFixRequest' }
+            examples:
+              reason: { $ref: ./examples/markWontFix/request-reason.json }
+      responses:
+        '200':
+          description: The marked problem
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
+              examples:
+                200-marked: { $ref: ./examples/markWontFix/200-marked.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [problems]
+      operationId: clearWontFix
+      summary: Take "Won't fix" back
+      description: |
+        The problem is `OPEN` again when the latest analysis found it, otherwise `NOT_DETECTED` (SCR-06). A problem
+        without the mark stays as it is.
+      x-qopt-roles: [TECH_LEAD]
+      responses:
+        '200':
+          description: The problem without the mark
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
+              examples:
+                200-open-again: { $ref: ./examples/clearWontFix/200-open-again.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2509,6 +2571,7 @@ components:
             addMember-422-no-such-account: { $ref: ./examples/addMember/422-no-such-account.json }
             createAgentKey-422-unknown-project: { $ref: ./examples/createAgentKey/422-unknown-project.json }
             decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
+            markWontFix-422-reason-too-short: { $ref: ./examples/markWontFix/422-reason-too-short.json }
             registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
             updateProfile-422-blank-name: { $ref: ./examples/updateProfile/422-blank-name.json }
     MalformedRequest:
@@ -3593,8 +3656,10 @@ components:
           items: { type: integer, format: int32 }
     ProblemStatus:
       type: string
-      description: OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
-      enum: [OPEN, NOT_DETECTED]
+      description: >-
+        OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again; WONT_FIX = the team decided
+        not to fix it (ADR 0099)
+      enum: [OPEN, NOT_DETECTED, WONT_FIX]
     Period:
       type: string
       description: The last 24 hours, 7 days or 30 days before the request
@@ -3749,6 +3814,34 @@ components:
             trace:
               $ref: '#/components/schemas/TraceComparison'
               description: 'Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint'
+            wontFix:
+              $ref: '#/components/schemas/WontFix'
+              description: 'Present only when the status is WONT_FIX'
+    WontFix:
+      type: object
+      description: Why, when and by whom a problem was marked as "Won't fix" (ADR 0099)
+      required: [reason, markedAt]
+      properties:
+        reason:
+          type: string
+          description: 'Reason given by the tech lead'
+        markedAt:
+          type: string
+          format: date-time
+          description: 'Time of the mark'
+        markedBy:
+          type: [string, 'null']
+          description: 'Masked name; null = the account was deleted'
+    WontFixRequest:
+      type: object
+      description: Reason for leaving a problem as it is
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: 'Why the team will not fix it; spaces around it do not count (V-23)'
     RelatedProblem:
       type: object
       description: Another finding of the same query (ADR 0074)

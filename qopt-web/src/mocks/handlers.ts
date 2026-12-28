@@ -49,6 +49,7 @@ import type {
   VerificationPatch,
   VerificationResult,
   VerificationSummary,
+  WontFixRequest,
 } from '@/shared/api/types';
 import type { ProblemBody } from '@/shared/api/errors';
 import {
@@ -617,6 +618,38 @@ function randomKeyBody(): string {
 
 const periodMinutes = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30 } as const;
 
+/** A problem with its suggestions and the findings of its top queries. */
+function toProblemDetail(p: (typeof db.problems)[number]): ProblemDetail {
+  const suggestions = db.suggestions
+    .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
+    .map((s) => toSuggestion(s.id))
+    .filter((s): s is Suggestion => Boolean(s));
+  const topQueries = (p.topQueries ?? []).map(({ perRequest, query, problemId, suggestionId }): TopQuery => {
+    const own = db.problems.find((x) => x.id === problemId);
+    const fix = suggestionId === undefined ? undefined : toSuggestion(suggestionId);
+    return {
+      perRequest,
+      query,
+      ...(own ? { problem: { id: own.id, type: own.type, title: own.title, likelyCause: false } } : {}),
+      ...(fix ? { suggestion: toSummary(fix) } : {}),
+    };
+  });
+  return {
+    ...p,
+    topQueries,
+    facts: p.facts ?? [],
+    leadProblemId: p.id,
+    sameQuery: [],
+    suggestions,
+    activity: activityOf(p.id, p.calls, 24),
+  };
+}
+
+function countOpen(projectId: number, by: 1 | -1) {
+  const project = db.projects.find((x) => x.id === projectId);
+  if (project) project.openProblems += by;
+}
+
 export const handlers = [
   // ---- session ----
   http.get(api('/session'), async () => {
@@ -1076,32 +1109,43 @@ export const handlers = [
       db.problems.find((x) => x.id === Number(params.problemId)),
     );
     if (!p) return problem(404, { code: 'NOT_FOUND' });
-    const suggestions = db.suggestions
-      .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
-      .map((s) => toSuggestion(s.id))
-      .filter((s): s is Suggestion => Boolean(s));
-    const topQueries = (p.topQueries ?? []).map(
-      ({ perRequest, query, problemId, suggestionId }): TopQuery => {
-        const own = db.problems.find((x) => x.id === problemId);
-        const fix = suggestionId === undefined ? undefined : toSuggestion(suggestionId);
-        return {
-          perRequest,
-          query,
-          ...(own ? { problem: { id: own.id, type: own.type, title: own.title, likelyCause: false } } : {}),
-          ...(fix ? { suggestion: toSummary(fix) } : {}),
-        };
-      },
+    return HttpResponse.json(toProblemDetail(p));
+  }),
+  http.put(api('/problems/:problemId/wont-fix'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('TECH_LEAD');
+    if (g.error) return g.error;
+    const p = ofOpenProject(
+      g.user,
+      db.problems.find((x) => x.id === Number(params.problemId)),
     );
-    const detail: ProblemDetail = {
-      ...p,
-      topQueries,
-      facts: p.facts ?? [],
-      leadProblemId: p.id,
-      sameQuery: [],
-      suggestions,
-      activity: activityOf(p.id, p.calls, 24),
-    };
-    return HttpResponse.json(detail);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const reason = ((await request.json()) as WontFixRequest).reason.trim();
+    if (reason.length < 10 || reason.length > 500)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'reason', code: reason.length < 10 ? 'TOO_SHORT' : 'TOO_LONG' }],
+      });
+    if (p.status === 'OPEN') countOpen(p.projectId, -1);
+    p.status = 'WONT_FIX';
+    p.wontFix = { reason, markedAt: new Date().toISOString(), markedBy: g.user.displayName };
+    return HttpResponse.json(toProblemDetail(p));
+  }),
+  http.delete(api('/problems/:problemId/wont-fix'), async ({ params }) => {
+    await latency();
+    const g = requireUser('TECH_LEAD');
+    if (g.error) return g.error;
+    const p = ofOpenProject(
+      g.user,
+      db.problems.find((x) => x.id === Number(params.problemId)),
+    );
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (p.status === 'WONT_FIX') {
+      countOpen(p.projectId, 1);
+      p.status = 'OPEN';
+      delete p.wontFix;
+    }
+    return HttpResponse.json(toProblemDetail(p));
   }),
 
   // ---- suggestions ----

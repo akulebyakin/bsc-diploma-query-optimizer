@@ -28,7 +28,7 @@ least 5 working days before the pre-defense.
 | Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V26 | - |
 | Front-end, adaptive UI (`docs/frontend/`, `docs/adaptive-ui/`) | SPA on the real API, 11 device projects in CI | phone check on a real iPhone and Android |
 | UX (`docs/ux/`) | specification, Figma, session kit | usability sessions (5 participants) → spec 9.7 |
-| Testing (`docs/testing/`) | two cycles, system tests by the owner, 64 defects, report | chartered exploratory session; load rerun; NFR1 measured, not shown to be met |
+| Testing (`docs/testing/`) | two cycles, system tests by the owner, 66 defects, report | chartered exploratory session; load rerun; NFR1 measured, not shown to be met |
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
 | Real-time (`docs/realtime/`) | live ingest over SSE, measured locally and to the browser in production; a real PetClinic on the stand; connection state with collector heartbeat (ADR 0060); Live page with response times per endpoint (ADR 0076), background work by kind (ADR 0086), p95 over time; two `qopt-api` replicas and load measured | - |

@@ -119,6 +119,27 @@ class CatalogChecksIT extends AbstractWorkerIT {
         assertThat(readModelAsOwner().latestMappings(projectId + 1000)).isEmpty();
     }
 
+    /** DEF-66: an older collector reports an application without a name as "unknown", its statements as "application". */
+    @Test
+    void theReportOfAnApplicationWithoutANameBelongsToItsStatements() {
+        long unnamed = fixtures.project("unnamed");
+        long named = fixtures.project("named");
+        for (String[] sender : new String[][] {{"application", "req-a"}, {"unknown", "req-u"}}) {
+            long project = sender[0].equals("application") ? unnamed : named;
+            fixtures.batch(project, SpikeBatches.ofService(sender[0],
+                    SpikeBatches.ownerList(SpikeBatches.start(), sender[1], 1)));
+            adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
+                    + " entity_count, report) VALUES (?, now(), now(), 'unknown', '0.1.0', 0, ?::jsonb)", project, """
+                    {"protocolVersion":1,"appName":"unknown","collectorVersion":"0.1.0","sentAtEpochMillis":0,
+                     "ormVersion":null,"openInView":true,"settings":{},"entities":[],"associations":[]}""");
+        }
+
+        assertThat(readModelAsOwner().latestMappings(unnamed)).containsOnlyKeys("application");
+        assertThat(readModelAsOwner().latestMappings(named)).containsOnlyKeys("unknown");
+        service.analyze(unnamed).orElseThrow();
+        assertThat(readModelAsOwner().problems(unnamed, null, "OPEN_SESSION_IN_VIEW", null)).hasSize(1);
+    }
+
     @Test
     void everyServiceOfAProjectIsCheckedWithItsOwnReportAndStatements() {
         // ADR 0098: both services send GET /owners; Open Session in View is on in petclinic only, visits starts last

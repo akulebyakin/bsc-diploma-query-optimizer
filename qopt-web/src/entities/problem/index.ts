@@ -1,4 +1,12 @@
-export { problemKeys, useEndpoints, useProblem, useProblems, useProblemTypes } from './api/problems';
+export {
+  problemKeys,
+  useClearWontFix,
+  useEndpoints,
+  useMarkWontFix,
+  useProblem,
+  useProblems,
+  useProblemTypes,
+} from './api/problems';
 export {
   applyProblemFilters,
   defaultProblemFilters,

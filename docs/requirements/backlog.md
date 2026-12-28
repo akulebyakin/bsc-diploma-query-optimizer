@@ -67,6 +67,7 @@ M = Must, S = Should, C = Could, W = Won't (this release). Source: Appendix A of
 ## E5 Explore and report
 **US5.1 (Must, KPI4).** As a backend developer, I want a list of detected problems per endpoint with the code location, filterable by type and status, so that I can start the investigation.
 - Given collected data for a project, when I open the problem list and filter by the endpoint GET /orders, then only the problems of this endpoint are shown, each with type, number of calls, share of total time and code location.
+- Given an open problem, when a tech lead marks it as "Won't fix" with a reason, then it is no longer counted as open and later analyses keep the mark, until it is taken back (added 2026-12-28, ADR 0099).
 
 **US5.2 (Must, KPI2, KPI3).** As a tech lead, I want a before and after comparison for each verified recommendation, so that I can decide with evidence whether to apply it.
 - Given a completed verification, when I open the recommendation, then I see the median and p95 durations before and after, the speedup, the 95% confidence interval, the number of runs and the verdict.

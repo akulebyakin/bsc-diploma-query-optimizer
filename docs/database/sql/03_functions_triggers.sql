@@ -162,7 +162,7 @@ CREATE TRIGGER verification_measurement_running BEFORE INSERT ON verification_me
 -- ---------------------------------------------------------------------------------------------
 -- 6. Procedure called at the end of an analysis run (in the same transaction as its results):
 --    problems found by the run are OPEN, earlier problems of the project that the run did not find become
---    NOT_DETECTED (US2.1, US2.2: a problem keeps its id across runs).
+--    NOT_DETECTED (US2.1, US2.2: a problem keeps its id across runs); WONT_FIX stays (V47, ADR 0099).
 -- ---------------------------------------------------------------------------------------------
 CREATE PROCEDURE complete_analysis_run(p_run_id bigint)
     LANGUAGE plpgsql
@@ -177,7 +177,8 @@ BEGIN
     END IF;
 
     UPDATE problem p
-       SET status = 'OPEN', last_detected_at = greatest(p.last_detected_at, v_time)
+       SET status = CASE WHEN p.status = 'WONT_FIX' THEN p.status ELSE 'OPEN' END,
+           last_detected_at = greatest(p.last_detected_at, v_time)
      WHERE p.project_id = v_project
        AND EXISTS (SELECT 1 FROM problem_detection d WHERE d.problem_id = p.id AND d.analysis_run_id = p_run_id);
 
@@ -286,3 +287,10 @@ AS $$
 $$;
 COMMENT ON FUNCTION rebuild_endpoint_hourly(bigint) IS
     'Computes endpoint_hourly of a project again from request_event; for migrations and scripts of the owner only';
+
+-- audit of the mark "Won't fix" (V47, ADR 0099)
+-- only the mark: the status changes of an analysis run are no decision of a person
+CREATE TRIGGER problem_wont_fix_audit AFTER UPDATE ON problem
+    FOR EACH ROW WHEN (OLD.wont_fix_at IS DISTINCT FROM NEW.wont_fix_at
+                       OR OLD.wont_fix_reason IS DISTINCT FROM NEW.wont_fix_reason)
+    EXECUTE FUNCTION trg_audit_row();

@@ -44,7 +44,8 @@ ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.de
 
 INSERT INTO problem_status (code, name, description) VALUES
     ('OPEN',         'Open',         'Found by the latest analysis run'),
-    ('NOT_DETECTED', 'Not detected', 'Not found by the latest analysis run; becomes open again when found')
+    ('NOT_DETECTED', 'Not detected', 'Not found by the latest analysis run; becomes open again when found'),
+    ('WONT_FIX',     'Won''t fix',   'The team decided not to fix it; stays so when found again')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO recommendation_kind (code, name, description) VALUES

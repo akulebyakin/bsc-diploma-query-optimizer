@@ -3,6 +3,12 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.14.0 - 2026-12-28
+### Added
+- `markWontFix` (`PUT /problems/{problemId}/wont-fix`) and `clearWontFix` (`DELETE`, same path); schemas `WontFix`,
+  `WontFixRequest`; `ProblemDetail.wontFix` (ADR 0099). Additive.
+- `ProblemStatus` value `WONT_FIX`, also in the `status` filter of `listProblems` (ADR 0099). Additive.
+
 ## 0.13.0 - 2026-12-28
 ### Added
 - `heldMedianMs` and `heldMaxMs` in `WorkFigures` and `EndpointLoad`: how long a run kept a connection (ADR 0098).

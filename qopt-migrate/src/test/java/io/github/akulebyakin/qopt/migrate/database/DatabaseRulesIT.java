@@ -177,6 +177,36 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
     }
 
     @Test
+    void aProblemMarkedWontFixStaysSoWhetherARunFindsItOrNot() {
+        Ids ids = setUpProject("petclinic");
+        long problem = ids.problem();
+        apiJdbc.update("UPDATE problem SET status = 'WONT_FIX', wont_fix_reason = 'Runs once a year', "
+                + "wont_fix_at = now() WHERE id = ?", problem);
+
+        long found = runDetecting(ids.project(), 1, problem);
+        workerJdbc.update("CALL complete_analysis_run(?)", found);
+        assertThat(status(problem)).isEqualTo("WONT_FIX");
+        assertThat(timestamp("SELECT last_detected_at FROM problem WHERE id = ?", problem))
+                .isEqualTo(timestamp("SELECT finished_at FROM analysis_run WHERE id = ?", found));
+
+        workerJdbc.update("CALL complete_analysis_run(?)", runDetecting(ids.project(), 2));
+        assertThat(status(problem)).isEqualTo("WONT_FIX");
+        // one row for the mark, none for the runs
+        assertThat(adminJdbc.queryForList("SELECT array_to_string(changed_columns, ',') FROM audit_log "
+                + "WHERE table_name = 'problem' AND row_pk = ?", String.class, String.valueOf(problem)))
+                .containsExactly("status,wont_fix_at,wont_fix_reason");
+    }
+
+    @Test
+    void theStatusWontFixAndItsReasonGoTogether() {
+        long problem = setUpProject("petclinic").problem();
+        assertThatThrownBy(() -> apiJdbc.update("UPDATE problem SET status = 'WONT_FIX' WHERE id = ?", problem))
+                .hasMessageContaining("problem_wont_fix_ck");
+        assertThatThrownBy(() -> apiJdbc.update("UPDATE problem SET wont_fix_reason = 'No status' WHERE id = ?",
+                problem)).hasMessageContaining("problem_wont_fix_ck");
+    }
+
+    @Test
     void completeAnalysisRunLeavesOtherProjectsAlone() {
         Ids ids = setUpProject("petclinic");
         insertProject("other");

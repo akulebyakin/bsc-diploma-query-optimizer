@@ -25,6 +25,7 @@ export const V = {
   V20: 'Enter the token.',
   V21: 'GitHub refuses this token. It needs write access to Actions, Contents and Pull requests.',
   V22: 'Enter labels of letters, digits, "-", "_" and ".", separated by commas.',
+  V23: 'Write why the team will not fix it (at least 10 characters).',
 } as const;
 
 export const ERR = {
@@ -99,6 +100,8 @@ export const S = {
   S08: 'Copy added. Suggestions can be verified now.',
   S09: 'Copy deleted.',
   S10: 'Repository connected.',
+  S11: 'Marked as "Won\'t fix". New analyses keep the mark.',
+  S12: 'Mark removed.',
 } as const;
 
 export const E = {
@@ -147,6 +150,11 @@ export const C = {
   C07: {
     text: 'Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub.',
     confirm: 'Disconnect',
+    cancel: 'Cancel',
+  },
+  C08: {
+    text: 'The mark "Won\'t fix" and its reason are removed.',
+    confirm: 'Reopen',
     cancel: 'Cancel',
   },
 } as const;

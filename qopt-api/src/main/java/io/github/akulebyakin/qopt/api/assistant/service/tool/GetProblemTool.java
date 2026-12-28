@@ -35,7 +35,8 @@ public class GetProblemTool implements AssistantTool {
                 "Get one problem of this project with its evidence: the SQL statement with placeholders, the place "
                         + "in code, N+1 or full-scan numbers, why no index was proposed, the facts of the other checks, and its "
                         + "suggestions with "
-                        + "their latest verification verdict. Omit problemId for the problem this conversation is "
+                        + "their latest verification verdict; status WONT_FIX = the team decided not to fix it, with "
+                        + "wontFixReason. Omit problemId for the problem this conversation is "
                         + "about.",
                 """
                 {"type":"object","properties":{
@@ -61,6 +62,9 @@ public class GetProblemTool implements AssistantTool {
         data.put("problemId", p.summary().id());
         data.put("type", p.summary().type().name());
         data.put("status", p.summary().status().name());
+        if (p.wontFix() != null) {
+            data.put("wontFixReason", p.wontFix().reason());
+        }
         data.put("title", p.summary().title());
         data.put("endpoint", p.summary().endpoint());
         data.put("callPath", p.callPath());

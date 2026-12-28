@@ -19,7 +19,9 @@ import io.github.akulebyakin.qopt.api.problem.persistence.ProblemSort;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProjectFacts;
 import io.github.akulebyakin.qopt.api.problem.persistence.RequestSample;
 import io.github.akulebyakin.qopt.api.problem.persistence.TopStatementRow;
+import io.github.akulebyakin.qopt.api.problem.persistence.WontFixRows;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 
 import org.springframework.data.domain.Page;
@@ -30,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
  * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
  * the page, the count and, when the page has problems of the check catalog, their numbers; the detail sends the
- * row, the trace measures (ADR 0065) and, for N+1, the sample request;
+ * row, the trace measures (ADR 0065), the mark "Won't fix" of a problem that has it (ADR 0099) and, for N+1, the sample request;
  * for a chatty request, the findings of its most repeated queries (ADR 0081).
  */
 @Service
@@ -42,10 +44,12 @@ public class ProblemService {
     private static final double NANOS_PER_MILLI = 1_000_000d;
 
     private final ProblemRepository problems;
+    private final WontFixRows wontFix;
     private final Clock clock;
 
-    public ProblemService(ProblemRepository problems, Clock clock) {
+    public ProblemService(ProblemRepository problems, WontFixRows wontFix, Clock clock) {
         this.problems = problems;
+        this.wontFix = wontFix;
         this.clock = clock;
     }
 
@@ -87,8 +91,7 @@ public class ProblemService {
      */
     @Transactional(readOnly = true)
     public ProblemDetails getProblem(long problemId) {
-        ProblemRow row = problems.findRow(problemId)
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "problem " + problemId + " does not exist"));
+        ProblemRow row = row(problemId);
         ProblemListView view = row.problem();
         // the detail has no period: its activity is the last 24 hours (ADR 0062)
         ActivityWindow window = ActivityWindow.of(null, clock.instant());
@@ -122,7 +125,27 @@ public class ProblemService {
                 .toList());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
                 ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace,
-                sameQuery(view), topQueries);
+                sameQuery(view), topQueries,
+                view.getStatus() == ProblemStatus.WONT_FIX ? wontFixOf(problemId) : null);
+    }
+
+    private ProblemDetails.WontFix wontFixOf(long problemId) {
+        return wontFix.find(problemId).map(m -> new ProblemDetails.WontFix(m.reason(), m.markedAt(), m.markedBy()))
+                .orElse(null);
+    }
+
+    /**
+     * Checks that a problem exists as {@link #getProblem} shows it.
+     *
+     * @throws ApiException {@code NOT_FOUND} when it does not
+     */
+    void requireProblem(long problemId) {
+        row(problemId);
+    }
+
+    private ProblemRow row(long problemId) {
+        return problems.findRow(problemId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "problem " + problemId + " does not exist"));
     }
 
     /** The most repeated queries of a chatty request with their own findings (ADR 0081): at most two statements. */

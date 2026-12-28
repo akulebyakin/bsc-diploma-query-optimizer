@@ -22,7 +22,7 @@ Computed by `scripts/testing/qa-metrics.py report` into [`metrics/summary.json`]
 |---|---|
 | Pass rate | passed / executed; executed = run and not skipped; for the API collection one assertion is one check |
 | Execution share of the catalogue | (PASS + FAIL + BLOCKED) / cases |
-| Defect density | product defects / KLOC; KLOC = non-blank lines of `src/main/java` of the reactor modules plus `qopt-web/src` without tests, mocks and generated files (64,829 lines on 2026-12-28: Java 46,814, SPA 18,015) |
+| Defect density | product defects / KLOC; KLOC = non-blank lines of `src/main/java` of the reactor modules plus `qopt-web/src` without tests, mocks and generated files (64,847 lines on 2026-12-28: Java 46,832, SPA 18,015) |
 | Leakage past the pre-merge suite | product defects with stage `post-merge` or `system` / all product defects |
 | Line coverage | covered lines / lines (JaCoCo aggregate; V8 for the SPA) |
 | Mutation score | killed (incl. timed out) / generated mutations; strength = killed / mutations with coverage |
@@ -66,20 +66,20 @@ All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check
 ## 5. Defects and leakage
 | | Cycles 0-2 (2026-12-03) | With the system tests (2026-12-28) |
 |---|---|---|
-| Defects | 26 | 64 |
-| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 55 / 4 / 4 / 1 |
-| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 23 / 37 / 3 |
-| Closed / open | 22 / 4 | 60 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
-| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.85 (64.8 KLOC) |
-| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 87.3 % (48 of 55) |
+| Defects | 26 | 66 |
+| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 57 / 4 / 4 / 1 |
+| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 25 / 37 / 3 |
+| Closed / open | 22 / 4 | 62 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
+| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.88 (64.8 KLOC) |
+| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 87.7 % (50 of 57) |
 
-The 38 new defects come from two manual tests, of 2026-12-25 and 2026-12-27.
+38 of the 40 new defects come from two manual tests, of 2026-12-25 and 2026-12-27, two from repeating Experiment 1.
 
 | Metric | Value |
 |---|---|
-| Found after the pre-merge suite | DEF-01-07 and DEF-27-64 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough |
+| Found after the pre-merge suite | DEF-01-07 and DEF-27-64 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough, DEF-65, DEF-66 by Experiment 1 |
 | Retest of E2E-1..7 | 7 of 7 passed (Newman, UI retest, automated tests) |
-| Closed | 93.8 % |
+| Closed | 93.9 % |
 
 ![Defects](metrics/defects.svg)
 
