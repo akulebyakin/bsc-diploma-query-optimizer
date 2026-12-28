@@ -159,6 +159,11 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getRepository` | `GET /projects/{projectId}/repository` | - | yes | yes | yes | yes |
 | `connectRepository` | `PUT /projects/{projectId}/repository` | - | yes | yes | yes | yes |
 | `disconnectRepository` | `DELETE /projects/{projectId}/repository` | - | yes | yes | yes | yes |
+| `registerGitHubApp` | `POST /projects/{projectId}/repository/github-app` | - | - | - | - | yes |
+| `signInToGitHub` | `POST /projects/{projectId}/repository/github-sign-in` | - | yes | yes | yes | yes |
+| `listRepositoryChoices` | `GET /projects/{projectId}/repository/choices` | - | yes | yes | yes | yes |
+| `addWorkflow` | `POST /projects/{projectId}/repository/workflow` | - | yes | yes | yes | yes |
+| `returnFromGitHub` | `GET /github/callback` | - | yes | yes | yes | yes |
 | `getVerificationOptions` | `GET /suggestions/{suggestionId}/verification-options` | - | yes | yes | yes | yes |
 | `listScenarios` | `GET /suggestions/{suggestionId}/scenarios` | - | yes | yes | yes | yes |
 | `createScenario` | `POST /suggestions/{suggestionId}/scenarios` | - | yes | yes | yes | - |

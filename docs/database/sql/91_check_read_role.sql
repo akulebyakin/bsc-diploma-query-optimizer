@@ -21,6 +21,7 @@ BEGIN
         ('read project token digests',  'SELECT token_sha256 FROM project'),
         ('read assistant model keys',   'SELECT api_key_encrypted FROM assistant_model_setting'),
         ('read GitHub tokens',          'SELECT token_encrypted FROM repository_connection'),
+        ('read the GitHub App key',     'SELECT private_key_encrypted FROM github_app'),
         ('read replaced key digests',   'SELECT previous_token_sha256 FROM collector_contact'),
         ('read agent key digests',      'SELECT key_sha256 FROM agent_key'),
         ('insert a project',            $q$INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))$q$),

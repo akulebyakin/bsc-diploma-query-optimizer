@@ -8,5 +8,7 @@ public record ProjectRepositoryInfo(
         @Schema(types = {"string", "null"}, description = "owner/name; null when not connected") String repository,
         @Schema(types = {"string", "null"}) String baseBranch,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean workflowFound,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canBeConnected) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean canBeConnected,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean appRegistered,
+        @Schema(types = {"string", "null"}, format = "uri") String workflowPullRequestUrl) {
 }

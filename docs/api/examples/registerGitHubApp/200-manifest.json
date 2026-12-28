@@ -1,0 +1,7 @@
+{
+  "summary" : "The browser posts it to GitHub",
+  "value" : {
+    "url" : "http://127.0.0.1:34635/settings/apps/new?state=d3c08990-445f-4003-95c2-81f788a56959",
+    "manifest" : "{\"callback_urls\":[\"http://localhost/api/v1/github/callback\"],\"redirect_url\":\"http://localhost/api/v1/github/callback\",\"description\":\"Opens pull requests with the fixes of a Query Optimizer fix plan. Never merges.\",\"name\":\"Query Optimizer 00541d\",\"public\":false,\"default_permissions\":{\"actions\":\"write\",\"pull_requests\":\"write\",\"metadata\":\"read\",\"workflows\":\"write\",\"contents\":\"write\"},\"request_oauth_on_install\":true,\"url\":\"http://localhost\"}"
+  }
+}

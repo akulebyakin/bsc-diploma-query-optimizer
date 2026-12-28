@@ -1,0 +1,4 @@
+# returnFromGitHub answers only with a redirect (ADR 0102).
+openapi.yaml:
+  operation-2xx-response:
+    - '#/paths/~1github~1callback/get/responses'

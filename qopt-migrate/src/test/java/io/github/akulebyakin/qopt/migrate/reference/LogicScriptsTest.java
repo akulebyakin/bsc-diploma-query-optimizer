@@ -150,8 +150,8 @@ class LogicScriptsTest {
      * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
      * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
      * (request times, ADR 0076), V37 (uploaded copies, ADR 0078), V38 (background runs, ADR 0086), V41 (fix plan,
-     * ADR 0091), V42 (pull requests, ADR 0092), V43 (versions, ADR 0093) and V47 (won't fix, ADR 0099), in this
-     * order.
+     * ADR 0091), V42 (pull requests, ADR 0092), V43 (versions, ADR 0093), V47 (won't fix, ADR 0099) and V48
+     * (GitHub App, ADR 0102), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -173,7 +173,8 @@ class LogicScriptsTest {
                 parts("V41__fix_plan.sql").grants(),
                 parts("V42__pull_requests.sql").grants(),
                 parts("V43__application_versions.sql").grants(),
-                parts("V47__wont_fix.sql").grants());
+                parts("V47__wont_fix.sql").grants(),
+                parts("V48__github_app.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

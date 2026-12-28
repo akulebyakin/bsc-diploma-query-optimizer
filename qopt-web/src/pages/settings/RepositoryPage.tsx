@@ -1,11 +1,17 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
+  useAddWorkflow,
   useConnectRepository,
   useDisconnectRepository,
+  useGitHubSignIn,
   useProject,
   useProjectId,
+  useRegisterGitHubApp,
   useRepository,
+  useRepositoryChoices,
 } from '@/entities/project';
+import { useCurrentUser } from '@/entities/session';
 import { isApiError, type ProjectRepository } from '@/shared/api';
 import { C, ERR, PR, S, V } from '@/shared/config/messages';
 import { useDelayedFlag } from '@/shared/lib/hooks';
@@ -14,39 +20,46 @@ import {
   Button,
   ButtonLink,
   Card,
-  CodeBlock,
   ConfirmDialog,
   InlineError,
   PageHeader,
+  SegmentedControl,
+  SelectField,
   SkeletonBlock,
   TextField,
   toast,
 } from '@/shared/ui';
 import { SettingsTabs } from './SettingsTabs';
-import workflow from './qopt-fix.yml?raw';
 import styles from './RepositoryPage.module.css';
 
-const FILE = '.github/workflows/qopt-fix.yml';
+const TITLE = 'GitHub repository (beta)';
 const GITHUB_RUNNER = 'ubuntu-latest';
+const OWN_RUNNER = 'self-hosted';
 /** One label of a runner; GitHub allows letters, digits, "-", "_" and ".". */
 const LABEL = /^[A-Za-z0-9][\w.-]*$/;
 const REPOSITORY = /^[A-Za-z0-9-]+\/(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 /** GitHub fills the form in from these parameters. */
 const NEW_TOKEN =
-  'https://github.com/settings/personal-access-tokens/new?name=qopt&actions=write&contents=write&pull_requests=write';
+  'https://github.com/settings/personal-access-tokens/new?name=qopt&actions=write&contents=write&pull_requests=write&workflows=write';
 
-/** `runs-on` of the workflow: one label, or a list for an own runner; null when a label is not valid. */
-function runsOn(runner: string): string | null {
-  const labels = runner
-    .split(',')
-    .map((label) => label.trim())
-    .filter(Boolean);
-  if (!labels.length) return GITHUB_RUNNER;
-  if (!labels.every((label) => LABEL.test(label))) return null;
-  return labels.length === 1 ? labels.join() : `[${labels.join(', ')}]`;
+interface Failure {
+  repository?: string;
+  token?: string;
+  form?: string;
 }
 
-/** SCR-20 Project settings > GitHub: the repository for "Create pull request" in the fix plan (ADR 0092). */
+function failure(error: unknown, refused?: string): Failure {
+  if (!isApiError(error)) return { form: ERR.ERR19('not available') };
+  const fields = error.problem.fieldErrors?.map((f) => f.field) ?? [];
+  if (fields.includes('repository')) return { repository: V.V19 };
+  if (fields.includes('token')) return { token: V.V21 };
+  if (error.problem.code === 'GITHUB_UNAVAILABLE') return { form: PR.FAILURE.GITHUB_UNAVAILABLE };
+  if (error.status === 403) return { form: ERR.ERR17 };
+  if (error.status === 422 && refused) return { form: refused };
+  return { form: error.status === 0 ? ERR.ERR13 : ERR.ERR19(error.problem.reference ?? 'not available') };
+}
+
+/** SCR-20 Project settings > GitHub: the repository for "Create pull request" in the fix plan (ADR 0092, ADR 0102). */
 export function RepositoryPage() {
   const projectId = useProjectId();
   const repository = useRepository(projectId);
@@ -71,11 +84,11 @@ export function RepositoryPage() {
         ) : data.repository ? (
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
         ) : !canManage ? (
-          <Card title="GitHub repository (beta)">
+          <Card title={TITLE}>
             <p>{PR.ASK_OWNER}</p>
           </Card>
         ) : data.canBeConnected ? (
-          <Connect projectId={projectId} />
+          <Connect projectId={projectId} appRegistered={data.appRegistered} />
         ) : (
           <Banner tone="info">{PR.NO_SECRET}</Banner>
         )}
@@ -84,79 +97,182 @@ export function RepositoryPage() {
   );
 }
 
-function Connect({ projectId }: { projectId: number }) {
+function Connect({ projectId, appRegistered }: { projectId: number; appRegistered: boolean }) {
+  const isAdmin = useCurrentUser()?.roles.includes('ADMINISTRATOR') ?? false;
+  const notFinished = useSearchParams()[0].get('github') === 'failed';
+  const [withToken, setWithToken] = useState(false);
+  const register = useRegisterGitHubApp(projectId);
+  const byToken = !appRegistered && (!isAdmin || withToken);
+  const createApp = (label: string, variant: 'primary' | 'secondary') => (
+    <Button variant={variant} loading={register.isPending} onClick={() => register.mutate()}>
+      {label}
+    </Button>
+  );
+  return (
+    <Card title={TITLE} info={appRegistered || byToken ? PR.ABOUT : `${PR.ABOUT} ${PR.APP_HINT}`}>
+      <div className={styles.form}>
+        {register.isError ? <Banner tone="error">{failure(register.error).form}</Banner> : null}
+        {notFinished ? (
+          <Banner
+            tone="error"
+            action={isAdmin && appRegistered ? createApp('New GitHub App', 'secondary') : undefined}
+          >
+            {PR.NOT_FINISHED}
+          </Banner>
+        ) : null}
+        {appRegistered ? (
+          <Choose projectId={projectId} />
+        ) : byToken ? (
+          <TokenForm projectId={projectId} />
+        ) : (
+          <div className={styles.actions}>
+            {createApp('Connect GitHub', 'primary')}
+            <Button variant="ghost" onClick={() => setWithToken(true)}>
+              Use a token
+            </Button>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Sign-in at GitHub, then one of the repositories of the GitHub App. */
+function Choose({ projectId }: { projectId: number }) {
+  const choices = useRepositoryChoices(projectId, true);
+  const signIn = useGitHubSignIn(projectId);
+  const connect = useConnectRepository(projectId);
+  const [chosen, setChosen] = useState('');
+  const [errors, setErrors] = useState<Failure>({});
+  if (choices.isError)
+    return (
+      <InlineError noun="repositories" onRetry={() => void choices.refetch()} retrying={choices.isFetching} />
+    );
+  if (!choices.data) return <SkeletonBlock lines={2} label="Loading repositories" />;
+  const { signedIn, repositories, installationUrl } = choices.data;
+  if (!signedIn)
+    return (
+      <>
+        {signIn.isError ? <Banner tone="error">{failure(signIn.error).form}</Banner> : null}
+        <div className={styles.actions}>
+          <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate()}>
+            Connect GitHub
+          </Button>
+        </div>
+      </>
+    );
+  const repository = chosen || (repositories.length === 1 ? (repositories[0]?.repository ?? '') : '');
+  return (
+    <form
+      className={styles.form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setErrors(repository ? {} : { repository: V.V24 });
+        if (!repository) return;
+        connect.mutate(
+          { repository },
+          {
+            onSuccess: () => toast.success(S.S10),
+            onError: (error) => {
+              const failed = failure(error);
+              // GitHub does not know this person any more: back to the sign-in
+              if (failed.token) void choices.refetch();
+              setErrors(failed.token ? { form: PR.NOT_FINISHED } : failed);
+            },
+          },
+        );
+      }}
+    >
+      {errors.form ? <Banner tone="error">{errors.form}</Banner> : null}
+      <SelectField
+        label="Repository"
+        hint={PR.CHOICE_HINT}
+        placeholder={repositories.length ? 'Choose' : 'None yet'}
+        options={repositories.map((r) => ({
+          value: r.repository,
+          label: r.privateRepository ? `${r.repository} (private)` : r.repository,
+        }))}
+        value={repository}
+        error={errors.repository}
+        onChange={(e) => setChosen(e.target.value)}
+      />
+      <div className={styles.actions}>
+        <Button variant="primary" type="submit" loading={connect.isPending}>
+          Connect
+        </Button>
+        {installationUrl ? (
+          <a href={installationUrl} target="_blank" rel="noreferrer">
+            Add repositories
+          </a>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** For a platform without a GitHub App. */
+function TokenForm({ projectId }: { projectId: number }) {
   const connect = useConnectRepository(projectId);
   const [name, setName] = useState('');
   const [token, setToken] = useState('');
-  const [errors, setErrors] = useState<{ repository?: string; token?: string; form?: string }>({});
-
-  const failed = (error: unknown) => {
-    if (!isApiError(error)) return { form: ERR.ERR19('not available') };
-    const fields = error.problem.fieldErrors?.map((f) => f.field) ?? [];
-    if (fields.includes('repository')) return { repository: V.V19 };
-    if (fields.includes('token')) return { token: V.V21 };
-    if (error.problem.code === 'GITHUB_UNAVAILABLE') return { form: PR.FAILURE.GITHUB_UNAVAILABLE };
-    if (error.status === 403) return { form: ERR.ERR17 };
-    return { form: error.status === 0 ? ERR.ERR13 : ERR.ERR19(error.problem.reference ?? 'not available') };
-  };
+  const [errors, setErrors] = useState<Failure>({});
 
   return (
-    <Card title="GitHub repository (beta)" info={PR.ABOUT}>
-      <form
-        className={styles.form}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          const repository = name
-            .trim()
-            .replace(/^https:\/\/github\.com\//, '')
-            .replace(/(\.git)?\/?$/, '');
-          const found = {
-            ...(REPOSITORY.test(repository) ? {} : { repository: V.V18 }),
-            ...(/^\w+$/.test(token.trim()) ? {} : { token: V.V20 }),
-          };
-          setErrors(found);
-          if (Object.keys(found).length) return;
-          connect.mutate(
-            { repository, token: token.trim() },
-            { onSuccess: () => toast.success(S.S10), onError: (error) => setErrors(failed(error)) },
-          );
-        }}
-      >
-        {errors.form ? <Banner tone="error">{errors.form}</Banner> : null}
-        <TextField
-          label="Repository"
-          placeholder="owner/name"
-          autoComplete="off"
-          value={name}
-          error={errors.repository}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField
-          label="Token"
-          type="password"
-          autoComplete="off"
-          hint={PR.TOKEN_HINT}
-          value={token}
-          error={errors.token}
-          onChange={(e) => setToken(e.target.value)}
-        />
-        <div className={styles.actions}>
-          <Button variant="primary" type="submit" loading={connect.isPending}>
-            Connect
-          </Button>
-          <a href={NEW_TOKEN} target="_blank" rel="noreferrer">
-            Create a token
-          </a>
-        </div>
-      </form>
-    </Card>
+    <form
+      className={styles.form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const repository = name
+          .trim()
+          .replace(/^https:\/\/github\.com\//, '')
+          .replace(/(\.git)?\/?$/, '');
+        const found = {
+          ...(REPOSITORY.test(repository) ? {} : { repository: V.V18 }),
+          ...(/^\w+$/.test(token.trim()) ? {} : { token: V.V20 }),
+        };
+        setErrors(found);
+        if (Object.keys(found).length) return;
+        connect.mutate(
+          { repository, token: token.trim() },
+          { onSuccess: () => toast.success(S.S10), onError: (error) => setErrors(failure(error)) },
+        );
+      }}
+    >
+      {errors.form ? <Banner tone="error">{errors.form}</Banner> : null}
+      <TextField
+        label="Repository"
+        placeholder="owner/name"
+        autoComplete="off"
+        value={name}
+        error={errors.repository}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <TextField
+        label="Token"
+        type="password"
+        autoComplete="off"
+        hint={PR.TOKEN_HINT}
+        value={token}
+        error={errors.token}
+        onChange={(e) => setToken(e.target.value)}
+      />
+      <div className={styles.actions}>
+        <Button variant="primary" type="submit" loading={connect.isPending}>
+          Connect
+        </Button>
+        <a href={NEW_TOKEN} target="_blank" rel="noreferrer">
+          Create a token
+        </a>
+      </div>
+    </form>
   );
 }
 
 function Connected({
   projectId,
-  repository: { baseBranch, workflowFound },
+  repository: { baseBranch, workflowFound, workflowPullRequestUrl },
   name,
   canManage,
 }: {
@@ -166,13 +282,12 @@ function Connected({
   canManage: boolean;
 }) {
   const [asking, setAsking] = useState(false);
-  const [runner, setRunner] = useState(GITHUB_RUNNER);
-  const runs = runsOn(runner);
+  const [changing, setChanging] = useState(false);
   const disconnect = useDisconnectRepository(projectId);
   const github = `https://github.com/${name}`;
   return (
     <>
-      <Card title="GitHub repository (beta)" info={PR.ABOUT}>
+      <Card title={TITLE} info={PR.ABOUT}>
         <div className={styles.connected}>
           <p>
             <a href={github} target="_blank" rel="noreferrer">
@@ -180,38 +295,19 @@ function Connected({
             </a>
             , pull requests go to <code>{baseBranch}</code>
           </p>
-          {canManage ? <Button onClick={() => setAsking(true)}>Disconnect</Button> : null}
+          {canManage ? (
+            <div className={styles.actions}>
+              {workflowFound && !workflowPullRequestUrl && !changing ? (
+                <Button onClick={() => setChanging(true)}>Change runner</Button>
+              ) : null}
+              <Button onClick={() => setAsking(true)}>Disconnect</Button>
+            </div>
+          ) : null}
         </div>
       </Card>
-      {workflowFound ? null : (
-        <Card title="Add the workflow" info={PR.WORKFLOW_HINT}>
-          <ol className={styles.steps}>
-            <li>
-              Add this file to <code>{baseBranch}</code>.
-            </li>
-            <li>
-              Add the secret <code>ANTHROPIC_API_KEY</code> or <code>CLAUDE_CODE_OAUTH_TOKEN</code>.
-            </li>
-          </ol>
-          <div className={styles.form}>
-            <TextField
-              label="Runner"
-              autoComplete="off"
-              hint={PR.RUNNER_HINT}
-              value={runner}
-              error={runs === null ? V.V22 : undefined}
-              onChange={(e) => setRunner(e.target.value)}
-            />
-          </div>
+      {workflowPullRequestUrl && !changing ? (
+        <Card title="Finish in GitHub" info={PR.WORKFLOW_HINT}>
           <div className={styles.actions}>
-            <ButtonLink
-              to={`${github}/new/${baseBranch}?filename=${FILE}`}
-              target="_blank"
-              rel="noreferrer"
-              icon="external-link"
-            >
-              Add file
-            </ButtonLink>
             <ButtonLink
               to={`${github}/settings/secrets/actions/new`}
               target="_blank"
@@ -220,12 +316,32 @@ function Connected({
             >
               Add secret
             </ButtonLink>
+            <ButtonLink
+              to={workflowPullRequestUrl}
+              target="_blank"
+              rel="noreferrer"
+              icon="external-link"
+              variant="primary"
+            >
+              Merge pull request
+            </ButtonLink>
+            {canManage ? (
+              <Button variant="ghost" onClick={() => setChanging(true)}>
+                Change runner
+              </Button>
+            ) : null}
           </div>
-          <CodeBlock
-            label={FILE}
-            code={workflow.replace(`runs-on: ${GITHUB_RUNNER}`, `runs-on: ${runs ?? GITHUB_RUNNER}`)}
-          />
         </Card>
+      ) : workflowFound && !changing ? null : canManage ? (
+        <Workflow
+          projectId={projectId}
+          github={github}
+          title={workflowFound ? 'Change runner' : 'Add the workflow'}
+          onCancel={changing ? () => setChanging(false) : undefined}
+          onDone={() => setChanging(false)}
+        />
+      ) : (
+        <Banner tone="info">{PR.WORKFLOW_ASK_OWNER}</Banner>
       )}
       <ConfirmDialog
         open={asking}
@@ -239,5 +355,83 @@ function Connected({
         onConfirm={() => disconnect.mutate(undefined, { onSettled: () => setAsking(false) })}
       />
     </>
+  );
+}
+
+/** The pull request with the workflow for the chosen runner; a person merges it. */
+function Workflow({
+  projectId,
+  github,
+  title,
+  onCancel,
+  onDone,
+}: {
+  projectId: number;
+  github: string;
+  title: string;
+  onCancel: (() => void) | undefined;
+  onDone: () => void;
+}) {
+  const add = useAddWorkflow(projectId);
+  const [runner, setRunner] = useState<'github' | 'own'>('github');
+  const [labels, setLabels] = useState(OWN_RUNNER);
+  const [error, setError] = useState<string>();
+  const own = runner === 'own';
+  return (
+    <Card title={title} info={PR.WORKFLOW_HINT}>
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const runnerLabels = own
+            ? labels
+                .split(',')
+                .map((label) => label.trim())
+                .filter(Boolean)
+            : [GITHUB_RUNNER];
+          const valid = runnerLabels.length > 0 && runnerLabels.every((label) => LABEL.test(label));
+          setError(valid ? undefined : V.V22);
+          if (valid) add.mutate({ runnerLabels }, { onSuccess: onDone });
+        }}
+      >
+        {add.isError ? <Banner tone="error">{failure(add.error, PR.WORKFLOW_REFUSED).form}</Banner> : null}
+        <SegmentedControl
+          legend="Runner"
+          name="runner"
+          value={runner}
+          options={[
+            { value: 'github', label: 'GitHub' },
+            { value: 'own', label: 'Own runner' },
+          ]}
+          onChange={setRunner}
+        />
+        {own ? (
+          <TextField
+            label="Labels"
+            autoComplete="off"
+            hint={PR.RUNNER_HINT}
+            value={labels}
+            error={error}
+            onChange={(e) => setLabels(e.target.value)}
+          />
+        ) : null}
+        <div className={styles.actions}>
+          <Button variant="primary" type="submit" loading={add.isPending}>
+            Create pull request
+          </Button>
+          {onCancel ? (
+            <Button variant="ghost" onClick={onCancel}>
+              Cancel
+            </Button>
+          ) : null}
+          {own ? (
+            <a href={`${github}/settings/actions/runners/new`} target="_blank" rel="noreferrer">
+              Add a runner
+            </a>
+          ) : null}
+        </div>
+      </form>
+    </Card>
   );
 }

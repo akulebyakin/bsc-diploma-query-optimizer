@@ -140,6 +140,7 @@ describe('FixPlanPage (SCR-19, ADR 0091)', () => {
         baseBranch: 'main',
         workflowFound: true,
         canBeConnected: true,
+        appRegistered: false,
       };
     };
     const pullRequest = (change: Partial<PullRequest>) => {

@@ -26,28 +26,48 @@ public class PullRequestRows {
     public Optional<RepositoryConnection> connection(long projectId) {
         return jdbc.sql("SELECT * FROM repository_connection WHERE project_id = :project").param("project", projectId)
                 .query((rs, n) -> new RepositoryConnection(rs.getLong("project_id"), rs.getString("repository"),
-                        rs.getString("base_branch"), rs.getBytes("token_encrypted"), rs.getBoolean("workflow_found"),
+                        rs.getString("base_branch"), rs.getBytes("token_encrypted"),
+                        rs.getObject("installation_id", Long.class), rs.getBoolean("workflow_found"),
+                        rs.getObject("workflow_pull_number", Integer.class), rs.getString("workflow_pull_url"),
                         rs.getTimestamp("connected_at").toInstant())).optional();
     }
 
-    /** Connects the project, or replaces its repository and token; {@code connected_at} is the database clock. */
+    /** Connects the project, or replaces its repository and access; {@code connected_at} is the database clock. */
     public void connect(RepositoryConnection connection, Long userId) {
         jdbc.sql("""
                 INSERT INTO repository_connection (project_id, repository, base_branch, token_encrypted,
-                                                   workflow_found, connected_by_user_id)
-                VALUES (:project, :repository, :base, :token, :workflow, :user)
+                                                   installation_id, workflow_found, connected_by_user_id)
+                VALUES (:project, :repository, :base, :token, :installation, :workflow, :user)
                 ON CONFLICT (project_id) DO UPDATE SET repository = EXCLUDED.repository,
                     base_branch = EXCLUDED.base_branch, token_encrypted = EXCLUDED.token_encrypted,
-                    workflow_found = EXCLUDED.workflow_found, connected_by_user_id = EXCLUDED.connected_by_user_id,
+                    installation_id = EXCLUDED.installation_id, workflow_found = EXCLUDED.workflow_found,
+                    workflow_pull_number = NULL, workflow_pull_url = NULL,
+                    connected_by_user_id = EXCLUDED.connected_by_user_id,
                     connected_at = now()""")
                 .param("project", connection.projectId()).param("repository", connection.repository())
                 .param("base", connection.baseBranch()).param("token", connection.tokenEncrypted(), Types.BINARY)
+                .param("installation", connection.installationId(), Types.BIGINT)
                 .param("workflow", connection.workflowFound()).param("user", userId, Types.BIGINT).update();
     }
 
     public void workflowFound(long projectId) {
         jdbc.sql("UPDATE repository_connection SET workflow_found = true WHERE project_id = :project")
                 .param("project", projectId).update();
+    }
+
+    /** Remembers the pull request that adds the workflow; until it is merged the workflow counts as missing. */
+    public void workflowPull(long projectId, int number, String url) {
+        jdbc.sql("""
+                UPDATE repository_connection SET workflow_pull_number = :number, workflow_pull_url = :url
+                 WHERE project_id = :project""")
+                .param("number", number).param("url", url).param("project", projectId).update();
+    }
+
+    /** The pull request with the workflow was merged or closed. */
+    public void workflowPullEnded(long projectId) {
+        jdbc.sql("""
+                UPDATE repository_connection SET workflow_pull_number = NULL, workflow_pull_url = NULL
+                 WHERE project_id = :project""").param("project", projectId).update();
     }
 
     public void disconnect(long projectId) {

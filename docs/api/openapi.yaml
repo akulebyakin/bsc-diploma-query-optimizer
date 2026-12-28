@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.15.0
+  version: 0.16.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -1217,13 +1217,13 @@ paths:
       operationId: connectRepository
       summary: Connect a GitHub repository
       description: |
-        Owner of the project or ADMINISTRATOR. GitHub is asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the
-        token or the token may not write, on `repository` when the token does not see the repository. The token is stored
-        encrypted and never returned. Replaces an earlier repository.
+        Owner of the project or ADMINISTRATOR. Without `token` the GitHub App is used, after `signInToGitHub`. GitHub is
+        asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the token, on `repository` when the repository is not
+        found or not writable. A token is stored encrypted and never returned. Replaces an earlier repository.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       requestBody:
         required: true
-        description: The repository and a token for it
+        description: The repository, and a token for it when the GitHub App is not used
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ConnectRepositoryRequest' }
@@ -1266,6 +1266,163 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/repository/github-app:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [projects]
+      operationId: registerGitHubApp
+      summary: Start creating the GitHub App of the platform
+      description: |
+        Once per platform, by an ADMINISTRATOR (ADR 0102). The browser posts `manifest` to `url` as a form; GitHub shows
+        the App and creates it after a click, then sends the browser to `returnFromGitHub`. An existing App is replaced.
+      x-qopt-roles: [ADMINISTRATOR]
+      responses:
+        '200':
+          description: Where to send the manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GitHubAppManifest' }
+              examples:
+                200-manifest: { $ref: ./examples/registerGitHubApp/200-manifest.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/repository/github-sign-in:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [projects]
+      operationId: signInToGitHub
+      summary: Start the sign-in at GitHub
+      description: |
+        Owner of the project or ADMINISTRATOR. The browser opens `url`; GitHub sends it back to `returnFromGitHub`. 422
+        `VALIDATION_FAILED` while the platform has no GitHub App.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Page of GitHub to open
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GitHubSignIn' }
+              examples:
+                200-address: { $ref: ./examples/signInToGitHub/200-address.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/repository/choices:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: listRepositoryChoices
+      summary: List the repositories to connect
+      description: |
+        Owner of the project or ADMINISTRATOR. The repositories that the GitHub App may use and the person may push to;
+        none before the sign-in at GitHub.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The repositories, by name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RepositoryChoices' }
+              examples:
+                200-one: { $ref: ./examples/listRepositoryChoices/200-one.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: GitHub did not answer (code `GITHUB_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-answer: { $ref: ./examples/listRepositoryChoices/503-no-answer.json }
+
+  /projects/{projectId}/repository/workflow:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [projects]
+      operationId: addWorkflow
+      summary: Open a pull request with the workflow
+      description: |
+        Owner of the project or ADMINISTRATOR. Adds `.github/workflows/qopt-fix.yml` for the given runner to the
+        connected repository, or changes its runner; an earlier open pull request of this kind is closed. A person merges
+        it. 422 `VALIDATION_FAILED` when GitHub refuses.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        description: The runner on which Claude Code works
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddWorkflowRequest' }
+            examples:
+              own-runner: { $ref: ./examples/addWorkflow/request-own-runner.json }
+      responses:
+        '200':
+          description: The repository with the open pull request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectRepository' }
+              examples:
+                200-proposed: { $ref: ./examples/addWorkflow/200-proposed.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: GitHub did not answer (code `GITHUB_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-answer: { $ref: ./examples/addWorkflow/503-no-answer.json }
+
+  /github/callback:
+    get:
+      tags: [projects]
+      operationId: returnFromGitHub
+      summary: Take the browser back from GitHub
+      description: |
+        GitHub sends the browser here with a one-time code. It is used only when it belongs to a step that this session
+        has started. The answer leads to the GitHub settings of the project or on to the choice of repositories in GitHub;
+        after a refusal the address ends with `?github=failed`.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: code
+          in: query
+          description: One-time code of GitHub
+          schema: { type: string }
+        - name: state
+          in: query
+          description: Value with which the step was started
+          schema: { type: string }
+        - name: setup_action
+          in: query
+          description: Set by GitHub after a choice of repositories
+          schema: { type: string }
+      responses:
+        '302':
+          description: To the project settings or back to GitHub
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -4369,7 +4526,7 @@ components:
     ProjectRepository:
       type: object
       description: The GitHub repository of a project (ADR 0092)
-      required: [workflowFound, canBeConnected]
+      required: [workflowFound, canBeConnected, appRegistered]
       properties:
         repository:
           type: [string, 'null']
@@ -4379,14 +4536,80 @@ components:
           description: 'Default branch; pull requests go into it'
         workflowFound:
           type: boolean
-          description: 'The default branch has `.github/workflows/qopt-fix.yml`'
+          description: 'The default branch has `.github/workflows/qopt-fix.yml`, and the platform can start it'
         canBeConnected:
           type: boolean
           description: 'False when the deployment has no secret to encrypt a token'
+        appRegistered:
+          type: boolean
+          description: 'The platform has a GitHub App (ADR 0102)'
+        workflowPullRequestUrl:
+          type: [string, 'null']
+          format: uri
+          description: 'Open pull request that adds or changes the workflow'
+    AddWorkflowRequest:
+      type: object
+      description: The runner of the workflow (ADR 0102)
+      required: [runnerLabels]
+      properties:
+        runnerLabels:
+          type: array
+          description: '`ubuntu-latest` for a runner of GitHub, or the labels of an own runner'
+          minItems: 1
+          maxItems: 10
+          items: { type: string, maxLength: 100, pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]*$' }
+    GitHubAppManifest:
+      type: object
+      description: The GitHub App to create (ADR 0102)
+      required: [url, manifest]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: 'Page of GitHub that takes the form'
+        manifest:
+          type: string
+          description: 'Value of the form field `manifest`, JSON as text'
+    GitHubSignIn:
+      type: object
+      description: The way to GitHub (ADR 0102)
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: 'Page of GitHub to open'
+    RepositoryChoices:
+      type: object
+      description: Repositories that can be connected (ADR 0102)
+      required: [signedIn, repositories]
+      properties:
+        signedIn:
+          type: boolean
+          description: 'False when `signInToGitHub` is needed first'
+        installationUrl:
+          type: [string, 'null']
+          format: uri
+          description: 'Page of GitHub that gives the App more repositories'
+        repositories:
+          type: array
+          description: 'By name'
+          items: { $ref: '#/components/schemas/RepositoryChoice' }
+    RepositoryChoice:
+      type: object
+      description: A repository on GitHub
+      required: [repository, privateRepository]
+      properties:
+        repository:
+          type: string
+          description: 'owner/name'
+        privateRepository:
+          type: boolean
+          description: 'Only its members see it'
     ConnectRepositoryRequest:
       type: object
-      description: A repository and a GitHub token that is limited to it
-      required: [repository, token]
+      description: A repository, and a GitHub token that is limited to it when the GitHub App is not used
+      required: [repository]
       properties:
         repository:
           type: string
@@ -4394,12 +4617,12 @@ components:
           pattern: '^[A-Za-z0-9-]+/(?!\.{1,2}$)[A-Za-z0-9._-]+$'
           description: 'owner/name'
         token:
-          type: string
+          type: [string, 'null']
           format: password
           writeOnly: true
           maxLength: 255
           pattern: '^[A-Za-z0-9_]+$'
-          description: 'Fine-grained personal access token: Actions and Pull requests read and write, Contents read and write'
+          description: 'Fine-grained personal access token: Actions, Contents, Pull requests and Workflows read and write'
     PlannedFix:
       type: object
       description: One fix of the plan and what is left to do for it

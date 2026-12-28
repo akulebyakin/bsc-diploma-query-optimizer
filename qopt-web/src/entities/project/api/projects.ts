@@ -1,12 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
+  type AddWorkflowRequest,
   type ConnectionStatus,
   type ConnectRepositoryRequest,
+  type GitHubAppManifest,
+  type GitHubSignIn,
   type ProjectMember,
   type ProjectRepository,
   type ProjectSummary,
   type RegisteredProject,
+  type RepositoryChoices,
 } from '@/shared/api';
 
 export const projectKeys = {
@@ -19,6 +23,7 @@ export const projectKeys = {
   versions: (id: number) => ['projects', id, 'versions'] as const,
   members: (id: number) => ['projects', id, 'members'] as const,
   repository: (id: number) => ['projects', id, 'repository'] as const,
+  repositoryChoices: (id: number) => ['projects', id, 'repository', 'choices'] as const,
 };
 
 export function useProjects() {
@@ -90,11 +95,16 @@ export function useRemoveMember(id: number) {
   });
 }
 
-/** The GitHub repository for "Create pull request" (ADR 0092); the token never comes back. */
+/**
+ * The GitHub repository for "Create pull request" (ADR 0092); the token never comes back. The person merges the pull
+ * request with the workflow in another tab, so the page looks again until it is there.
+ */
 export function useRepository(id: number) {
   return useQuery({
     queryKey: projectKeys.repository(id),
     queryFn: ({ signal }) => api.get<ProjectRepository>(`/projects/${id}/repository`, { signal }),
+    refetchInterval: ({ state: { data } }) => (data?.workflowPullRequestUrl ? 10_000 : false),
+    refetchOnWindowFocus: ({ state: { data } }) => (data?.workflowPullRequestUrl ? 'always' : false),
     meta: { inlineErrors: true },
   });
 }
@@ -112,6 +122,62 @@ export function useConnectRepository(id: number) {
       client.setQueryData(projectKeys.repository(id), repository);
       void client.invalidateQueries({ queryKey: planKey(id) });
     },
+  });
+}
+
+/** Repositories of the GitHub App that this person may write to (ADR 0102); more are added in a tab of GitHub. */
+export function useRepositoryChoices(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: projectKeys.repositoryChoices(id),
+    queryFn: ({ signal }) => api.get<RepositoryChoices>(`/projects/${id}/repository/choices`, { signal }),
+    enabled,
+    refetchOnWindowFocus: 'always',
+    meta: { inlineErrors: true },
+  });
+}
+
+/** Leaves the page for GitHub, which sends the browser back to the settings. */
+export function useGitHubSignIn(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<GitHubSignIn>(`/projects/${id}/repository/github-sign-in`),
+    meta: { handlesErrors: true },
+    onSuccess: ({ url }) => {
+      window.location.assign(url);
+      // the demo stays on this page
+      return client.invalidateQueries({ queryKey: projectKeys.repositoryChoices(id) });
+    },
+  });
+}
+
+/** Leaves the page for GitHub with the form that creates the GitHub App of the platform. */
+export function useRegisterGitHubApp(id: number) {
+  return useMutation({
+    mutationFn: () => api.post<GitHubAppManifest>(`/projects/${id}/repository/github-app`),
+    meta: { handlesErrors: true },
+    onSuccess: ({ url, manifest }) => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = url;
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'manifest';
+      field.value = manifest;
+      form.append(field);
+      document.body.append(form);
+      form.submit();
+      form.remove();
+    },
+  });
+}
+
+export function useAddWorkflow(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AddWorkflowRequest) =>
+      api.post<ProjectRepository>(`/projects/${id}/repository/workflow`, body),
+    meta: { handlesErrors: true },
+    onSuccess: (repository) => client.setQueryData(projectKeys.repository(id), repository),
   });
 }
 

@@ -21,11 +21,12 @@ export const V = {
   V16: (name: string) => `${name} is no longer in the server folder.`,
   V17: 'No active account has this e-mail address. The person must sign up first.',
   V18: 'Enter the repository in the format owner/name.',
-  V19: 'GitHub does not find this repository, or the token is not for it.',
+  V19: 'GitHub does not find this repository, or it may not be written to.',
   V20: 'Enter the token.',
-  V21: 'GitHub refuses this token. It needs write access to Actions, Contents and Pull requests.',
+  V21: 'GitHub refuses this token. It needs write access to Actions, Contents, Pull requests and Workflows.',
   V22: 'Enter labels of letters, digits, "-", "_" and ".", separated by commas.',
   V23: 'Write why the team will not fix it (at least 10 characters).',
+  V24: 'Choose a repository.',
 } as const;
 
 export const ERR = {
@@ -148,7 +149,7 @@ export const C = {
     cancel: 'Cancel',
   },
   C07: {
-    text: 'Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub.',
+    text: 'Disconnect the repository? The access to it is deleted here. Open pull requests stay in GitHub.',
     confirm: 'Disconnect',
     cancel: 'Cancel',
   },
@@ -204,10 +205,18 @@ export const PR = {
   ABOUT:
     'For "Create pull request" in Fix plan: Claude Code changes the code in GitHub Actions on a new branch. Query Optimizer never merges.',
   TOKEN_HINT:
-    'A fine-grained token for this repository only, with write access to Actions, Contents and Pull requests. It is stored encrypted and never shown again.',
-  WORKFLOW_HINT: 'Claude Code runs in your GitHub Actions and is paid with your key, which stays in GitHub.',
+    'A fine-grained token for this repository only, with write access to Actions, Contents, Pull requests and Workflows. It is stored encrypted and never shown again.',
+  APP_HINT:
+    'Query Optimizer has no GitHub App yet. GitHub creates it for this platform after one click, then asks for the repositories.',
+  CHOICE_HINT: 'The repositories that you gave to the GitHub App and may write to.',
+  NOT_FINISHED: 'GitHub did not connect. Try again.',
+  WORKFLOW_HINT:
+    'A pull request adds the file .github/workflows/qopt-fix.yml. Claude Code runs there and is paid with your key, which stays in GitHub: the secret ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.',
+  WORKFLOW_REFUSED:
+    'GitHub refused the pull request. Query Optimizer needs write access to Contents and Workflows.',
+  WORKFLOW_ASK_OWNER: 'The workflow is missing. The owner of the project can add it.',
   RUNNER_HINT:
-    'For your own runner, its labels separated by commas, such as self-hosted, linux. It needs Git and your build tool; Claude Code runs commands on that machine.',
+    'Labels separated by commas, such as self-hosted, linux. The machine needs Git and your build tool. Claude Code runs commands on it, so use it for private repositories only.',
   NO_SECRET: 'Not available on this platform: set QOPT_ASSISTANT_SETTINGS_SECRET.',
   NOT_CONNECTED: 'Claude Code changes the code on a new branch in GitHub.',
   ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',
@@ -216,8 +225,8 @@ export const PR = {
   OPEN_HINT: 'Query Optimizer reads its state from GitHub and never merges.',
   CLOSED: (number: number | null | undefined) => `Pull request #${number ?? ''} was closed without merging.`,
   FAILURE: {
-    NO_ACCESS: 'GitHub refuses the token. Connect the repository again.',
-    WORKFLOW_MISSING: 'GitHub did not start the workflow qopt-fix.yml. Add it to the default branch.',
+    NO_ACCESS: 'GitHub refuses the access. Connect the repository again.',
+    WORKFLOW_MISSING: 'GitHub did not start the workflow qopt-fix.yml. Add it in the settings.',
     RUN_FAILED: 'Claude Code did not finish. The run in GitHub shows why.',
     NOT_OPENED: 'The code is on a new branch, but GitHub did not open the pull request.',
     GITHUB_UNAVAILABLE: 'GitHub did not answer. Try again in a minute.',

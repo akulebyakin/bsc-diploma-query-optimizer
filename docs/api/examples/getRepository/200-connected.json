@@ -4,6 +4,8 @@
     "repository" : "example/petclinic",
     "baseBranch" : "main",
     "workflowFound" : true,
-    "canBeConnected" : true
+    "canBeConnected" : true,
+    "appRegistered" : false,
+    "workflowPullRequestUrl" : null
   }
 }

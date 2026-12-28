@@ -1,16 +1,20 @@
 export {
   projectKeys,
   useAddMember,
+  useAddWorkflow,
   useConnectRepository,
   useConnection,
   useCreateAccessKey,
   useDisconnectRepository,
+  useGitHubSignIn,
   useMembers,
   useProject,
   useProjects,
+  useRegisterGitHubApp,
   useRegisterProject,
   useRemoveMember,
   useRepository,
+  useRepositoryChoices,
 } from './api/projects';
 export {
   BACKOFF_MAX_MS,

@@ -53,6 +53,8 @@ public enum Action {
             PlatformRole.ADMINISTRATOR)),
     /** Models, providers and keys of the assistant ({@code getAssistantSettings} and the other settings, ADR 0054). */
     CONFIGURE_ASSISTANT(roles(PlatformRole.ADMINISTRATOR)),
+    /** Create the GitHub App of the platform ({@code registerGitHubApp}, ADR 0102). */
+    CONFIGURE_GITHUB(roles(PlatformRole.ADMINISTRATOR)),
     /** {@code startAnalysis}: administrator or the experiment script client (contract). */
     START_ANALYSIS(with(roles(PlatformRole.ADMINISTRATOR), Roles.SCRIPT_CLIENT));
 

@@ -31,8 +31,3 @@
   align-items: center;
   min-height: var(--size-target-min);
 }
-
-.steps {
-  margin: 0;
-  padding-left: 1.25rem;
-}

@@ -168,3 +168,9 @@ GRANT SELECT ON version_test TO svc_api;
 
 -- the mark "Won't fix" (V47, ADR 0099)
 GRANT UPDATE (status, wont_fix_reason, wont_fix_at, wont_fix_by_user_id) ON problem TO svc_api;
+
+-- GitHub App of the platform; its secrets are readable by svc_api only (V48, ADR 0102)
+REVOKE SELECT ON github_app FROM app_read;
+GRANT SELECT (id, app_id, slug, client_id, created_at, created_by_user_id) ON github_app TO app_read;
+GRANT SELECT, INSERT, UPDATE ON github_app TO svc_api;
+GRANT SELECT (installation_id, workflow_pull_number, workflow_pull_url) ON repository_connection TO app_read;

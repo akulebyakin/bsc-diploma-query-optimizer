@@ -46,6 +46,8 @@ class ActionTest {
             Map.entry(Action.MANAGE_OWN_PROFILE, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Administration > Assistant, the models of the assistant: administrator only (ADR 0054)
             Map.entry(Action.CONFIGURE_ASSISTANT, EnumSet.of(ADMINISTRATOR)),
+            // Project settings > GitHub, the GitHub App of the platform: administrator only (ADR 0102)
+            Map.entry(Action.CONFIGURE_GITHUB, EnumSet.of(ADMINISTRATOR)),
             // contract startAnalysis: ADMINISTRATOR or the experiment script client
             Map.entry(Action.START_ANALYSIS, EnumSet.of(ADMINISTRATOR)));
 

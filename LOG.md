@@ -2621,3 +2621,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/adaptive-ui/screenshots/`, `docs/frontend/demo-verification-result.png`.
 - Next: none.
 - Open questions: none.
+
+## 2026-12-28 - coding role (repositories through a GitHub App)
+- Done: "Connect GitHub" creates the GitHub App of the platform, a repository is chosen in a list, the workflow arrives
+  as a pull request for GitHub's or an own runner. ADR 0102, V48, API 0.16.0.
+- Files: `qopt-migrate`, `qopt-api` (fixplan), `qopt-web` (`pages/settings/RepositoryPage`, CSP), `docs/api`,
+  `docs/database`, `docs/ux/ux-specification.md`, `docs/agents/README.md`.
+- Next: create the App in production and run "Create pull request" for a demo repository.
+- Open questions: none.
