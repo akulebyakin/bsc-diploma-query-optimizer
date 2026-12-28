@@ -466,3 +466,7 @@
 .works {
   margin-bottom: var(--spacing-16);
 }
+
+.path {
+  margin-bottom: var(--spacing-16);
+}

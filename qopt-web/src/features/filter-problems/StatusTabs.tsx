@@ -11,15 +11,16 @@ interface Props {
 }
 
 const LABELS: Record<Status, string> = {
-  OPEN: 'Open',
+  OPEN: 'To do',
+  IN_PLAN: 'In plan',
   NOT_DETECTED: 'Fixed',
-  WONT_FIX: "Won't fix",
+  WONT_FIX: 'Rejected',
   ALL: 'All',
 };
 
 /** SCR-05 status filter as one row of segments with counts, so the list needs no status column. */
 export function StatusTabs({ value, counts, onChange }: Props) {
-  const options = (['OPEN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const).map((s) => ({
+  const options = (['OPEN', 'IN_PLAN', 'NOT_DETECTED', 'WONT_FIX'] as const).map((s) => ({
     value: s,
     label: counts ? `${LABELS[s]} ${counts[s]}` : LABELS[s],
   }));

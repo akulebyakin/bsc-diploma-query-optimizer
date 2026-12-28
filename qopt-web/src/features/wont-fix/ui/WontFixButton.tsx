@@ -9,13 +9,14 @@ import { S } from '@/shared/config/messages';
 import { Button, Dialog, TextArea, toast } from '@/shared/ui';
 import { errorText } from '../model/error-text';
 import { wontFixSchema } from '../model/schema';
+import styles from './WontFixButton.module.css';
 
 /** "Won't fix" of an open problem, for a tech lead: asks for the reason (ADR 0099). */
 export function WontFixButton({
   problem,
   projectId,
   className,
-  variant = 'ghost',
+  variant = 'secondary',
 }: {
   problem: ProblemDetail;
   projectId: number;
@@ -50,23 +51,25 @@ export function WontFixButton({
   return (
     <>
       <Button variant={variant} className={className} onClick={() => setAsking(true)}>
-        Won&apos;t fix
+        Reject
       </Button>
       <Dialog
         open={asking}
-        title="Leave this problem as it is?"
+        title="Reject this problem?"
         onClose={() => setAsking(false)}
         footer={
           <>
             <Button onClick={() => setAsking(false)}>Cancel</Button>
             <Button variant="primary" type="submit" form="wont-fix-form" loading={mark.isPending}>
-              Won&apos;t fix
+              Reject
             </Button>
           </>
         }
       >
         <form id="wont-fix-form" noValidate onSubmit={(e) => void form.handleSubmit(send)(e)}>
-          {planned.length > 0 ? <p>It also leaves the fix plan.</p> : null}
+          <p className={styles.note}>
+            {planned.length > 0 ? 'Its fix leaves the plan too. ' : null}You can bring it back from Rejected.
+          </p>
           <TextArea
             label="Reason"
             counterMax={500}

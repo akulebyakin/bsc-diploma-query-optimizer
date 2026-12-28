@@ -306,3 +306,9 @@
   padding: 0;
   list-style: none;
 }
+
+.planOrReject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}

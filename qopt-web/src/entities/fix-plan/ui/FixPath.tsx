@@ -1,0 +1,45 @@
+import { Link } from 'react-router';
+import { cx } from '@/shared/lib/cx';
+import { Icon } from '@/shared/ui';
+import styles from './FixPath.module.css';
+
+/** The one way of a problem: the same four words on the problem and in the plan. */
+export const PATH = ['Choose a fix', 'Test', 'Change the code', 'Check live'] as const;
+
+/** PROTOTYPE. `now` 1-4 is the current step, 5 = fixed. */
+export function FixPath({
+  now,
+  to,
+  counts,
+}: {
+  now: number;
+  to?: (string | undefined)[];
+  counts?: (number | undefined)[];
+}) {
+  return (
+    <ol className={styles.path} aria-label="From the problem to the fix">
+      {PATH.map((name, i) => {
+        const step = i + 1;
+        const done = counts ? false : step < now;
+        const current = counts ? Boolean(counts[i]) : step === now;
+        const body = (
+          <>
+            <span className={styles.dot}>{done ? <Icon name="check" /> : step}</span>
+            <span className={styles.name}>{name}</span>
+            {counts?.[i] ? <b className={styles.count}>{counts[i]}</b> : null}
+          </>
+        );
+        const link = to?.[i];
+        return (
+          <li
+            key={name}
+            className={cx(done && styles.done, current && styles.now)}
+            aria-current={!counts && current ? 'step' : undefined}
+          >
+            {link ? link.startsWith('#') ? <a href={link}>{body}</a> : <Link to={link}>{body}</Link> : body}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

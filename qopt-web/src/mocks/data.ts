@@ -659,7 +659,7 @@ export function initialSuggestions(): MockSuggestion[] {
       projectId: 1,
       problemId: 103,
       kind: 'N_PLUS_ONE_FIX',
-      status: 'REJECTED',
+      status: 'VERIFIED',
       title: 'Load pets in batches',
       change: '@BatchSize(size = 10) on Owner.pets',
       diff: '+\t@BatchSize(size = 10)\n \tprivate final List<Pet> pets = new ArrayList<>();',

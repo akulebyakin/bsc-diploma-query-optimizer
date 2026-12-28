@@ -1,20 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { WontFixButton, WontFixNote } from '@/features/wont-fix';
+import { FixPath, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
-import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { Banner } from '@/shared/ui';
-import { CodePath } from './CodePath';
-import { FixChoice } from './FixChoice';
+import { FixChooser, pathStep } from './FixChooser';
 import { HowBad } from './HowBad';
-import { More } from './More';
-import { factText, headline } from './model';
+import { headline } from './model';
+import { PlaceRow } from './PlaceRow';
 import { RawNumbers } from './RawNumbers';
-import { Section } from './Section';
-import { SuggestionCard } from './SuggestionCard';
-import { TopQueries } from './TopQueries';
 import { TraceCompare } from './TraceCompare';
 import styles from './ProblemDetails.module.css';
 
@@ -54,59 +48,11 @@ export function ProblemDetails({
     shown.current = { id: p.id, status: p.status };
     if (changed && document.activeElement === document.body) title.current?.focus();
   }, [p.id, p.status]);
-  const wontFix = p.status === 'WONT_FIX';
-  const advice = factText(p, 'advice');
-  const addAdvice = (
-    <span>
-      <FixChoice problem={p} projectId={projectId} title={p.title} bright />
-    </span>
+  const plan = useFixPlan(projectId);
+  const planned = plan.data?.fixes.find((f) =>
+    f.suggestion ? p.suggestions.some((x) => x.id === f.suggestion?.id) : f.problemId === p.id,
   );
-  // One bright button per page: on the fix that a test proved, else on the first one.
-  const lead = p.suggestions.find((s) => s.verdict === 'IMPROVES') ?? p.suggestions[0];
-  // A chatty request is fixed query by query: its fixes stand in the rows of "Where they come from".
-  const fixes =
-    p.type === 'CHATTY_REQUEST' && p.suggestions.length === 0 ? (
-      p.topQueries.some((q) => q.problem ?? q.suggestion) || !advice ? (
-        <div>
-          <WontFixButton key={p.id} problem={p} projectId={projectId} variant="secondary" />
-        </div>
-      ) : (
-        <Section title="How to fix it" level={level}>
-          <p>{advice}</p>
-          {addAdvice}
-        </Section>
-      )
-    ) : (
-      <Section
-        title="How to fix it"
-        info={
-          p.suggestions.length > 0
-            ? 'A fix is tested on a copy of your database, your data is not changed.'
-            : undefined
-        }
-        level={level}
-      >
-        {advice ? <p>{advice}</p> : null}
-        {p.suggestions.length === 0 ? (
-          <>
-            <Banner tone="info">{I.I05(p.noSuggestionReason ?? 'no rule matches this query')}</Banner>
-            {addAdvice}
-          </>
-        ) : (
-          p.suggestions.map((s) => (
-            <SuggestionCard
-              key={s.id}
-              suggestion={s}
-              projectId={projectId}
-              problem={p}
-              plannable={!wontFix}
-              lead={s === lead}
-              headingLevel={headingLevel === 1 ? 3 : 4}
-            />
-          ))
-        )}
-      </Section>
-    );
+  const fixes = <FixChooser problem={p} projectId={projectId} level={level} />;
   const aside = split;
   return (
     <div className={styles.details}>
@@ -128,11 +74,12 @@ export function ProblemDetails({
         </Title>
         {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
-      <WontFixNote key={p.id} problem={p} />
+      {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
+        <FixPath now={p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} />
+      )}
       <div className={aside ? styles.split : styles.contents}>
         <div className={aside ? styles.column : styles.contents}>
           <HowBad problem={p} />
-          <TopQueries problem={p} projectId={projectId} level={level} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
               <span>Same cause:</span>
@@ -148,10 +95,8 @@ export function ProblemDetails({
           ) : null}
           {aside ? null : fixes}
           <div className={styles.more}>
-            {p.callPath.length > 0 ? (
-              <More title="Where in the code" brief={<code>{p.placeInCode ?? p.callPath[0]}</code>}>
-                <CodePath frames={p.callPath} />
-              </More>
+            {p.placeInCode ? (
+              <PlaceRow place={p.placeInCode} line="line 64" href="https://github.com/spring-projects/spring-petclinic" />
             ) : null}
             {p.trace ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />

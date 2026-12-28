@@ -736,3 +736,34 @@
     color: var(--color-text-secondary);
   }
 }
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding-block: var(--spacing-12);
+}
+
+.placeTitle {
+  flex: 1;
+  color: var(--color-text-secondary);
+}
+
+.placeCode {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.placeCode > span:first-child {
+  flex: none;
+}
+
+.placeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}

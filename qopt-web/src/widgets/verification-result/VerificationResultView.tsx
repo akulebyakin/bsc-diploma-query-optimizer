@@ -1,10 +1,13 @@
 import { Link } from 'react-router';
+import { useAddPlannedFix, useFixPlan } from '@/entities/fix-plan';
+import { useProblem } from '@/entities/problem';
+import { WontFixButton } from '@/features/wont-fix';
 import { DecisionHistory, DecisionPanel } from '@/features/decide-suggestion';
 import type { VerificationResult } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatCount, formatDuration, formatMs, formatQueries, formatShare } from '@/shared/lib/format';
-import { Banner, ButtonLink, CodeLine, Icon, Table, tableStyles } from '@/shared/ui';
+import { Banner, Button, ButtonLink, CodeLine, Icon, Table, tableStyles } from '@/shared/ui';
 import { EvidenceSections } from './EvidenceSections';
 import { PlanComparison } from './PlanComparison';
 import { runsForVerdict } from './next-step';
@@ -148,7 +151,9 @@ export function VerificationResultView({
           {I.I12} <Link to={paths.verify(projectId, merged)}>Open the current suggestion</Link>
         </Banner>
       ) : (
-        <DecisionPanel
+        r.verdict === 'IMPROVES' ? (
+          <PlanOrReject suggestion={r.suggestion} projectId={projectId} />
+        ) : <DecisionPanel
           suggestion={r.suggestion}
           verdict={r.verdict}
           next={
@@ -197,6 +202,34 @@ export function VerificationResultView({
         <Icon name="shield-check" />
         Tested on a copy. The production database was not touched.
       </p>
+    </div>
+  );
+}
+
+/** PROTOTYPE: the same pair as on the problem, so the decision is one thing in two places. */
+function PlanOrReject({ suggestion: s, projectId }: { suggestion: VerificationResult['suggestion']; projectId: number }) {
+  const problem = useProblem(s.problemId).data;
+  const add = useAddPlannedFix(projectId);
+  const planned = useFixPlan(projectId).data?.fixes.some((f) => f.suggestion?.id === s.id);
+  return (
+    <div className={styles.planOrReject}>
+      {planned ? (
+        <ButtonLink to={paths.fixPlan(projectId)} variant="primary">
+          Open Fix plan
+        </ButtonLink>
+      ) : (
+        <>
+          <Button
+            variant="primary"
+            icon="list-checks"
+            loading={add.isPending}
+            onClick={() => add.mutate({ suggestionId: s.id })}
+          >
+            Add to plan
+          </Button>
+          {problem ? <WontFixButton problem={problem} projectId={projectId} /> : null}
+        </>
+      )}
     </div>
   );
 }

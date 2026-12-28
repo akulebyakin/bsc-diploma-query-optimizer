@@ -14,7 +14,9 @@ export function useNavCounts(projectId: number | null): Partial<Record<NavCount,
   const plan = useFixPlan(id, enabled);
   const types = useProblemTypes();
   return {
-    problems: problems.data?.items.filter((p) => p.status === 'OPEN').length,
+    problems: problems.data?.items.filter(
+      (p) => p.status === 'OPEN' && !plan.data?.fixes.some((f) => f.problemId === p.id),
+    ).length,
     fixPlan: plan.data?.fixes.filter((f) => f.step !== 'DONE').length || undefined,
     suggestions: suggestions.data?.length,
     verifications: verifications.data?.length,

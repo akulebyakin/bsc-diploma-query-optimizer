@@ -7,6 +7,7 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
+import { useFixPlan } from '@/entities/fix-plan';
 import { ConnectionBanner, useConnection, useProjectId } from '@/entities/project';
 import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
@@ -28,6 +29,7 @@ import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { FixedList } from './FixedList';
 import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
+import { RejectedList } from './RejectedList';
 import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
 
@@ -52,7 +54,23 @@ export function ProblemsPage() {
   const phone = device.navigation === 'tab-bar' || device.navigation === 'icon-row';
   const { filters, update, clear, search } = useProblemFilters();
   const connection = useConnection(projectId);
-  const problems = useProblems(projectId, filters.period);
+  const found = useProblems(projectId, filters.period);
+  const plan = useFixPlan(projectId);
+  // Prototype: a problem whose fix is in the plan has its own tab.
+  const problems = useMemo(() => {
+    const planned = new Set(
+      plan.data?.fixes.flatMap((f) => (f.step === 'DONE' ? [] : [f.problemId, ...(f.suggestion?.problemIds ?? [])])),
+    );
+    return {
+      ...found,
+      data: found.data && {
+        ...found.data,
+        items: found.data.items.map((p) =>
+          p.status === 'OPEN' && planned.has(p.id) ? { ...p, status: 'IN_PLAN' as 'OPEN' } : p,
+        ),
+      },
+    };
+  }, [found, plan.data]);
   const endpoints = useEndpoints(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
   const selectedId = problemId ? Number(problemId) : null;
@@ -94,6 +112,7 @@ export function ProblemsPage() {
       applyProblemFilters(items, { ...filters, status }).length;
     return {
       OPEN: count('OPEN'),
+      IN_PLAN: count('IN_PLAN'),
       NOT_DETECTED: count('NOT_DETECTED'),
       WONT_FIX: count('WONT_FIX'),
       ALL: count('ALL'),
@@ -158,6 +177,8 @@ export function ProblemsPage() {
     );
   } else if (filters.status === 'NOT_DETECTED' && selectedId === null) {
     body = <FixedList items={visible} hrefFor={hrefFor} />;
+  } else if (filters.status === 'WONT_FIX' && selectedId === null) {
+    body = <RejectedList items={visible} hrefFor={hrefFor} />;
   } else {
     body = (
       <ProblemsTable

@@ -2,11 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useRemovePlannedFix } from '@/entities/fix-plan';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
-import { Button, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
+import { Button, ButtonLink, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
 import { effect } from './model';
 import styles from './FixPlanPage.module.css';
 
@@ -56,11 +55,13 @@ export function FixRow({
         >
           {fix.title}
         </Link>
-        {fix.placeInCode ? <code>{fix.placeInCode}</code> : null}
-        {fix.placeInCode && !showCode ? null : (
+        {!showCode ? null : (
           <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />
         )}
-        {s ? <span className={styles.problem}>{fix.problemTitle}</span> : null}
+        <span className={styles.problem}>
+          {'Problem: '}
+          <Link to={paths.problem(projectId, fix.problemId)}>{fix.problemTitle}</Link>
+        </span>
       </div>
       <div className={styles.fixState}>
         {numbers ? (
@@ -71,6 +72,9 @@ export function FixRow({
         ) : null}
         {waiting ? <Chip label="Not running yet" tone="neutral" icon="circle" /> : <FixChip fix={fix} />}
         {showCode ? <Button>Not in the code yet</Button> : null}
+        {fix.step === 'NO_EFFECT' ? (
+          <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
+        ) : null}
         {can(user, 'verify') && !locked ? (
           <IconButton
             icon="x"
@@ -95,46 +99,31 @@ export function FixRow({
   );
 }
 
+/** The result of the test in every step of the plan; the step itself is the heading above. */
 function FixChip({ fix }: { fix: PlannedFix }) {
   const s = fix.suggestion;
-  switch (fix.step) {
-    case 'TEST':
-      return s?.lastVerificationId ? (
-        <Chip label="Test failed" tone="danger" icon="circle-x" />
-      ) : (
-        <Chip label="Not tested yet" tone="neutral" icon="circle" />
-      );
-    case 'TESTING':
-      return <Chip label="Testing" tone="info" icon="loader-circle" />;
-    case 'CANNOT_TEST':
-      return <Chip label="Cannot be tested" tone="neutral" icon="circle-minus" />;
-    case 'ACCEPT':
-      return s?.speedup ? (
-        <Chip
-          label={`${s.speedup.toFixed(s.speedup < 1.1 ? 2 : 1)}× faster`}
-          tone="success"
-          icon="circle-check"
-        />
-      ) : (
-        <VerdictChip verdict="IMPROVES" />
-      );
-    case 'NO_EFFECT':
-      return s?.verdict ? <VerdictChip verdict={s.verdict} /> : null;
-    case 'CHECK_LIVE':
-      return fix.live === 'NO_CHANGE' ? (
-        <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
-      ) : (
-        <Chip label="Checking live" tone="info" icon="loader-circle" />
-      );
-    case 'DONE':
-      return (
-        <Chip
-          label={fix.live === 'WORKS' ? 'Works live' : 'In the code'}
-          tone="success"
-          icon="circle-check"
-        />
-      );
-    default:
-      return s ? <SuggestionStatusChip status={s.status} /> : null;
-  }
+  if (fix.step === 'CHECK_LIVE')
+    return fix.live === 'NO_CHANGE' ? (
+      <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
+    ) : (
+      <Chip label="Checking live" tone="info" icon="loader-circle" />
+    );
+  if (fix.step === 'TESTING') return <Chip label="Testing" tone="info" icon="loader-circle" />;
+  if (fix.step === 'TEST')
+    return s?.lastVerificationId ? (
+      <Chip label="Test failed" tone="danger" icon="circle-x" />
+    ) : (
+      <Chip label="Next in line" tone="neutral" icon="circle" />
+    );
+  if (s?.verdict === 'IMPROVES')
+    return <Chip label={`Test: ${s.speedup?.toFixed(1)}× faster`} tone="success" icon="circle-check" />;
+  if (s?.verdict)
+    return (
+      <Chip
+        label={s.verdict === 'DEGRADES' ? 'Test: slower' : 'Test: no clear gain'}
+        tone="warning"
+        icon="circle-minus"
+      />
+    );
+  return <Chip label="Checked live only" tone="neutral" icon="monitor" />;
 }

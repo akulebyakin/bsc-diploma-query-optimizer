@@ -43,8 +43,9 @@ export function VerificationPage() {
       <PageHeader
         title={done ? name : 'Verification progress'}
         breadcrumbs={[
-          { label: 'Verifications', to: paths.verifications(projectId) },
-          { label: done ? 'Result' : name },
+          { label: 'Problems', to: paths.problems(projectId) },
+          ...(result.data ? [{ label: result.data.suggestion.problemTitle, to: paths.problem(projectId, result.data.suggestion.problemId) }] : []),
+          { label: done ? 'Test' : name },
         ]}
         meta={v && !done ? <VerificationStatusChip status={v.status} /> : null}
       />

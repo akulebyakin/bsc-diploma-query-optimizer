@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { useCreatePullRequest, useMarkCodeChanged } from '@/entities/fix-plan';
-import { useAcceptFixes, useTestFixes } from '@/features/plan-fix';
 import type { FixPlan, PlannedFix } from '@/shared/api';
 import { S } from '@/shared/config/messages';
 import { formatTime } from '@/shared/lib/format';
@@ -39,11 +38,7 @@ export function PlanCards({
   const inPr = busy ? steps.change.filter((f) => pr.fixIds.includes(f.id)) : [];
   const ready = steps.change.filter((f) => !inPr.includes(f));
   const [removed, setRemoved] = useState<PlannedFix | null>(null);
-  const test = useTestFixes();
-  const accept = useAcceptFixes();
-  // One bright button: the step closest to the code.
-  const lead = busy ? 'pr' : ready.length ? 'code' : steps.accept.length ? 'accept' : 'test';
-  const tone = (step: string) => (lead === step ? 'primary' : 'secondary');
+  const testing = plan.fixes.filter((f) => ['TEST', 'TESTING', 'ACCEPT', 'NO_EFFECT'].includes(f.step));
   return (
     <div className={styles.cards}>
       {removed ? (
@@ -57,8 +52,19 @@ export function PlanCards({
           one.
         </Banner>
       ) : null}
+      {testing.length ? (
+        <Group
+          id="test"
+          title="Test"
+          info="Every fix is tested alone on a copy of the database, one after another. You can close this page."
+          projectId={projectId}
+          fixes={testing}
+          onRemoved={setRemoved}
+        />
+      ) : null}
       {busy ? (
         <Group
+          id="change"
           title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
           info="Query Optimizer reads its state from GitHub and never merges."
           action={
@@ -88,41 +94,13 @@ export function PlanCards({
       {ready.length ? (
         <ChangeCard projectId={projectId} plan={plan} ready={ready} busy={busy} onRemoved={setRemoved} />
       ) : null}
-      {steps.accept.length ? (
-        <Group
-          title="Accept first"
-          info="The test shows that they help. A tech lead accepts. To reject one, open it."
-          action={
-            <Button variant={tone('accept')} onClick={() => accept.mutate(steps.accept)}>
-              {`Accept ${fixCount(steps.accept.length)}`}
-            </Button>
-          }
-          projectId={projectId}
-          fixes={steps.accept}
-          onRemoved={setRemoved}
-        />
-      ) : null}
-      {steps.test.length ? (
-        <Group
-          title="Test first"
-          info="Each fix is tested alone on a copy of the database. Your code stays as it is."
-          action={
-            <Button variant={tone('test')} onClick={() => test.mutate(steps.test)}>
-              {`Test ${fixCount(steps.test.length)}`}
-            </Button>
-          }
-          projectId={projectId}
-          fixes={steps.test}
-          onRemoved={setRemoved}
-        />
-      ) : null}
       {steps.check.length ? (
         <LiveCard
           merged={pr?.status === 'MERGED' ? (pr.number ?? null) : null}
           projectId={projectId}
           fixes={steps.check}
           onRemoved={setRemoved}
-          lead={!busy && !ready.length && !steps.accept.length && !steps.test.length}
+          lead={!busy && !ready.length}
         />
       ) : null}
     </div>
@@ -130,6 +108,7 @@ export function PlanCards({
 }
 
 function Group({
+  id,
   title,
   info,
   action,
@@ -140,6 +119,7 @@ function Group({
   onRemoved,
   children,
 }: {
+  id?: string;
   title: string;
   info: string;
   showCode?: boolean;
@@ -151,7 +131,7 @@ function Group({
   children?: ReactNode;
 }) {
   return (
-    <section className={styles.group} aria-label={title}>
+    <section id={id} className={styles.group} aria-label={title}>
       <div className={styles.nextHead}>
         <h2>
           {title}
@@ -196,7 +176,7 @@ function LiveCard({
   const restarted = fixes.some((f) => f.after);
   const waiting = merged !== null && !restarted;
   return (
-    <section className={styles.group} aria-label="Check live">
+    <section id="live" className={styles.group} aria-label="Check live">
       <div className={styles.nextHead}>
         <h2>
           {waiting ? 'Merged, waiting for the new version' : 'Check live'}
@@ -331,7 +311,7 @@ function ChangeCard({
   const none = chosen.length === 0;
   const text = instructionsFor(plan.instructions ?? '', ids);
   return (
-    <section className={styles.group} aria-label="Change the code">
+    <section id="change" className={styles.group} aria-label="Change the code">
       <div className={styles.nextHead}>
         <h2>
           Change the code

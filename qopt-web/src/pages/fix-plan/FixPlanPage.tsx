@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useFixPlan } from '@/entities/fix-plan';
+import { FixPath, useFixPlan } from '@/entities/fix-plan';
 import { useProjectId } from '@/entities/project';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -23,6 +23,7 @@ export function FixPlanPage() {
   const fixes = useMemo(() => all.filter((f) => f.step !== 'DONE'), [all]);
   const works = all.length - fixes.length;
   const steps = useMemo(() => planSteps(fixes), [fixes]);
+  const testing = fixes.length - steps.change.length - steps.check.length;
   const problems = new Set(fixes.flatMap((f) => f.suggestion?.problemIds ?? [f.problemId])).size;
 
   return (
@@ -32,6 +33,7 @@ export function FixPlanPage() {
         subtitle={
           fixes.length ? `${fixCount(fixes.length)} for ${count(problems, 'problem', 'problems')}` : undefined
         }
+        actions={<ButtonLink to={paths.verifications(projectId)}>All tests</ButtonLink>}
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
       {works ? (
@@ -64,6 +66,18 @@ export function FixPlanPage() {
         />
       ) : (
         <>
+          <div className={styles.path}>
+            <FixPath
+              now={0}
+              to={[
+                paths.problems(projectId),
+                testing ? '#test' : undefined,
+                steps.change.length ? '#change' : undefined,
+                steps.check.length ? '#live' : undefined,
+              ]}
+              counts={[undefined, testing, steps.change.length, steps.check.length]}
+            />
+          </div>
           <div className={styles.columns}>
             <PlanCards projectId={projectId} plan={plan.data} steps={steps} />
             <EndpointCard fixes={fixes} />

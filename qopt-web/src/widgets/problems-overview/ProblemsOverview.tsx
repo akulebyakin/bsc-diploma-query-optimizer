@@ -93,7 +93,7 @@ export function ProblemsOverview({ projectId, items, period = '24h' }: Props) {
             <span className="visually-hidden">Open Live</span>
           </Link>
         </StatTile>
-        <StatTile label="Verified fixes" aside="speedup" className={styles.verified}>
+        <StatTile label="Tested fixes" aside="speedup" className={styles.verified}>
           {tested.length === 0 ? (
             <p className={styles.none}>None tested yet</p>
           ) : (

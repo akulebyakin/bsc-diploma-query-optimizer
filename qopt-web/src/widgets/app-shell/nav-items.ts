@@ -58,22 +58,6 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       count: 'fixPlan',
     },
     {
-      to: inProject(paths.suggestions),
-      label: 'Suggestions',
-      shortLabel: 'Suggestions',
-      icon: 'lightbulb',
-      tour: 'suggestions',
-      count: 'suggestions',
-    },
-    {
-      to: inProject(paths.verifications),
-      label: 'Verifications',
-      shortLabel: 'Verifications',
-      icon: 'flask-conical',
-      tour: 'verifications',
-      count: 'verifications',
-    },
-    {
       to: inProject(paths.versions),
       label: 'Versions',
       shortLabel: 'Versions',
