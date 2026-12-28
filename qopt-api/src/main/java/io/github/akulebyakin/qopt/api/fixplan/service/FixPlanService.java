@@ -189,7 +189,7 @@ public class FixPlanService {
                 suggestion == null ? problemTitle : suggestion.summary().title(), suggestion,
                 suggestion != null ? suggestion.change() : row.advice() != null ? row.advice() : NO_ADVICE,
                 step(suggestion, changed, measurable, live), row.endpoint(),
-                ProblemTexts.placeInCode(row.className(), row.methodName()), row.lineNumber(), row.statement(),
+                ProblemTexts.placeInCode(row.type(), row.className(), row.methodName()), row.lineNumber(), row.statement(),
                 row.advice(), row.addedAt(), changed ? row.codeChangedAt() : null, live);
     }
 

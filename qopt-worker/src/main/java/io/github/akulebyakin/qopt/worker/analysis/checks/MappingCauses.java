@@ -37,6 +37,10 @@ public final class MappingCauses {
     private static CheckFinding writes(CheckFinding finding, MappingReport report) {
         String table = value(finding, "table").orElse("?");
         boolean insert = value(finding, "statement_kind").filter("INSERT"::equals).isPresent();
+        if (value(finding, WriteOneByOneCheck.OWN_TRANSACTIONS).isPresent()
+                || (!insert && !SqlShapes.entityWrite(finding.sql()))) {
+            return finding; // no setting of Hibernate batches these writes (ADR 0105)
+        }
         Optional<EntityMapping> entity = Mappings.entityOf(report, table);
         List<Fact> causes = new ArrayList<>();
         causes.add(Fact.of("hibernate_batch_size", "hibernate.jdbc.batch_size",
@@ -54,7 +58,8 @@ public final class MappingCauses {
                     + " spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and " + order + "=true.";
         } else if (!Mappings.batching(report)) {
             causes.add(Fact.of("cause", "Cause", "hibernate.jdbc.batch_size is not set above 1"));
-            advice = "Set spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and " + order + "=true"
+            boolean onlyPlace = value(finding, "advice").filter(a -> a.contains("Only this place")).isPresent();
+            advice = WriteOneByOneCheck.batching(onlyPlace) + " Set " + order + "=true as well"
                     + (insert ? "." : ", or replace the loop by one bulk UPDATE/DELETE ... WHERE.");
         } else {
             return finding; // batching is on and the key allows it: the mapping does not explain the finding

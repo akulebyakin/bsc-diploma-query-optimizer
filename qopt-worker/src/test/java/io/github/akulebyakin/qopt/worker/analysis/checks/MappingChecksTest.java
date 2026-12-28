@@ -242,7 +242,8 @@ class MappingChecksTest {
     // causes of C05 and C06
 
     static CheckFinding writeFinding(String kind, String table) {
-        return new CheckFinding(WriteOneByOneCheck.TYPE, "POST /owners", "f", "insert into " + table, 30, 30_000, 0.5,
+        return new CheckFinding(WriteOneByOneCheck.TYPE, "POST /owners", "f", "UPDATE".equals(kind)
+                ? "update " + table + " set note=? where id=?" : "insert into " + table, 30, 30_000, 0.5,
                 StatementRow.Location.UNKNOWN, null, List.of(Fact.of("statement_kind", "Statement", kind),
                 Fact.of("table", "Table", table), Fact.of("advice", "Fix", "generic"),
                 Fact.of("no_suggestion_reason", "Why no verified suggestion", "replay reads only")));
@@ -321,5 +322,64 @@ class MappingChecksTest {
         assertThat(Checks.mappingChecks(CheckProperties.disabled())).isEmpty();
         assertThat(Mappings.simple("Model$Owner")).isEqualTo("Owner");
         assertThat(Mappings.batching(report(false, Map.of("hibernate.jdbc.batch_size", "abc")))).isFalse();
+    }
+
+    // ADR 0105: one-to-one and two associations with one table
+
+    private static final EntityMapping ORDER = new EntityMapping("Order", "com.example.Order", "orders",
+            IdGeneration.IDENTITY, null, 0, 0);
+
+    private static MappingReport shop(AssociationMapping... associations) {
+        return new MappingReport(1, "shop", "0.1.0", 0, "Hibernate 6.6.53.Final", false, Map.of(), List.of(ORDER, OWNER),
+                List.of(associations));
+    }
+
+    private static List<CheckFinding> eager(MappingReport report, Trace trace) {
+        EagerFetchCheck check = new EagerFetchCheck();
+        trace.requests().forEach(r -> check.acceptRequest(report, r));
+        return check.check(report, trace.groups(), Map.of());
+    }
+
+    private static AssociationMapping toOne(String attribute, String table, String mappedBy, String key) {
+        return new AssociationMapping("Order", attribute, AssociationKind.ONE_TO_ONE, Fetch.EAGER, table, null, 0,
+                mappedBy, Fetch.LAZY, key);
+    }
+
+    private static final String READ_ORDER = "select o1_0.id from orders o1_0 where o1_0.id=?";
+
+    @Test
+    void aLazyOneToOneWithoutTheForeignKeyIsExplained() {
+        AssociationMapping label = toOne("label", "labels", "order", "order_id");
+        String load = "select l1_0.id from labels l1_0 where l1_0.order_id=?";
+        assertThat(eager(shop(label), new Trace().add("r1", "GET /orders", READ_ORDER, 1)
+                .add("r1", "GET /orders", load, 1))).singleElement().satisfies(f -> {
+                    assertThat(fact(f, "fetch")).isEqualTo("EAGER, although the code says LAZY");
+                    assertThat(fact(f, "advice")).startsWith("fetch = FetchType.LAZY has no effect here")
+                            .contains("@EntityGraph").contains("@MapsId");
+                });
+        assertThat(Mappings.inverseOneToOne(shop(label), load)).contains(label);
+        assertThat(Mappings.inverseOneToOne(shop(label), "select l1_0.id from labels l1_0 where l1_0.id=?")).isEmpty();
+        assertThat(Mappings.inverseOneToOne(shop(toOne("label", "labels", null, "order_id")), load)).isEmpty();
+    }
+
+    @Test
+    void aLoadCountsForTheAssociationWhoseColumnItCompares() {
+        MappingReport report = shop(toOne("label", "documents", "order", "order_id"),
+                toOne("contract", "documents", null, "id"));
+        Trace trace = new Trace().add("r1", "GET /orders", READ_ORDER, 1)
+                .add("r1", "GET /orders", "select d1_0.id from documents d1_0 where d1_0.id=?", 1);
+        assertThat(eager(report, trace)).extracting(CheckFinding::subject).containsExactly("Order.contract");
+    }
+
+    @Test
+    void twoAssociationsThatFitTheSameLoadAreOneFinding() {
+        MappingReport report = shop(toOne("homeAddress", "addresses", null, "id"),
+                toOne("workAddress", "addresses", null, "id"),
+                new AssociationMapping("Owner", "address", AssociationKind.ONE_TO_ONE, Fetch.EAGER, "addresses", null, 0,
+                        null, Fetch.EAGER, "id"));
+        Trace trace = new Trace().add("r1", "GET /orders", READ_ORDER, 1)
+                .add("r1", "GET /orders", "select a1_0.id from addresses a1_0 where a1_0.id=?", 2);
+        assertThat(eager(report, trace)).extracting(CheckFinding::subject)
+                .containsExactly("Order.homeAddress or Order.workAddress");
     }
 }

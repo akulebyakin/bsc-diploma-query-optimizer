@@ -40,14 +40,22 @@ final class Trace {
     /** One execution at a given time, with the rows it read and those that the previous run read too. */
     Trace add(String requestId, String endpoint, String sql, long startedAtMillis, Long rows, Long repeated) {
         requests.computeIfAbsent(requestId, k -> new ArrayList<>()).add(new StatementRow(nextId++, requestId, endpoint,
-                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, rows, repeated, null));
+                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, rows, repeated, null, null));
+        return this;
+    }
+
+    /** One execution in the transaction with this number. */
+    Trace inTransaction(int transaction, String requestId, String endpoint, String sql, long startedAtMillis) {
+        requests.computeIfAbsent(requestId, k -> new ArrayList<>()).add(new StatementRow(nextId++, requestId, endpoint,
+                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, null, null, null,
+                transaction));
         return this;
     }
 
     /** One execution of a service of the project. */
     Trace addOf(String service, String requestId, String endpoint, String sql, long startedAtMillis) {
         requests.computeIfAbsent(requestId, k -> new ArrayList<>()).add(new StatementRow(nextId++, requestId, endpoint,
-                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, null, null, service));
+                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, null, null, service, null));
         return this;
     }
 

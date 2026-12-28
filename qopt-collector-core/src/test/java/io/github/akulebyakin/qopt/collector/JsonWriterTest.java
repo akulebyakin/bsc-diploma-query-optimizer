@@ -109,7 +109,8 @@ class JsonWriterTest {
                 List.of(new MappingReport.EntityMapping("Owner", "org.example.Owner", "owners",
                         MappingReport.IdGeneration.IDENTITY, null, 0, 0)),
                 List.of(new MappingReport.AssociationMapping("Owner", "pets", MappingReport.AssociationKind.ONE_TO_MANY,
-                        MappingReport.Fetch.EAGER, "pets", null, 10)));
+                        MappingReport.Fetch.EAGER, "pets", null, 10, "owner", MappingReport.Fetch.LAZY,
+                        "owner_id")));
 
         JsonNode json = MAPPER.readTree(JsonWriter.write(report));
 
@@ -125,6 +126,9 @@ class JsonWriterTest {
         assertThat(a.get("fetch").asText()).isEqualTo("EAGER");
         assertThat(a.get("joinTable").isNull()).isTrue();
         assertThat(a.get("batchSize").asInt()).isEqualTo(10);
+        assertThat(a.get("mappedBy").asText()).isEqualTo("owner");
+        assertThat(a.get("declaredFetch").asText()).isEqualTo("LAZY");
+        assertThat(a.get("keyColumn").asText()).isEqualTo("owner_id");
         assertThat(MAPPER.treeToValue(json, MappingReport.class)).isEqualTo(report);
     }
 }

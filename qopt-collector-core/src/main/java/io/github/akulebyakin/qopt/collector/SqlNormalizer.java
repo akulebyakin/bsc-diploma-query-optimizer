@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.collector;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -14,7 +15,9 @@ import java.util.regex.Pattern;
  *
  * <p>Two numbers are kept because they belong to the statement and not to the data (ADR 0071): a plain integer row count
  * after {@code LIMIT}, {@code OFFSET} or {@code FETCH FIRST|NEXT}, and the {@code 1} of {@code EXISTS (SELECT 1}. A
- * masked one would be a placeholder without a JDBC parameter, and the statement could not be replayed.
+ * masked one would be a placeholder without a JDBC parameter, and the statement could not be replayed. The conditions
+ * {@code 1=0} and {@code 1=1} are kept as well: Hibernate writes them for an empty {@code IN} list, and masked they would
+ * look like a condition that can match rows.
  *
  * <p>A backslash before a quote ({@code \'}) inside a plain string has two readings: with
  * {@code standard_conforming_strings=on} (PostgreSQL's default) the backslash is an ordinary character and the quote
@@ -33,6 +36,12 @@ public final class SqlNormalizer {
             "(?<![\\w$.\"])(?:limit|offset|fetch\\s{1,20}(?:first|next))\\s{1,20}$", Pattern.CASE_INSENSITIVE);
     private static final Pattern EXISTS_BEFORE = Pattern.compile(
             "(?<![\\w$.\"])exists\\s{0,20}\\(\\s{0,20}select\\s{1,20}$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CONSTANT_CONDITION = Pattern.compile("[01]\\s{0,20}=\\s{0,20}[01](?![\\w$.])");
+    /** A condition starts here, so the constant is not the end of an expression such as {@code a + 1 = 0}. */
+    private static final Pattern CONDITION_BEFORE = Pattern.compile(
+            "(?:\\(|(?<![\\w$.\"])(?:where|and|or|on|not|when|having))\\s{0,20}$", Pattern.CASE_INSENSITIVE);
+    /** What may follow it: the end, a parenthesis or a keyword, but no operator. */
+    private static final Pattern CONDITION_AFTER = Pattern.compile("\\s*(?:$|[);]|[a-z])", Pattern.CASE_INSENSITIVE);
     /** Longer digit runs are masked: no page has that many rows, but a card or phone number has as many digits. */
     private static final int MAX_ROW_COUNT_DIGITS = 9;
     /** Characters before the number that the patterns above can span. */
@@ -139,8 +148,9 @@ public final class SqlNormalizer {
                     out.append(c);
                     scan.i++;
                 } else {
-                    scan.i = skipNumber(sql, i);
-                    if (isStatementConstant(sql, i, scan.i)) {
+                    int condition = constantCondition(sql, i);
+                    scan.i = condition > 0 ? condition : skipNumber(sql, i);
+                    if (condition > 0 || isStatementConstant(sql, i, scan.i)) {
                         out.append(sql, i, scan.i);
                     } else {
                         out.append('?');
@@ -152,6 +162,14 @@ public final class SqlNormalizer {
             }
         }
         return new Lexed(out.toString(), scan.complete, scan.backslashQuote);
+    }
+
+    /** End of a condition such as {@code 1=0} that starts here and stands alone, or -1. */
+    private static int constantCondition(String sql, int start) {
+        Matcher condition = CONSTANT_CONDITION.matcher(sql).region(start, sql.length());
+        return condition.lookingAt()
+                && CONDITION_BEFORE.matcher(sql.substring(Math.max(0, start - KEYWORD_WINDOW), start)).find()
+                && CONDITION_AFTER.matcher(sql).region(condition.end(), sql.length()).lookingAt() ? condition.end() : -1;
     }
 
     /** True for a row count or the constant of {@code EXISTS (SELECT 1} that stands alone, not in an expression. */

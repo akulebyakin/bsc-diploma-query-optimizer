@@ -87,6 +87,8 @@ final class StatementListener implements QueryExecutionListener {
                 return;
             }
             RowCounter rows = RowCounter.of(execInfo.getResult());
+            Integer transaction = request == null ? null
+                    : request.connections.transactionOf(execInfo.getConnectionId());
             for (QueryInfo query : queryInfoList) {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
@@ -94,7 +96,7 @@ final class StatementListener implements QueryExecutionListener {
                 String sql = query == first ? firstSql
                         : sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
                 sink.accept(new StatementEvent(origin.requestId, origin.endpoint, startedAt, share, sql, params,
-                        origin.location, batchSize, execInfo.isSuccess()), rows);
+                        origin.location, batchSize, execInfo.isSuccess()).withTransaction(transaction), rows);
             }
         } catch (VirtualMachineError e) {
             throw e;
@@ -126,7 +128,8 @@ final class StatementListener implements QueryExecutionListener {
             if (origin != null) {
                 sink.accept(new StatementEvent(origin.requestId, origin.endpoint, startMillis, duration, sql,
                         parameters == null ? List.of() : parameters.shapes(batchSize > 1), origin.location,
-                        Math.max(1, batchSize), success), RowCounter.of(result));
+                        Math.max(1, batchSize), success, null, null,
+                        request == null ? null : request.connections.transactionOf(connectionId)), RowCounter.of(result));
             }
         } catch (VirtualMachineError e) {
             throw e;

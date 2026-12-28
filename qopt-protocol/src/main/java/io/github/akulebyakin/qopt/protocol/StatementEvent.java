@@ -19,6 +19,8 @@ import java.util.Objects;
  *                             the event was sent, or from a collector that does not count them (ADR 0086)
  * @param rowsRepeated         how many of {@code rowsRead} the previous run of the same background work read as well, with
  *                             the same values; an estimate above 128 rows. Null if there is nothing to compare (ADR 0087)
+ * @param transaction          number of the transaction within the request or run, so that statements of one transaction
+ *                             have the same; null outside a request or from an older collector (ADR 0105)
  */
 public record StatementEvent(
         String requestId,
@@ -31,7 +33,8 @@ public record StatementEvent(
         int batchSize,
         boolean success,
         Long rowsRead,
-        Long rowsRepeated) {
+        Long rowsRepeated,
+        Integer transaction) {
 
     public StatementEvent {
         Objects.requireNonNull(sql, "sql");
@@ -47,18 +50,27 @@ public record StatementEvent(
         if (rowsRepeated != null && (rowsRead == null || rowsRepeated < 0 || rowsRepeated > rowsRead)) {
             throw new IllegalArgumentException("rowsRepeated must be between 0 and rowsRead");
         }
+        if (transaction != null && transaction < 1) {
+            throw new IllegalArgumentException("transaction must be at least 1");
+        }
         params = List.copyOf(params);
     }
 
     /** A statement whose rows were not counted. */
     public StatementEvent(String requestId, String endpoint, long startedAtEpochMillis, long durationNanos, String sql,
                           List<ParamShape> params, CodeLocation location, int batchSize, boolean success) {
-        this(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location, batchSize, success, null, null);
+        this(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location, batchSize, success, null, null, null);
     }
 
     /** The same statement with the number of rows that were read, and of those read before; null if unknown. */
     public StatementEvent withRows(Long rows, Long repeated) {
         return new StatementEvent(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location,
-                batchSize, success, rows, repeated);
+                batchSize, success, rows, repeated, transaction);
+    }
+
+    /** The same statement as part of a transaction; null if unknown. */
+    public StatementEvent withTransaction(Integer number) {
+        return new StatementEvent(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location,
+                batchSize, success, rowsRead, rowsRepeated, number);
     }
 }

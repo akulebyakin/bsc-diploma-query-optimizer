@@ -1,5 +1,8 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
+import io.github.akulebyakin.qopt.protocol.MappingReport.Fetch;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationMapping;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationKind;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
@@ -220,5 +223,38 @@ class NPlusOneAdvisorTest {
     @Test
     void whereWithoutFromGivesNoFix() {
         assertThat(NPlusOneAdvisor.advise(finding("select ? where 1 = ?", null, 10), Optional.empty())).isEmpty();
+    }
+
+    private static final String PASSPORT_SQL = "select p1_0.id,p1_0.number from passports p1_0 where p1_0.owner_id=?";
+
+    /** Hibernate cannot batch the side of a one-to-one without the foreign key (ADR 0105). */
+    @Test
+    void aOneToOneWithoutTheForeignKeyIsLoadedByTheQueryOfItsOwner() {
+        AssociationMapping passport = new AssociationMapping("com.example.Owner", "passport",
+                AssociationKind.ONE_TO_ONE, Fetch.EAGER, "passports", null, 0, "owner", Fetch.LAZY, "owner_id");
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.adviseOneToOne(finding(PASSPORT_SQL, Rows.OWNERS_SQL, 17),
+                Optional.of("owners"), passport).orElseThrow();
+        assertThat(fix.ormChanges()).containsExactly(
+                new OrmChange("JOIN_FETCH", "owners -> passports.owner_id", "left join fetch owner.passport"),
+                new OrmChange("ENTITY_GRAPH", "owners -> passports.owner_id",
+                        "@EntityGraph(attributePaths = \"passport\")"));
+        assertThat(fix.batchSize()).isNull();
+        assertThat(fix.summary()).contains("load Owner.passport in the query that reads Owner")
+                .contains("have no effect");
+        assertThat(fix.afterSqlTemplate()).contains("owner_id in ({ids})");
+    }
+
+    @Test
+    void repeatsInTransactionsOfTheirOwnGetNoBatchSize() {
+        NPlusOneFinding found = new NPlusOneFinding("JOB Mailer.send", "f", Rows.VISITS_SQL, null, null, 34, 17, 17, 2,
+                1000, 0.5, Rows.CONTROLLER, java.util.Map.of(), true);
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(found, Optional.of("pets")).orElseThrow();
+        assertThat(fix.ormChanges()).containsExactly(
+                new OrmChange("FIND_ALL_BY_ID", "visits.pet_id", "where pet_id in (:ids)"));
+        assertThat(fix.batchSize()).isNull();
+        assertThat(fix.summary()).contains("each time in its own transaction").contains("change nothing")
+                .contains("before the loop");
+        assertThat(NPlusOneAdvisor.adviseById(found).orElseThrow().ormChanges().getFirst().snippet())
+                .isEqualTo("findAllById(ids)");
     }
 }

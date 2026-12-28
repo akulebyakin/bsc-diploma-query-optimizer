@@ -31,12 +31,13 @@ public interface AnalysisDatabase {
 
     interface Session extends AutoCloseable {
 
-        /** Major version of the server; {@code EXPLAIN (GENERIC_PLAN)} needs 16 or later. */
+        /** Major version of the server; a generic plan needs 12 or later. */
         int serverMajorVersion();
 
         /**
-         * {@code EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)} of one statement written with {@code $1..$n}; one
-         * trailing {@code ;} is removed, any other {@code ;} is refused.
+         * {@code EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)} of one statement written with {@code $1..$n}; before
+         * PostgreSQL 16 the same plan comes from a prepared statement. One trailing {@code ;} is removed, any other
+         * {@code ;} is refused.
          */
         String explainGenericPlan(String positionalSql);
 
@@ -93,9 +94,25 @@ public interface AnalysisDatabase {
      * A column: {@code baseType} is the {@code pg_type.typname} of its type (e.g. {@code text}, {@code varchar},
      * {@code bpchar}, {@code citext}); {@code collationProvider} is {@code c} (libc), {@code i} (ICU), {@code b}
      * (builtin) or null for a non-collatable type; {@code collationLocale} the locale of the effective collation (the
-     * database default resolved); {@code enumType} is true for a PostgreSQL enum.
+     * database default resolved); {@code enumType} is true for a PostgreSQL enum. {@code blockingCasts} are the
+     * implicit casts from the enum type to another one, as {@code visit_state AS text}, if they make PostgreSQL refuse
+     * the comparison of the column with a value of its own type ("operator is not unique"); empty otherwise.
+     * {@code shares} describe how even the values are.
      */
-    record Column(String name, String baseType, String collationProvider, String collationLocale, boolean enumType) {
+    record Column(String name, String baseType, String collationProvider, String collationLocale, boolean enumType,
+                  List<String> blockingCasts, Shares shares) {
+
+        /**
+         * Parts of the table that the most common and the rarest known value fill, from {@code pg_stats} (ADR 0105);
+         * null if not known.
+         */
+        record Shares(double mostCommon, double rarest) {
+        }
+
+        public Column(String name, String baseType, String collationProvider, String collationLocale, boolean enumType,
+                      List<String> blockingCasts) {
+            this(name, baseType, collationProvider, collationLocale, enumType, blockingCasts, null);
+        }
 
         /** Names {@code format_type} prints where they differ from {@code pg_type.typname}. */
         private static final Map<String, String> SQL_NAMES = Map.of("int2", "smallint", "int4", "integer",
@@ -105,6 +122,11 @@ public interface AnalysisDatabase {
 
         Column(String name, String baseType, String collationProvider, String collationLocale) {
             this(name, baseType, collationProvider, collationLocale, false);
+        }
+
+        public Column(String name, String baseType, String collationProvider, String collationLocale,
+                      boolean enumType) {
+            this(name, baseType, collationProvider, collationLocale, enumType, List.of());
         }
 
         /**

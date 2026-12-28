@@ -2502,7 +2502,7 @@ export interface components {
             summary: string;
             /** @description "METHOD route" of the requests that ran the statement; null outside a request */
             endpoint: string | null;
-            /** @description Recorded application frame, e.g. OwnerController.processFindForm(); null when none */
+            /** @description Recorded application frame, e.g. OwnerController.processFindForm(); null when none, and for DUPLICATE_INDEX and OPEN_SESSION_IN_VIEW, which no code location causes */
             placeInCode?: string | null;
             /** @description Executions of the statement counted by that run */
             calls: number;

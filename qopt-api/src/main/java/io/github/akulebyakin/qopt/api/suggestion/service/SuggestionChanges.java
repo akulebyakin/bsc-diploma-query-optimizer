@@ -38,7 +38,8 @@ final class SuggestionChanges {
             case RewriteRecommendation rewrite -> removed(recommendation.getBeforeSql()) + "\n"
                     + added(rewrite.getRewrittenSql());
             case OrmFixRecommendation orm -> ormDiff(orm);
-            case BatchWriteRecommendation batch -> added(batchChange(batch));
+            case BatchWriteRecommendation batch -> added(batchChange(batch) + "\n// or for this place only:\nsession.setJdbcBatchSize("
+                    + batch.getBatchRows() + ");");
             default -> "";
         };
     }

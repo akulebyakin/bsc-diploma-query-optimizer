@@ -155,10 +155,10 @@ class AnalysisServiceTest {
 
     @Test
     void serverWithoutGenericPlansIsSkipped() {
-        service(new StubDatabase(null).version(15), CONFIGURED).analyze(1);
+        service(new StubDatabase(null).version(11), CONFIGURED).analyze(1);
         verify(repository).saveRun(run.capture(), any(), any());
         assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.SKIPPED);
-        assertThat(run.getValue().fullScanNote()).contains("PostgreSQL 15").contains("16 or later");
+        assertThat(run.getValue().fullScanNote()).contains("PostgreSQL 11").contains("12 or later");
     }
 
     @Test

@@ -46,8 +46,18 @@ class FilterPredicatesTest {
     @Test
     void disjunctionGivesNothing() {
         assertThat(FilterPredicates.parse("((a = $1) OR (b = $2))", "t")).isEmpty();
-        assertThat(FilterPredicates.parse("((c = $3) AND ((a = $1) OR (b = $2)))", "t")).isEmpty();
+        assertThat(FilterPredicates.hasAlternatives("((a = $1) OR (b = $2))")).isTrue();
         assertThat(FilterPredicates.parse(null, "t")).isEmpty();
+    }
+
+    /** Rows must pass every term of an AND, so the terms without OR are enough for an index (ADR 0105). */
+    @Test
+    void aDisjunctionInsideAConjunctionLeavesTheOtherTerms() {
+        String filter = "((c = $3) AND ((a = $1) OR (b = $2)) AND (d > $4))";
+        assertThat(FilterPredicates.parse(filter, "t")).containsExactly(new Predicate("c", Kind.EQUALITY, 3),
+                new Predicate("d", Kind.RANGE, 4));
+        assertThat(FilterPredicates.hasAlternatives(filter)).isTrue();
+        assertThat(FilterPredicates.hasAlternatives("((c = $3) AND (name = 'x OR y'::text))")).isFalse();
     }
 
     @Test
@@ -81,7 +91,7 @@ class FilterPredicatesTest {
         assertThat(FilterPredicates.parse("((status)::text = $1)", "o")).singleElement()
                 .satisfies(p -> assertThat(p.castType()).isEqualTo("text"));
         assertThat(FilterPredicates.parse("(((email)::character varying(20))::text = $1)", "o")).isEmpty();
-        assertThat(FilterPredicates.parse("(status = ($1)::order_status)", "o")).singleElement()
+        assertThat(FilterPredicates.parse("(status = ($1)::visit_state)", "o")).singleElement()
                 .satisfies(p -> assertThat(p.castType()).isNull());
     }
 

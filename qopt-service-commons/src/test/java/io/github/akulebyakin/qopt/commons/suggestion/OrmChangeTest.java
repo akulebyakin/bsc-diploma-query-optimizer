@@ -39,7 +39,8 @@ class OrmChangeTest {
 
     @Test
     void typeNames() {
-        assertThat(List.of(OrmChange.BATCH_SIZE, OrmChange.DEFAULT_BATCH_FETCH_SIZE, OrmChange.JOIN_FETCH))
-                .containsExactly("BATCH_SIZE", "DEFAULT_BATCH_FETCH_SIZE", "JOIN_FETCH");
+        assertThat(List.of(OrmChange.BATCH_SIZE, OrmChange.DEFAULT_BATCH_FETCH_SIZE, OrmChange.JOIN_FETCH,
+                OrmChange.ENTITY_GRAPH))
+                .containsExactly("BATCH_SIZE", "DEFAULT_BATCH_FETCH_SIZE", "JOIN_FETCH", "ENTITY_GRAPH");
     }
 }

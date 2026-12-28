@@ -114,11 +114,11 @@ log "output: $OUT_DIR"
 build_cmd() {  # module image-tag [extra docker build args...]
   local module="$1" image="$2"; shift 2
   if [[ "$module" == qopt-web ]]; then
-    docker build "${EXTRA[@]}" "$@" --build-arg REVISION="$revision" -t "$image" "$work/src/qopt-web"
+    docker build ${EXTRA[@]+"${EXTRA[@]}"} "$@" --build-arg REVISION="$revision" -t "$image" "$work/src/qopt-web"
   else
     local target=service
     [[ "$module" == qopt-migrate ]] && target=job
-    docker build "${EXTRA[@]}" "${JAVA_EXTRA[@]}" -f "$work/src/docker/java-service.Dockerfile" --target "$target" \
+    docker build ${EXTRA[@]+"${EXTRA[@]}"} ${JAVA_EXTRA[@]+"${JAVA_EXTRA[@]}"} -f "$work/src/docker/java-service.Dockerfile" --target "$target" \
       --build-arg MODULE="$module" --build-arg REVISION="$revision" "$@" -t "$image" "$work/src"
   fi
 }

@@ -94,6 +94,15 @@ final class SpikeBatches {
                 e.success())).toList());
     }
 
+    /** The same statements, each in a transaction of its own, as with {@code REQUIRES_NEW} in a loop (ADR 0105). */
+    static EventBatch inOwnTransactions(EventBatch b) {
+        List<StatementEvent> events = new ArrayList<>();
+        for (StatementEvent e : b.statements()) {
+            events.add(e.withTransaction(events.size() + 1));
+        }
+        return batch(events);
+    }
+
     /** The same statements sent by another application. */
     static EventBatch ofService(String appName, EventBatch b) {
         return new EventBatch(b.protocolVersion(), appName, b.collectorVersion(), b.sentAtEpochMillis(),

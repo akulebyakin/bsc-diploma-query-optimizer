@@ -113,11 +113,13 @@ public class QoptTemporalInterceptor extends WorkerInterceptorBase {
 
     private static final class ActivityRuns extends ActivityInboundCallsInterceptorBase {
 
+        private final ActivityInboundCallsInterceptor next;
         private final BackgroundRuns runs;
         private String name = "unknown";
 
         ActivityRuns(ActivityInboundCallsInterceptor next, BackgroundRuns runs) {
             super(next);
+            this.next = next;
             this.runs = runs;
         }
 
@@ -135,7 +137,10 @@ public class QoptTemporalInterceptor extends WorkerInterceptorBase {
         @Override
         public ActivityOutput execute(ActivityInput input) {
             try (BackgroundRuns.Run run = runs.start(WorkKind.ACTIVITY, name)) {
-                return super.execute(input);
+                return next.execute(input);
+            } catch (Throwable e) {
+                StackTraces.withoutOwnFrames(e);
+                throw e;
             }
         }
     }

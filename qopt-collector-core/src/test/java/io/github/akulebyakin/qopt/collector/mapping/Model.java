@@ -14,6 +14,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.BatchSize;
@@ -33,6 +34,19 @@ final class Model {
 
         @OneToMany(mappedBy = "owner", fetch = FetchType.EAGER)
         Set<Pet> pets = new HashSet<>();
+
+        @OneToOne(mappedBy = "owner", fetch = FetchType.LAZY)
+        Passport passport;
+    }
+
+    @Entity
+    @Table(name = "passports")
+    static class Passport {
+        @Id
+        Integer id;
+
+        @OneToOne(fetch = FetchType.LAZY)
+        Owner owner;
     }
 
     @Entity
@@ -95,5 +109,6 @@ final class Model {
         Integer id;
     }
 
-    static final Class<?>[] ALL = {Owner.class, Pet.class, PetType.class, Visit.class, Vet.class, Specialty.class};
+    static final Class<?>[] ALL = {Owner.class, Pet.class, PetType.class, Visit.class, Vet.class, Specialty.class,
+            Passport.class};
 }

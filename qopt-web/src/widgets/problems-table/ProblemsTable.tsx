@@ -14,6 +14,11 @@ import { formatCount } from '@/shared/lib/format';
 import { Icon, SortHeader, Sparkline, Table, tableStyles, toneColor } from '@/shared/ui';
 import styles from './ProblemsTable.module.css';
 
+const NOT_IN_CODE: Partial<Record<ProblemSummary['type'], string>> = {
+  DUPLICATE_INDEX: 'Database schema',
+  OPEN_SESSION_IN_VIEW: 'Application setting',
+};
+
 interface Props {
   items: ProblemSummary[];
   selectedId: number | null;
@@ -78,7 +83,7 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
         </div>
       </td>
       <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
-        {p.placeInCode ?? 'No application frame'}
+        {p.placeInCode ?? NOT_IN_CODE[p.type] ?? 'No application frame'}
       </td>
       <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Calls">
         <span className={styles.calls}>

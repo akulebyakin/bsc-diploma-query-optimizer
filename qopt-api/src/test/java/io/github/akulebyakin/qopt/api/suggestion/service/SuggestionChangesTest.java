@@ -65,7 +65,10 @@ class SuggestionChangesTest {
         when(batch.getBatchRows()).thenReturn(12);
 
         assertThat(SuggestionChanges.change(batch)).isEqualTo("hibernate.jdbc.batch_size=12");
-        assertThat(SuggestionChanges.diff(batch)).isEqualTo("+hibernate.jdbc.batch_size=12");
+        assertThat(SuggestionChanges.diff(batch)).isEqualTo("""
+                +hibernate.jdbc.batch_size=12
+                +// or for this place only:
+                +session.setJdbcBatchSize(12);""");
     }
 
     @Test

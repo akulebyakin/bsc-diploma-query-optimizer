@@ -32,7 +32,7 @@ public final class SqlShapes {
 
     private static final Pattern AND_START = Pattern.compile("and\\b");
     private static final Pattern OR_START = Pattern.compile("or\\b");
-    private static final Pattern CONSTANTS = Pattern.compile("(\\?|\\d+)(=|<>|!=)(\\?|\\d+)|false");
+    private static final Pattern CONSTANTS = Pattern.compile("\\?(=|<>|!=)(\\?|\\d+)|\\d+(=|<>|!=)\\?|1=0|false");
 
     /** What can follow a table without an alias. */
     private static final String AFTER_TABLE = "where|on|set|join|left|right|inner|full|cross|natural|using|group|order"
@@ -40,6 +40,14 @@ public final class SqlShapes {
     /** More than one table: a join, a list of tables or a subquery. */
     private static final Pattern SEVERAL_TABLES = Pattern.compile("\\bjoin\\b|\\bfrom\\b[^()]*?,|\\bselect\\b.*\\bselect\\b",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    private static final Pattern ENTITY_UPDATE = Pattern.compile(
+            "update [\\w$.\"]+ set \"?[\\w$]+\"?=\\?(?:,\"?[\\w$]+\"?=\\?)* where (\"?[\\w$]+\"?)=\\?(?: and \"?[\\w$]+\"?=\\?)?",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern ENTITY_DELETE = Pattern.compile(
+            "delete from [\\w$.\"]+ where (\"?[\\w$]+\"?)=\\?(?: and \"?[\\w$]+\"?=\\?)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROW_LOCK = Pattern.compile("\\bfor\\s+(?:no\\s+key\\s+)?update\\b",
+            Pattern.CASE_INSENSITIVE);
 
     private static final String NOT_IN_NAME = "(?<![\\w$.\"])";
     private static final String VALUE = "\\(*\\s*(?:\\?|\\$\\d|\\d|'|any\\b|cast\\b)";
@@ -61,6 +69,36 @@ public final class SqlShapes {
     public static Optional<String> writtenTable(String sql) {
         Matcher m = WRITE.matcher(sql);
         return m.find() ? Optional.of(unquote(m.group(2))) : Optional.empty();
+    }
+
+    /**
+     * True if Hibernate wrote the UPDATE or DELETE for an entity: every value is a parameter and the row is found by its
+     * id (and version). {@code hibernate.jdbc.batch_size} batches only these, not a query of the application.
+     */
+    public static boolean entityWrite(String sql) {
+        String statement = sql.strip();
+        Matcher m = ENTITY_UPDATE.matcher(statement);
+        if (!m.matches()) {
+            m = ENTITY_DELETE.matcher(statement);
+        }
+        if (!m.matches()) {
+            return false;
+        }
+        String id = unquote(m.group(1)).toLowerCase(Locale.ROOT);
+        String table = bareName(writtenTable(sql).orElse("")).toLowerCase(Locale.ROOT);
+        // owner_id finds one row of owners, but several of pets
+        return id.equals("id") || (id.endsWith("_id") && table.startsWith(id.substring(0, id.length() - 3)));
+    }
+
+    /** True if the statement locks the rows it reads: {@code FOR UPDATE} or {@code FOR NO KEY UPDATE}. */
+    public static boolean locksRows(String sql) {
+        return ROW_LOCK.matcher(sql).find();
+    }
+
+    /** True if the outermost filter compares {@code column} with one value or a list of them. */
+    public static boolean filteredBy(String sql, String column) {
+        return Pattern.compile("(?:^|[\\s(])\"?" + Pattern.quote(unquote(column).toLowerCase(Locale.ROOT))
+                + "\"?(?:=\\(?[?$]|=any\\(| in\\(|in\\()").matcher(filter(sql)).find();
     }
 
     /** First table after {@code FROM}, without quotes and schema. */
@@ -151,8 +189,9 @@ public final class SqlShapes {
 
     /**
      * True if the whole outermost filter depends on a comparison of two constants, such as {@code 1 = 0}, which
-     * Hibernate writes for an empty {@code IN} list and the collector stores as {@code ? = ?}. The values are not
-     * known, so the statement may return no row at all and the planner's estimate means nothing.
+     * Hibernate writes for an empty {@code IN} list. An older collector stores it as {@code ? = ?}: the values are not
+     * known, so the statement may return no row at all and the planner's estimate means nothing. {@code 1 = 1} is
+     * always true and does not count.
      */
     public static boolean constantCondition(String sql) {
         return constantTerm(filter(sql));

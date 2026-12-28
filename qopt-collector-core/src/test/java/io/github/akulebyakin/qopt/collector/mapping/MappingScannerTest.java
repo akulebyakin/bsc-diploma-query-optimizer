@@ -108,6 +108,29 @@ class MappingScannerTest {
         });
     }
 
+    /** ADR 0105: what the code asks for, the owning side and the column that a query for the association compares. */
+    @Test
+    void readsTheOwningSideAndTheKeyColumn() {
+        assertThat(association("Owner", "passport")).satisfies(a -> {
+            assertThat(a.inverseOneToOne()).isTrue();
+            assertThat(a.mappedBy()).isEqualTo("owner");
+            assertThat(a.declaredFetch()).isEqualTo(Fetch.LAZY);
+            assertThat(a.fetch()).isEqualTo(Fetch.EAGER);
+            assertThat(a.keyColumn()).isEqualTo("owner_id");
+        });
+        assertThat(association("Passport", "owner")).satisfies(a -> {
+            assertThat(a.inverseOneToOne()).isFalse();
+            assertThat(a.mappedBy()).isNull();
+            assertThat(a.fetch()).isEqualTo(Fetch.LAZY);
+            assertThat(a.keyColumn()).isEqualTo("id");
+        });
+        assertThat(association("Pet", "owner").keyColumn()).isEqualTo("id");
+        assertThat(association("Owner", "pets").keyColumn()).isEqualTo("owner_id");
+        assertThat(association("Owner", "pets").mappedBy()).isEqualTo("owner");
+        assertThat(association("Vet", "specialties").keyColumn()).containsIgnoringCase("vet_id");
+        assertThat(association("Pet", "tags").keyColumn()).containsIgnoringCase("pet_id");
+    }
+
     /** The platform matches the report with the statements by this name (DEF-66). */
     @Test
     void withoutANameTheReportHasTheNameOfTheStatements() {
