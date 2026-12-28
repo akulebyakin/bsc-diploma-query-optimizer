@@ -33,7 +33,7 @@ automated tests are one to three representative classes (paths exist; the full l
 | US5.3 | Should | Execution plans before and after as trees | VER-13 | `PlansTest.java`<br>`PlanComparison.test.tsx`<br>`plans.spec.ts` | PASS (1/1) | - |
 | US5.4 | Could | Report of a project and period | - | `ReportPage.test.tsx` | - | - |
 | US5.5 | Could | Fix plan and pull requests | - | `FixPlanApiIT.java`<br>`PullRequestApiIT.java`<br>`FixPlanPage.test.tsx` | - | - |
-| US6.1 | Should | Live metrics per endpoint | - | - | - | - |
+| US6.1 | Should | Live metrics per endpoint | - | `EndpointAnalyticsIT.java`<br>`LivePage.test.tsx` | - | - |
 | US7.1 | Must | Register a project and obtain a key | ING-01, ING-02, ING-03, PRJ-01, PRJ-02, PRJ-03, PRJ-04, PRJ-06 | `ProjectsApiIT.java`<br>`IngestIT.java` | PASS (8/8) | - |
 | US7.2 | Should | Roles; 403 without the role | AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07, DEC-06, PRJ-05 | `ActionTest.java`<br>`MethodSecurityIT.java`<br>`ProjectAndUserRoleMatrixIT.java` | PARTIAL (8/9 passed, 1 not executed) | DEF-09, DEF-16 |
 | NFR1 | NFR | Collector overhead (p95 +5 %, CPU +3 %) | - | - | - | - |
@@ -52,10 +52,10 @@ automated tests are one to three representative classes (paths exist; the full l
 | Set | Requirements | With test cases | With automated tests | All cases passed in cycle 2 |
 |---|---|---|---|---|
 | Must stories | 12 | 12 (100 %) | 12 (100 %) | 12 (100 %) |
-| All stories | 24 | 15 (62 %) | 18 (75 %) | 14 (58 %) |
+| All stories | 24 | 15 (62 %) | 20 (83 %) | 14 (58 %) |
 | NFR1-NFR7 | 7 | 6 (86 %) | 6 (86 %) | 4 (57 %) |
 | Scenarios SC1-SC3 | 3 | 3 (100 %) | 3 (100 %) | 2 (67 %) |
-| All | 34 | 24 (71 %) | 27 (79 %) | 20 (59 %) |
+| All | 34 | 24 (71 %) | 29 (85 %) | 20 (59 %) |
 
 Test cases ids are shown without the prefix `TC-`.
 
@@ -71,7 +71,7 @@ Test cases ids are shown without the prefix `TC-`.
 | US4.4 (Should) | not implemented |
 | US5.4 (Could) | Could story (ADR 0045); automated tests only |
 | US5.5 (Could) | added 2026-12-26 (ADR 0091, 0092); automated tests and one [run by hand](../fix-plan-2026-12-26.md) |
-| US6.1 (Should) | not built (cut order in PLAN.md) |
+| US6.1 (Should) | built after the test cycles: page Live (ADR 0076); automated tests only |
 | NFR1 (NFR) | measured 2026-12-27 outside the test cycles: p95 +3.5%, limit 15% **met**, goal 5% met; CPU +4.2%, goal 3% not met: [collector overhead](../../experiments/collector-overhead/README.md) |
 
 ## 4. Epics
