@@ -30,7 +30,7 @@ BLOCKS = [
 TABLES = {
  "role": ("User role. Codes: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR.", "Exactly the 4 codes of the backlog (US7.2); code in upper case."),
  "problem_type": ("Kind of detected problem; one row per detector.", "Every detector of the platform has a row before it stores problems."),
- "problem_status": ("State of a problem: OPEN or NOT_DETECTED.", "Fixed list."),
+ "problem_status": ("State of a problem: OPEN, NOT_DETECTED or WONT_FIX.", "Fixed list."),
  "recommendation_kind": ("Kind of recommendation: CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE.", "Each kind has exactly one detail table."),
  "recommendation_status": ("State of a recommendation: UNVERIFIED, VERIFIED, ACCEPTED, REJECTED.", "is_final is true only for decisions of a tech lead."),
  "recommendation_status_transition": ("Allowed status changes; read by the trigger on recommendation.", "No transition to the same status; ACCEPTED is reachable only from VERIFIED."),
@@ -307,7 +307,10 @@ COLS_T = {
  ("scenario_version", "document_sha256"): "SHA-256 of the document text the API validated (the input of the scenario reader)",
  ("scenario_version", "created_by_user_id"): "Who stored the version; NULL after the user was deleted",
  ("recommendation", "status"): "Life-cycle status (reference recommendation_status)",
- ("problem", "status"): "OPEN or NOT_DETECTED (reference problem_status)",
+ ("problem", "status"): "OPEN, NOT_DETECTED or WONT_FIX (reference problem_status)",
+ ("problem", "wont_fix_reason"): "Why the team will not fix it (ADR 0099); set only with status WONT_FIX",
+ ("problem", "wont_fix_at"): "When it was marked WONT_FIX",
+ ("problem", "wont_fix_by_user_id"): "Who marked it; NULL after the user was deleted",
  ("problem", "type"): "Detector that found it (reference problem_type)",
  ("assistant_answer", "provider"): "Who answered: the configured provider, e.g. stub",
  ("assistant_answer", "model"): "Model name and version the provider reported; NULL when there was no answer",
@@ -408,7 +411,7 @@ def main():
                 for k in multi:
                     if k["name"] in seen: continue
                     seen.add(k["name"])
-                    L.append(f"- `{k['name']}`: `{k['def']}`")
+                    L.append(f"- `{k['name']}`: `{' '.join(k['def'].split())}`")
             if t["indexes"]:
                 L += ["", "Indexes (besides primary key and unique constraints):"]
                 for i in t["indexes"]:

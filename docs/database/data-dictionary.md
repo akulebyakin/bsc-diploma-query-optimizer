@@ -47,7 +47,7 @@ Fixed lists of codes. Filled by `sql/10_reference_data.sql`, changed only by mig
 
 ### problem_status
 
-**Purpose.** State of a problem: OPEN or NOT_DETECTED.
+**Purpose.** State of a problem: OPEN, NOT_DETECTED or WONT_FIX.
 
 **Data quality.** Fixed list.
 
@@ -583,16 +583,20 @@ Indexes (besides primary key and unique constraints):
 | `project_id` | bigint | yes | FK → endpoint(id, project_id), FK → query_fingerprint(id, project_id), FK → code_location(id, project_id), FK → project(id), UQ |  |  | Owning project |
 | `problem_key` | character(64) | yes | UQ |  | `((problem_key ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of type, fingerprint, endpoint and scanned table: identity across runs |
 | `type` | character varying(20) | yes | FK → problem_type(code) |  |  | Detector that found it (reference problem_type) |
-| `status` | character varying(20) | yes | FK → problem_status(code) | `'OPEN'::character varying` |  | OPEN or NOT_DETECTED (reference problem_status) |
+| `status` | character varying(20) | yes | FK → problem_status(code) | `'OPEN'::character varying` |  | OPEN, NOT_DETECTED or WONT_FIX (reference problem_status) |
 | `fingerprint_id` | bigint | yes | FK → query_fingerprint(id, project_id) |  |  | Fingerprint group |
 | `endpoint_id` | bigint |  | FK → endpoint(id, project_id) |  |  | HTTP endpoint; NULL outside an HTTP request |
 | `code_location_id` | bigint |  | FK → code_location(id, project_id) |  |  | Code location; NULL if no application frame |
 | `first_detected_at` | timestamp with time zone | yes |  | `now()` |  | First detection |
 | `last_detected_at` | timestamp with time zone | yes |  | `now()` |  | Latest detection |
 | `updated_at` | timestamp with time zone | yes |  | `now()` |  | When the row was last changed (set by trigger) |
+| `wont_fix_reason` | character varying(500) |  |  |  |  | Why the team will not fix it (ADR 0099); set only with status WONT_FIX |
+| `wont_fix_at` | timestamp with time zone |  |  |  |  | When it was marked WONT_FIX |
+| `wont_fix_by_user_id` | bigint |  | FK → user_account(id) |  |  | Who marked it; NULL after the user was deleted |
 
 Table constraints:
 - `problem_check`: `CHECK ((last_detected_at >= first_detected_at))`
+- `problem_wont_fix_ck`: `CHECK ( CASE WHEN ((status)::text = 'WONT_FIX'::text) THEN ((wont_fix_at IS NOT NULL) AND (wont_fix_reason IS NOT NULL)) ELSE ((wont_fix_at IS NULL) AND (wont_fix_reason IS NULL) AND (wont_fix_by_user_id IS NULL)) END)`
 - `problem_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 - `problem_fingerprint_fk`: `FOREIGN KEY (fingerprint_id, project_id) REFERENCES query_fingerprint(id, project_id)`
 - `problem_location_fk`: `FOREIGN KEY (code_location_id, project_id) REFERENCES code_location(id, project_id)`
@@ -605,7 +609,7 @@ Indexes (besides primary key and unique constraints):
 - `INDEX problem_location_idx ON problem USING btree (code_location_id)`
 - `INDEX problem_open_endpoint_idx ON problem USING btree (project_id, endpoint_id) WHERE ((status)::text = 'OPEN'::text)`
 
-Triggers: `problem_type_fixed`, `problem_updated_at`
+Triggers: `problem_type_fixed`, `problem_updated_at`, `problem_wont_fix_audit`
 
 ### problem_detection
 

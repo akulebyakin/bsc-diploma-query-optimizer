@@ -165,3 +165,6 @@ GRANT UPDATE (branch, status, failure, checks, run_id, number, url, looked_at, f
 -- versions tested under equal conditions (V43, ADR 0093)
 GRANT SELECT, INSERT ON version_test TO svc_ingest;
 GRANT SELECT ON version_test TO svc_api;
+
+-- the mark "Won't fix" (V47, ADR 0099)
+GRANT UPDATE (status, wont_fix_reason, wont_fix_at, wont_fix_by_user_id) ON problem TO svc_api;

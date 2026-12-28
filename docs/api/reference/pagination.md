@@ -62,7 +62,7 @@ case-sensitive unless noted.
 |---|---|---|
 | `endpoint` | `listProblems` | equals the endpoint name, e.g. `GET /owners` (URL-encode spaces and braces) |
 | `type` | `listProblems` | `N_PLUS_ONE` or `FULL_SCAN` |
-| `status` | `listProblems` | `OPEN` (default), `NOT_DETECTED`, or `ALL` for no filter |
+| `status` | `listProblems` | `OPEN` (default), `NOT_DETECTED`, `WONT_FIX`, or `ALL` for no filter |
 | `period` | `listProblems` | `24h` (default), `7d`, `30d`: last detected within this period before the request; always applied |
 | `q` | `listProblems` | case-insensitive substring of the normalized SQL, the endpoint name, the class name or the method name; `%` and `_` are matched literally |
 | `status` | `listSuggestions` | a suggestion status |

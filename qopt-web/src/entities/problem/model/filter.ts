@@ -2,7 +2,7 @@ import type { ProblemSummary, ProblemType } from '@/shared/api/types';
 
 import { problemTypeValues } from './labels';
 
-export type StatusFilter = 'OPEN' | 'NOT_DETECTED' | 'ALL';
+export type StatusFilter = 'OPEN' | 'NOT_DETECTED' | 'WONT_FIX' | 'ALL';
 export type PeriodFilter = '24h' | '7d' | '30d';
 export type SortKey = 'share' | 'calls';
 
@@ -34,7 +34,7 @@ export function filtersFromParams(params: URLSearchParams): ProblemFilters {
   return {
     endpoint: params.get('endpoint') ?? '',
     type: pick<ProblemType | 'ALL'>(params.get('type'), ['ALL', ...problemTypeValues], 'ALL'),
-    status: pick(params.get('status'), ['OPEN', 'NOT_DETECTED', 'ALL'] as const, 'OPEN'),
+    status: pick(params.get('status'), ['OPEN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const, 'OPEN'),
     period: pick(params.get('period'), ['24h', '7d', '30d'] as const, '24h'),
     q: params.get('q') ?? '',
     sort: pick(params.get('sort'), ['share', 'calls'] as const, 'share'),

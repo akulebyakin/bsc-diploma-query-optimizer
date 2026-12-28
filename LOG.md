@@ -2569,3 +2569,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `RestoredAnalysisDatabase`, `AnalysisDatabase`, `AnalysisRepository`, `CollectorConfig`, `MappingScanner`.
 - Next: Experiment 1 on the fixed version.
 - Open questions: none.
+
+## 2026-12-28 - coding role ("Won't fix" mark of a problem)
+- Done: a tech lead marks a problem as "Won't fix" with a reason and takes it back; grey in the list, not counted as
+  open, kept by later analyses. ADR 0099, V47, API 0.14.0.
+- Files: `qopt-migrate`, `qopt-api` (problem), `qopt-web` (`features/wont-fix`, list, details), `docs/api`,
+  `docs/database`, `docs/ux/ux-specification.md`.
+- Next: none.
+- Open questions: none.

@@ -7,7 +7,9 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -372,6 +374,83 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.nPlusOne.threshold").value(10))
                 .andExpect(jsonPath("$.nPlusOne.affectedRequests").doesNotExist())
                 .andExpect(jsonPath("$.nPlusOne.sequence", hasSize(0)));
+    }
+
+    // ---------------------------------------------------------------- won't fix (ADR 0099)
+
+    static MockHttpServletRequestBuilder markWontFix(long problemId, PlatformRole role, String reason) {
+        return put("/api/v1/problems/{problemId}/wont-fix", problemId).with(SignedIn.as(userId, role))
+                .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content(reason == null ? "{}" : "{\"reason\":\"" + reason + "\"}");
+    }
+
+    static MockHttpServletRequestBuilder clearWontFix(long problemId, PlatformRole role) {
+        return delete("/api/v1/problems/{problemId}/wont-fix", problemId).with(SignedIn.as(userId, role))
+                .with(SignedIn.csrfToken());
+    }
+
+    @Test
+    void aProblemThatWillNotBeFixedLeavesTheOpenOnesUntilTheMarkIsTakenBack() throws Exception {
+        Project own = FIXTURES.project("DONE");
+        long problem = FIXTURES.nPlusOneProblem(own, VISITS_SQL, 190, 0.5, 19);
+        long other = FIXTURES.fullScanProblem(own, OWNERS_SQL, "owners", 100010, 3000, 0.25);
+
+        mvc.perform(markWontFix(problem, PlatformRole.TECH_LEAD, "  Runs once a year for the audit  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WONT_FIX"))
+                .andExpect(jsonPath("$.wontFix.reason").value("Runs once a year for the audit"))
+                .andExpect(jsonPath("$.wontFix.markedBy").value("P. V."))
+                .andExpect(jsonPath("$.wontFix.markedAt").isString());
+        mvc.perform(list(own.id()))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) other)));
+        mvc.perform(list(own.id()).param("status", "WONT_FIX"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) problem)))
+                .andExpect(jsonPath("$.items[0].status").value("WONT_FIX"));
+        mvc.perform(get("/api/v1/projects/{projectId}", own.id()).with(viewer()))
+                .andExpect(jsonPath("$.openProblems").value(1));
+
+        // again: only the reason changes
+        mvc.perform(markWontFix(problem, PlatformRole.TECH_LEAD, "The page is removed in May"))
+                .andExpect(jsonPath("$.wontFix.reason").value("The page is removed in May"));
+
+        mvc.perform(clearWontFix(problem, PlatformRole.TECH_LEAD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.wontFix").doesNotExist());
+    }
+
+    @Test
+    void withoutTheMarkAProblemIsAsTheLatestAnalysisSays() throws Exception {
+        Project own = FIXTURES.project("DONE");
+        long problem = FIXTURES.nPlusOneProblem(own, VISITS_SQL, 190, 0.5, 19);
+        mvc.perform(markWontFix(problem, PlatformRole.TECH_LEAD, "Runs once a year")).andExpect(status().isOk());
+        FIXTURES.analysisRun(own.id(), null, "DONE");
+
+        mvc.perform(clearWontFix(problem, PlatformRole.TECH_LEAD))
+                .andExpect(jsonPath("$.status").value("NOT_DETECTED"));
+        // nothing to take back
+        mvc.perform(clearWontFix(problem, PlatformRole.TECH_LEAD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NOT_DETECTED"));
+    }
+
+    @Test
+    void onlyATechLeadMarksAProblemAndGivesAReason() throws Exception {
+        mvc.perform(markWontFix(visitsProblem, PlatformRole.DEVELOPER, "Runs once a year"))
+                .andExpect(status().isForbidden());
+        mvc.perform(clearWontFix(visitsProblem, PlatformRole.DBA)).andExpect(status().isForbidden());
+        mvc.perform(markWontFix(visitsProblem, PlatformRole.TECH_LEAD, null))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("REQUIRED"));
+        mvc.perform(markWontFix(visitsProblem, PlatformRole.TECH_LEAD, "   too short   "))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_SHORT"));
+        mvc.perform(markWontFix(visitsProblem, PlatformRole.TECH_LEAD, "x".repeat(501)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_LONG"));
+        mvc.perform(markWontFix(Long.MAX_VALUE, PlatformRole.TECH_LEAD, "Runs once a year"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
