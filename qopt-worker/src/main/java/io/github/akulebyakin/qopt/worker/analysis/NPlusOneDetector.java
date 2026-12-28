@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -26,13 +27,21 @@ import java.util.Set;
 public final class NPlusOneDetector {
 
     private final int threshold;
+    /** Services with Open Session in View on, by application name. */
+    private final Set<String> openInView;
     private final Map<Key, Accumulator> accumulators = new LinkedHashMap<>();
 
     public NPlusOneDetector(int threshold) {
+        this(threshold, Set.of());
+    }
+
+    /** @param openInView services with Open Session in View on, by application name */
+    public NPlusOneDetector(int threshold, Set<String> openInView) {
         if (threshold < 1) {
             throw new IllegalArgumentException("threshold must be at least 1");
         }
         this.threshold = threshold;
+        this.openInView = openInView;
     }
 
     /** Convenience for tests and small inputs: groups rows by request (input order kept) and detects. */
@@ -92,7 +101,7 @@ public final class NPlusOneDetector {
             Accumulator acc = accumulators.computeIfAbsent(new Key(first.endpoint(), entry.getKey()),
                     k -> new Accumulator(first.sql()));
             acc.repeatCounts.add(repeats.size());
-            if (StatementRow.inSeparateTransactions(repeats.stream().map(request::get).toList(), threshold)) {
+            if (!sharesSession(first) && StatementRow.inSeparateTransactions(repeats.stream().map(request::get).toList(), threshold)) {
                 acc.ownTransactions++;
             }
             acc.parents.merge(parent.fingerprint(), 1, Integer::sum);
@@ -110,6 +119,12 @@ public final class NPlusOneDetector {
                 }
             }
         }
+    }
+
+    /** With Open Session in View one session lives through all transactions of a web request, so it can batch (DEF-83). */
+    private boolean sharesSession(StatementRow row) {
+        return row.service() != null && openInView.contains(row.service())
+                && EndpointKind.of(row.endpoint()) == EndpointKind.HTTP;
     }
 
     /** Findings ordered by share of endpoint time, largest first; {@code endpointTotals} may contain a null key. */

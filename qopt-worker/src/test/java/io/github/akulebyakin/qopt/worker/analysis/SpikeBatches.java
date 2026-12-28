@@ -26,6 +26,7 @@ final class SpikeBatches {
             + " where o1_0.id=? order by p1_0.name";
     static final String PET_BY_ID_SQL = "select p1_0.id,p1_0.birth_date,p1_0.name,p1_0.owner_id,p1_0.type_id"
             + " from pets p1_0 where p1_0.id=?";
+    static final String VISIT_COUNT_SQL = "select count(v1_0.id) from visits v1_0 where v1_0.pet_id=?";
     static final CodeLocation FIND_FORM = new CodeLocation(
             "org.springframework.samples.petclinic.owner.OwnerController", "processFindForm", 112);
     static final CodeLocation SHOW_OWNER = new CodeLocation(
@@ -73,6 +74,16 @@ final class SpikeBatches {
         events.add(s.event(requestId, "GET /pets", OWNERS_COUNT_SQL, 700_000, List.of(PREFIX), FIND_FORM));
         for (int i = 0; i < pets; i++) {
             events.add(s.event(requestId, "GET /pets", PET_BY_ID_SQL, 80_000, List.of(INT_1), FIND_FORM));
+        }
+        return batch(events);
+    }
+
+    /** Number of visits of every pet, counted one by one after the query for the pets. */
+    static EventBatch visitCounts(SpikeBatches s, String requestId, int pets) {
+        List<StatementEvent> events = new ArrayList<>();
+        events.add(s.event(requestId, "GET /visits/count", Rows.PETS_SQL, 120_000, List.of(INT_1), FIND_FORM));
+        for (int i = 0; i < pets; i++) {
+            events.add(s.event(requestId, "GET /visits/count", VISIT_COUNT_SQL, 80_000, List.of(INT_1), FIND_FORM));
         }
         return batch(events);
     }

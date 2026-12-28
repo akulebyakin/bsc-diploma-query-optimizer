@@ -67,11 +67,11 @@ All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check
 | | Cycles 0-2 (2026-12-03) | With the system tests (2026-12-28) |
 |---|---|---|
 | Defects | 26 | 82 |
-| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 73 / 4 / 4 / 1 |
+| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 75 / 4 / 4 / 1 |
 | Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 34 / 44 / 3 |
 | Closed / open | 22 / 4 | 80 / 2 (DEF-24 documentation; DEF-25 test host) |
 | Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 1.07 (68.2 KLOC) |
-| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 90.4 % (66 of 73) |
+| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 90.7 % (68 of 75) |
 
 54 of the 56 new defects come from three manual tests, of 2026-12-25, 2026-12-27 and 2026-12-28, two from repeating Experiment 1.
 

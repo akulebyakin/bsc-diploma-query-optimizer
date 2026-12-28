@@ -305,7 +305,7 @@ COMMENT ON COLUMN statement_event.rows_read IS
 COMMENT ON COLUMN statement_event.rows_repeated IS
     'How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087)';
 COMMENT ON COLUMN statement_event.transaction_no IS
-    'Number of the transaction within the request or run; with auto-commit every statement has its own; NULL outside a request or from an older collector (ADR 0105)';
+    'Number of the transaction within the request or run; NULL with auto-commit, outside a request or from an older collector (ADR 0105)';
 
 -- =====================================================================================================
 -- Block 5. Analysis and problems (US2.1-US2.4, US5.1)
