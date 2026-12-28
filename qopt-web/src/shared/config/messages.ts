@@ -196,8 +196,6 @@ export const PR = {
   WORKFLOW_ASK_OWNER: 'The workflow is missing. The owner of the project can add it.',
   RUNNER_HINT:
     'Labels separated by commas, such as self-hosted, linux. The machine needs Git and your build tool. Claude Code runs commands on it, so use it for private repositories only.',
-  NO_SECRET: 'Pull requests are not set up on this server. In Fix plan, use Claude Code or By hand instead.',
-  ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',
   CLOSED: (number: number | null | undefined) => `Pull request #${number ?? ''} was closed without merging.`,
   FAILURE: {
     NO_ACCESS: 'GitHub refuses the access. Connect the repository again.',

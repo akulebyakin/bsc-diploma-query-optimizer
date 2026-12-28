@@ -23,11 +23,12 @@ export const paths = {
   /** Two versions of the application compared (ADR 0090). */
   versions: (projectId: number | string) => `/projects/${projectId}/versions`,
   report: (projectId: number | string) => `/projects/${projectId}/report`,
+  /** One page with a row per setting; the addresses below open their row (ADR 0109). */
+  settings: (projectId: number | string) => `/projects/${projectId}/settings`,
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,
   members: (projectId: number | string) => `/projects/${projectId}/settings/members`,
   repository: (projectId: number | string) => `/projects/${projectId}/settings/repository`,
-  displaySettings: '/settings/display',
   /** The own account: name, e-mail, roles; the name can be changed (ADR 0056). */
   profile: '/profile',
   adminUsers: '/admin/users',

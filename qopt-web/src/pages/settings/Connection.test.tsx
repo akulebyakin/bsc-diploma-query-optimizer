@@ -1,47 +1,44 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { CONNECTION } from '@/entities/project';
 import { db } from '@/mocks/db';
 import { C, I, S } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
 
-describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
+describe('Connection (SCR-04, SC1.5-SC1.7)', () => {
   it('shows the three setup steps with the masked key and the live state', async () => {
     renderApp('/projects/1/settings/connection', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument();
-    const status = screen.getByRole('region', { name: 'Status' });
-    expect(await within(status).findByText('Live')).toBeInTheDocument();
-    expect(status).toHaveTextContent('Last datajust now');
+    expect(await screen.findByRole('heading', { name: 'Spring PetClinic is connected' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Last data just now');
     // S-03 confirms only a first contact seen on this page
     expect(screen.queryByText(S.S03('1,840', 6))).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems',
     );
-    expect(screen.getByLabelText('application.properties')).toHaveTextContent('qopt.token=qopt_••••3f9a');
-    expect(screen.getByRole('region', { name: 'Access key' })).toHaveTextContent('Key ending in 3f9a');
+    expect(screen.getByLabelText('src/main/resources/application.properties')).toHaveTextContent(
+      'qopt.token=qopt_••••3f9a',
+    );
+    expect(screen.getByText('Access key ending in 3f9a')).toBeInTheDocument();
   });
 
   it('switches the Maven dependency between Spring Boot 3 and 4', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/settings/connection', { as: 'developer@example.org' });
-    const maven = await screen.findByLabelText('Maven');
+    const maven = await screen.findByLabelText('pom.xml');
     expect(maven).toHaveTextContent('qopt-spring-boot3-starter');
     await user.click(screen.getByRole('radio', { name: 'Spring Boot 4' }));
     expect(maven).toHaveTextContent('qopt-spring-boot4-starter');
   });
 
-  it('says "Not connected" with the time of the last contact when the application went quiet', async () => {
+  it('asks to start the application, with the time of the last contact, when the application went quiet', async () => {
     renderApp('/projects/2/settings/connection', { as: 'developer@example.org' });
-    const status = await screen.findByRole('region', { name: 'Status' });
-    expect(await within(status).findByText('Not connected')).toBeInTheDocument();
-    expect(status).toHaveTextContent('Last contact3 h ago');
-    await userEvent.setup().click(within(status).getByRole('button', { name: 'About this state' }));
-    expect(within(status).getByText(CONNECTION.SILENT.hint)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Start .+ and open any page$/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Last contact 3 h ago');
   });
 
-  it('says "Wrong key" and counts requests with the replaced key', async () => {
+  it('asks for the new key and counts requests with the replaced key', async () => {
     Object.assign(
       db.projects.find((p) => p.id === 2)!,
       {
@@ -51,14 +48,16 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
       },
     );
     renderApp('/projects/2/settings/connection', { as: 'developer@example.org' });
-    const status = await screen.findByRole('region', { name: 'Status' });
-    expect(await within(status).findByText('Wrong key')).toBeInTheDocument();
-    expect(within(status).getByRole('alert')).toHaveTextContent('Requests with the old key b71c: 12.');
+    expect(await screen.findByRole('heading', { name: /^Put the new access key in / })).toBeInTheDocument();
+    const step = screen.getByRole('region', { name: 'Next step' });
+    expect(step).toHaveTextContent('12 requests with the old key');
+    await userEvent.setup().click(within(step).getByRole('button', { name: 'More information' }));
+    expect(step).toHaveTextContent('The old key ends in b71c.');
   });
 
   it('shows the waiting state and the checklist (I-04) after a minute without queries', async () => {
     renderApp('/projects/3/settings/connection', { as: 'developer@example.org' });
-    expect(await screen.findByText(/Waiting for the first queries from Billing API/)).toBeInTheDocument();
+    expect(await screen.findByText('Do the 3 steps below in Billing API')).toBeInTheDocument();
     // Billing API was registered 30 minutes ago in the demo data, so the checklist is due.
     expect(screen.getByText(I.I04)).toBeInTheDocument();
   });
@@ -67,8 +66,8 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     const billing = db.projects.find((p) => p.id === 3)!;
     billing.tokenCreatedAt = new Date().toISOString();
     renderApp('/projects/3/settings/connection', { as: 'developer@example.org' });
-    expect(await screen.findByText(/Waiting for the first queries/)).toBeInTheDocument();
-    expect(screen.getByText('0:00')).toBeInTheDocument();
+    expect(await screen.findByText('Do the 3 steps below in Billing API')).toBeInTheDocument();
+    expect(screen.getByText('Waiting 0:00')).toBeInTheDocument();
     expect(screen.queryByText(I.I04)).not.toBeInTheDocument();
   });
 
@@ -91,9 +90,7 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     await user.click(within(shown).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Access key' })).toHaveTextContent(
-        `Key ending in ${key.slice(-4)}`,
-      ),
+      expect(screen.getByText(`Access key ending in ${key.slice(-4)}`)).toBeInTheDocument(),
     );
   });
 
@@ -109,7 +106,7 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
   it('copies a code block and confirms with S-02', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/settings/connection', { as: 'developer@example.org' });
-    await user.click(await screen.findByRole('button', { name: 'Copy maven' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy pom.xml' }));
     expect(await screen.findByText(S.S02)).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toContain('qopt-spring-boot3-starter');
   });

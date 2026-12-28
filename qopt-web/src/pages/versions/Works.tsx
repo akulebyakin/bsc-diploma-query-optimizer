@@ -115,8 +115,11 @@ function Name({ work, test }: { work: ComparedWork; test?: VersionTest }) {
   const { name, kind } = workOf(work.name);
   return (
     <span className={styles.name}>
-      <span>{name}</span>
-      <span className={styles.caption}>{test?.scenario ? `${kind} · ${test.scenario}` : kind}</span>
+      <span>
+        {name}
+        {test?.scenario ? <InfoTip label="Test data">{test.scenario}</InfoTip> : null}
+      </span>
+      {kind === 'Request' ? null : <span className={styles.caption}>{kind}</span>}
       {test && test.changedStatements.length > 0 ? <ChangedQueries test={test} /> : null}
     </span>
   );
@@ -163,7 +166,7 @@ export function NotTested({ names, info }: { names: readonly string[]; info: str
           return (
             <li key={endpoint}>
               <span>{name}</span>
-              <span className={styles.caption}>{kind}</span>
+              {kind === 'Request' ? null : <span className={styles.caption}>{kind}</span>}
             </li>
           );
         })}

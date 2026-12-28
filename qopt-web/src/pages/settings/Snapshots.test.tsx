@@ -33,7 +33,7 @@ async function choose(file: File) {
   fireEvent.change(await screen.findByLabelText('Database copy file'), { target: { files: [file] } });
 }
 
-describe('SnapshotsPage (SCR-12)', () => {
+describe('Database copies (SCR-12)', () => {
   it('lists the copies without actions for a role that may not add one', async () => {
     renderApp(page(1), { as: 'developer@example.org' });
     const table = await screen.findByRole('table', { name: 'Database copies' });
@@ -56,7 +56,9 @@ describe('SnapshotsPage (SCR-12)', () => {
     });
     renderApp(page(2), { as });
     expect(await screen.findByText('Drop a database copy here')).toBeInTheDocument();
-    expect(screen.getByText(/pg_dump file, up to 2 GB/)).toBeInTheDocument();
+    const zone = screen.getByText('Drop a database copy here').parentElement!;
+    await userEvent.setup().click(within(zone).getByRole('button', { name: 'More information' }));
+    expect(screen.getByText(/A file up to 2 GB/)).toBeInTheDocument();
     await choose(dump('visits.dump', PART + 5));
     const cell = await screen.findByRole('cell', { name: 'visits.dump' });
     expect(cell).toBeInTheDocument();
@@ -69,7 +71,7 @@ describe('SnapshotsPage (SCR-12)', () => {
   it('takes a file dropped on the page', async () => {
     renderApp(page(2), { as: 'dba@example.org' });
     vi.stubGlobal('Blob', NodeBlob);
-    const zone = (await screen.findByText('Drop a database copy here')).parentElement!;
+    const zone = (await screen.findByText('Drop a database copy here')).parentElement!.parentElement!;
     fireEvent.drop(zone, { dataTransfer: { files: [dump('dropped.dump')] } });
     expect(await screen.findByRole('cell', { name: 'dropped.dump' })).toBeInTheDocument();
   });

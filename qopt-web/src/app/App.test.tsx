@@ -194,10 +194,10 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     expect(within(nav).getByRole('link', { name: 'Administration' })).toBeInTheDocument();
   });
 
-  it('redirects project settings to the connection tab and a project to its problems', async () => {
+  it('opens the project settings with no row open, and redirects a project to its problems', async () => {
     renderApp('/projects/1/settings', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/projects/1/settings/connection');
+    expect(window.location.pathname).toBe('/projects/1/settings');
   });
 });
 

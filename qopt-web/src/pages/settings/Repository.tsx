@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { FixPath } from '@/entities/fix-plan';
 import {
   useAddWorkflow,
   useConnectRepository,
@@ -23,17 +24,17 @@ import {
   Card,
   ConfirmDialog,
   InlineError,
-  PageHeader,
+  NextStep,
   SegmentedControl,
   SelectField,
   SkeletonBlock,
   TextField,
   toast,
 } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
-import styles from './RepositoryPage.module.css';
+import styles from './Repository.module.css';
 
-const TITLE = 'GitHub repository (beta)';
+const TITLE = 'Choose the repository';
+const WAY = ['Choose the repository', 'Merge the setup pull request', 'Ready'] as const;
 const GITHUB_RUNNER = 'ubuntu-latest';
 const OWN_RUNNER = 'self-hosted';
 /** One label of a runner; GitHub allows letters, digits, "-", "_" and ".". */
@@ -60,8 +61,8 @@ function failure(error: unknown, refused?: string): Failure {
   return { form: error.status === 0 ? ERR.ERR13 : ERR.ERR19(error.problem.reference ?? 'not available') };
 }
 
-/** SCR-20 Project settings > GitHub: the repository for "Create pull request" in the fix plan (ADR 0092, ADR 0102). */
-export function RepositoryPage() {
+/** GitHub (SCR-20): the repository for "Create pull request" in the fix plan (ADR 0092, ADR 0102). */
+export function Repository() {
   const projectId = useProjectId();
   const repository = useRepository(projectId);
   const skeleton = useDelayedFlag(repository.isPending);
@@ -69,9 +70,14 @@ export function RepositoryPage() {
   const data = repository.data;
   return (
     <>
-      <PageHeader title="Project settings" />
-      <SettingsTabs projectId={projectId} />
       <div className={styles.page}>
+        {data?.canBeConnected || data?.repository ? (
+          <FixPath
+            names={WAY}
+            label="Connecting GitHub"
+            now={!data.repository ? 1 : data.workflowFound && !data.workflowPullRequestUrl ? 4 : 2}
+          />
+        ) : null}
         {repository.isError ? (
           <InlineError
             noun="repository"
@@ -85,13 +91,21 @@ export function RepositoryPage() {
         ) : data.repository ? (
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
         ) : !data.canBeConnected ? (
-          <Banner tone="info" action={<ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>}>
-            {PR.NO_SECRET}
-          </Banner>
+          <NextStep
+            title="Pull requests are switched off on this server"
+            note="Its administrator switches it on. Your fixes do not wait for it: Claude Code or By hand work now."
+          >
+            <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
+              Open Fix plan
+            </ButtonLink>
+          </NextStep>
         ) : !canManage ? (
-          <Card title={TITLE}>
-            <p>{PR.ASK_OWNER}</p>
-          </Card>
+          <NextStep
+            title="Ask the owner of the project to connect GitHub"
+            note="Until then, use Claude Code or By hand in Fix plan."
+          >
+            <ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>
+          </NextStep>
         ) : (
           <Connect projectId={projectId} appRegistered={data.appRegistered} />
         )}
@@ -290,13 +304,20 @@ function Connected({
   const github = `https://github.com/${name}`;
   return (
     <>
-      <Card title={TITLE} info={PR.ABOUT}>
+      {workflowFound && !workflowPullRequestUrl && !changing ? (
+        <NextStep turn="done" title="GitHub is ready">
+          <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
+            Open Fix plan
+          </ButtonLink>
+        </NextStep>
+      ) : null}
+      <Card title="Repository" info={PR.ABOUT}>
         <div className={styles.connected}>
           <p>
             <a href={github} target="_blank" rel="noreferrer">
               {name}
-            </a>
-            , pull requests go to <code>{baseBranch}</code>
+            </a>{' '}
+            <code>{baseBranch}</code>
           </p>
           {canManage ? (
             <div className={styles.actions}>
@@ -309,7 +330,11 @@ function Connected({
         </div>
       </Card>
       {workflowPullRequestUrl && !changing ? (
-        <Card title="Finish in GitHub" info={PR.WORKFLOW_HINT}>
+        <NextStep
+          turn="you"
+          title="Two steps in GitHub"
+          note="1. Add the key for Claude Code as a secret. 2. Merge the setup pull request. This page notices it by itself."
+        >
           <div className={styles.actions}>
             <ButtonLink
               to={`${github}/settings/secrets/actions/new`}
@@ -317,7 +342,7 @@ function Connected({
               rel="noreferrer"
               icon="external-link"
             >
-              Add secret
+              1. Add Claude key
             </ButtonLink>
             <ButtonLink
               to={workflowPullRequestUrl}
@@ -326,7 +351,7 @@ function Connected({
               icon="external-link"
               variant="primary"
             >
-              Merge pull request
+              2. Merge pull request
             </ButtonLink>
             {canManage ? (
               <Button variant="ghost" onClick={() => setChanging(true)}>
@@ -334,12 +359,12 @@ function Connected({
               </Button>
             ) : null}
           </div>
-        </Card>
+        </NextStep>
       ) : workflowFound && !changing ? null : canManage ? (
         <Workflow
           projectId={projectId}
           github={github}
-          title={workflowFound ? 'Change runner' : 'Add the workflow'}
+          title={workflowFound ? 'Change runner' : 'Add the setup file'}
           onCancel={changing ? () => setChanging(false) : undefined}
           onDone={() => setChanging(false)}
         />

@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { roleNames } from '@/entities/session';
+import { DisplaySettingsForm } from '@/features/display-settings';
 import { ProfileNameForm, useProfile } from '@/features/edit-profile';
 import { AgentKeysCard } from '@/features/manage-agent-keys';
 import { formatDateTime } from '@/shared/lib/format';
-import { Card, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
+import { Card, InfoTip, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import styles from './ProfilePage.module.css';
 
 /** Profile: the own account, reached from the account menu (ADR 0056). Only the name can be changed here;
@@ -11,11 +12,11 @@ import styles from './ProfilePage.module.css';
 export function ProfilePage() {
   const profile = useProfile();
   useEffect(() => {
-    document.title = 'Profile - Query Optimizer';
+    document.title = 'Account - Query Optimizer';
   }, []);
   return (
     <>
-      <PageHeader title="Profile" subtitle="Your account in Query Optimizer." />
+      <PageHeader title="Account" />
       <div className={styles.cards}>
         {profile.isError ? (
           <InlineError
@@ -28,13 +29,12 @@ export function ProfilePage() {
             <Card title="Name">
               <ProfileNameForm profile={profile.data} />
             </Card>
-            <Card title="Account">
+            <Card title="Sign-in">
               <dl className={styles.facts}>
                 <div>
                   <dt>E-mail</dt>
                   <dd>
-                    {profile.data.email}
-                    <small>Your sign-in name. An administrator can change it.</small>
+                    {profile.data.email} <InfoTip>Your sign-in name. An administrator can change it.</InfoTip>
                   </dd>
                 </div>
                 <div>
@@ -46,6 +46,9 @@ export function ProfilePage() {
                   <dd>{profile.data.lastSignInAt ? formatDateTime(profile.data.lastSignInAt) : 'Never'}</dd>
                 </div>
               </dl>
+            </Card>
+            <Card title="Display">
+              <DisplaySettingsForm />
             </Card>
             <AgentKeysCard />
           </>

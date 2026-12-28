@@ -15,7 +15,7 @@ export class ConnectionPage {
   }
 
   waitingFor(projectName: string): Locator {
-    return this.page.getByText(new RegExp(`Waiting for the first queries from ${projectName}`));
+    return this.page.getByRole('heading', { name: `Do the 3 steps below in ${projectName}` });
   }
 
   /** S-03 "First queries received: ..." */

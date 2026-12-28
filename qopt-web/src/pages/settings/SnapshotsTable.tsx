@@ -5,7 +5,7 @@ import type { Snapshot } from '@/shared/api';
 import { S } from '@/shared/config/messages';
 import { formatDate, formatFileSize } from '@/shared/lib/format';
 import { announce, Button, Table, toast } from '@/shared/ui';
-import styles from './SnapshotsPage.module.css';
+import styles from './Snapshots.module.css';
 
 interface SnapshotsTableProps {
   projectId: number;

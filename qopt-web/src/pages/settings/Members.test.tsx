@@ -21,7 +21,7 @@ async function openAdd() {
   return { dialog, submit };
 }
 
-describe('MembersPage (SCR-17, ADR 0073)', () => {
+describe('Members (SCR-17, ADR 0073)', () => {
   it('shows a member the list, the owner first, without actions', async () => {
     renderApp(url, { as: 'developer@example.org' });
     const table = await screen.findByRole('table', { name: 'Members' });

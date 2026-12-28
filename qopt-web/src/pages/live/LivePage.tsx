@@ -7,14 +7,13 @@ import {
   useConnection,
   useEndpointAnalytics,
   useLiveIngest,
-  useProject,
   useProjectId,
   type AnalyticsPeriod,
   type AnalyticsSource,
   type LiveIngestState,
   type WorkKind,
 } from '@/entities/project';
-import type { EndpointAnalytics, EndpointTimes } from '@/shared/api';
+import type { EndpointAnalytics } from '@/shared/api';
 import { L } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatCount, formatDate, formatShare, formatTimeWithSeconds } from '@/shared/lib/format';
@@ -31,6 +30,7 @@ import {
   IconButton,
   InfoTip,
   InlineError,
+  NextStep,
   PageHeader,
   SegmentedControl,
   SkeletonRows,
@@ -45,6 +45,7 @@ import {
   meansOf,
   ms,
   namedShare,
+  plural,
   visibleEndpoints,
   type SortKey,
 } from './figures';
@@ -81,7 +82,6 @@ const rate = (perSecond: number) =>
 export function LivePage() {
   const projectId = useProjectId();
   const navigate = useNavigate();
-  const project = useProject(projectId);
   const connection = useConnection(projectId);
   const live = useLiveIngest(projectId);
   const { filters, update, hrefFor } = useLiveFilters();
@@ -124,10 +124,8 @@ export function LivePage() {
 
   const state = connection.data?.state;
   const requestsNow = live.data ? `${rate(live.data.requestsPerSecond)} requests / s` : null;
-  const periodLabel = PERIODS.find((p) => p.value === period)?.label;
   // the filter appears with the first background work; a project without it keeps the simple page
   const background = kind !== 'ALL' || hasBackground(data?.endpoints ?? []);
-  const unit = background && kind !== 'HTTP' ? 'runs' : 'requests';
   const named = kind === 'ALL' && background ? namedShare(data?.endpoints ?? []) : null;
   const nothingYet = data !== undefined && !data.firstRequestAt;
 
@@ -155,17 +153,6 @@ export function LivePage() {
     <>
       <PageHeader
         title="Live"
-        subtitle={
-          phone
-            ? undefined
-            : [
-                project.data?.name,
-                nothingYet ? null : periodLabel,
-                data && !nothingYet ? `${formatCount(data.requests)} ${unit}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-        }
         meta={
           phone && state && !nothingYet ? (
             <span className={styles.rate}>
@@ -229,7 +216,8 @@ export function LivePage() {
               {background ? <KindSelect kind={kind} onChange={(k) => update({ kind: k })} /> : null}
             </div>
           ) : null}
-          <Tiles data={data} live={live} hrefFor={hrefFor} phone={phone} />
+          {current ? null : <SlowestNext projectId={projectId} data={data} hrefFor={hrefFor} />}
+          <Tiles data={data} live={live} phone={phone} />
           {phone ? null : (
             <div className={styles.filters} role="group" aria-label="Filters">
               <label className={styles.search}>
@@ -335,20 +323,9 @@ function PaneTitle({ as: Heading, name }: { as: 'h1' | 'h2'; name: string }) {
   );
 }
 
-function Tiles({
-  data,
-  live,
-  hrefFor,
-  phone,
-}: {
-  data: EndpointAnalytics;
-  live: LiveIngestState;
-  hrefFor: (endpoint: string) => string;
-  phone: boolean;
-}) {
+function Tiles({ data, live, phone }: { data: EndpointAnalytics; live: LiveIngestState; phone: boolean }) {
   const means = meansOf(data);
   const measured = data.measuredRequests > 0;
-  const ends = extremes(data.endpoints);
   return (
     <div className={styles.tiles}>
       <section className={styles.averageTile} aria-label={L.AVERAGE(measured)}>
@@ -375,39 +352,36 @@ function Tiles({
           />
         </div>
       </section>
-      <EndTile label="Slowest" endpoint={ends?.slowest} hrefFor={hrefFor} />
-      <EndTile label="Fastest" endpoint={ends?.fastest} hrefFor={hrefFor} />
       {phone ? null : <NowTile live={live} firstRequestAt={data.firstRequestAt} />}
     </div>
   );
 }
 
-function EndTile({
-  label,
-  endpoint: e,
+/** Where to start on this page: the slowest endpoint and what was found there. */
+function SlowestNext({
+  projectId,
+  data,
   hrefFor,
 }: {
-  label: string;
-  endpoint: EndpointTimes | undefined;
+  projectId: number;
+  data: EndpointAnalytics;
   hrefFor: (endpoint: string) => string;
 }) {
-  if (!e)
-    return (
-      <section className={styles.tile} aria-label={label}>
-        <span className={styles.tileLabel}>{label}</span>
-        <span className={styles.value}>–</span>
-      </section>
-    );
-  const means = { response: e.meanResponseMs ?? null, database: e.meanDatabaseMs };
+  const e = extremes(data.endpoints)?.slowest;
+  if (!e) return null;
   return (
-    <Link className={styles.tile} to={hrefFor(e.name)}>
-      <span className={styles.tileLabel}>{label}</span>
-      <span className={styles.value}>{ms(averageOf(e))}</span>
-      <span className={styles.name}>{e.name}</span>
-      <span className={styles.note}>
-        {databaseShare(means) ?? (e.meanResponseMs == null ? 'Database time' : null)}
-      </span>
-    </Link>
+    <NextStep label="Slowest" title={<code>{e.name}</code>} fact={ms(averageOf(e))}>
+      {e.problems.length ? (
+        <ButtonLink
+          variant="primary"
+          to={`${paths.problems(projectId)}?${new URLSearchParams({ endpoint: e.name, period: '30d' })}`}
+        >
+          {`Open ${plural(e.problems.length, 'problem')}`}
+        </ButtonLink>
+      ) : (
+        <ButtonLink to={hrefFor(e.name)}>See its queries</ButtonLink>
+      )}
+    </NextStep>
   );
 }
 
@@ -428,17 +402,16 @@ function NowTile({
   return (
     <section className={styles.tile} aria-label="Now">
       <span className={styles.tileLabel}>
-        Now
+        Requests per second
         {d ? (
           <InfoTip label="Received in total">
             {`${formatCount(d.totalStatements)} queries in ${formatCount(d.totalBatches)} batches received`}
             {firstRequestAt ? ` since ${formatDate(firstRequestAt)}` : null}
+            {age === null ? null : `. Last data ${ago(age)}`}
           </InfoTip>
         ) : null}
       </span>
-      <span className={styles.value}>{d ? `${rate(d.requestsPerSecond)} / s` : '–'}</span>
-      <span className={styles.unit}>requests</span>
-      <span className={styles.note}>{age === null ? null : `Last data ${ago(age)}`}</span>
+      <span className={styles.value}>{d ? rate(d.requestsPerSecond) : '–'}</span>
     </section>
   );
 }

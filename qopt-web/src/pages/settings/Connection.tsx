@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ConnectionBadge,
   CONNECTION,
   projectKeys,
   useConnection,
@@ -10,11 +9,12 @@ import {
   useProject,
   useProjectId,
 } from '@/entities/project';
+import { FixPath } from '@/entities/fix-plan';
 import { AccessKeyPanel } from '@/features/register-project';
 import type { ConnectionStatus, RegisteredProject } from '@/shared/api';
 import { C, I, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatAgo, formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
+import { formatAgo, formatCount, formatElapsed } from '@/shared/lib/format';
 import { useElapsedSeconds } from '@/shared/lib/hooks';
 import {
   Banner,
@@ -24,12 +24,9 @@ import {
   CodeBlock,
   ConfirmDialog,
   Dialog,
-  Icon,
-  InfoTip,
-  PageHeader,
+  NextStep,
   SkeletonBlock,
 } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
 import styles from './Settings.module.css';
 
 const maven = (line: 3 | 4) => `<dependency>
@@ -38,8 +35,8 @@ const maven = (line: 3 | 4) => `<dependency>
   <version>0.1.0-SNAPSHOT</version>
 </dependency>`;
 
-/** SCR-04 Project settings > Connection: setup steps and "first queries received" (SC1.5-SC1.7). */
-export function ConnectionPage() {
+/** Application (SCR-04): setup steps and "first queries received" (SC1.5-SC1.7). */
+export function Connection() {
   const projectId = useProjectId();
   const project = useProject(projectId);
   const connection = useConnection(projectId);
@@ -68,10 +65,38 @@ export function ConnectionPage() {
 
   return (
     <>
-      <PageHeader title="Project settings" />
-      <SettingsTabs projectId={projectId} />
-      <div className={styles.columns}>
-        <div className={styles.steps}>
+      <div className={styles.steps}>
+        {connection.isPending ? (
+          <SkeletonBlock lines={2} label="Checking the connection" />
+        ) : waiting ? (
+          <>
+            <FixPath
+              names={['Add the dependency', 'Set 4 settings', 'Restart', 'First queries']}
+              label="Connecting the application"
+              now={1}
+            />
+            <NextStep
+              turn="you"
+              title={`Do the 3 steps below in ${name}`}
+              fact={<span className="tabular">{`Waiting ${formatElapsed(waited)}`}</span>}
+              note="This page notices the first queries by itself."
+            />
+            {waited >= 60 ? (
+              <Banner tone="info" title="Checklist">
+                {I.I04}
+              </Banner>
+            ) : null}
+          </>
+        ) : connection.data ? (
+          <Contact
+            name={name}
+            connection={connection.data}
+            firstContact={sawWaiting}
+            problemsPath={paths.problems(projectId)}
+          />
+        ) : null}
+        <details className={styles.setup} data-bare={waiting || undefined} open={waiting}>
+          <summary>{waiting ? 'Steps' : 'Setup steps'}</summary>
           <Card title="1. Add the dependency">
             <div className={styles.segmented} role="radiogroup" aria-label="Spring Boot version">
               {([3, 4] as const).map((v) => (
@@ -81,66 +106,29 @@ export function ConnectionPage() {
                 </label>
               ))}
             </div>
-            <CodeBlock label="Maven" code={maven(boot)} />
+            <CodeBlock label="pom.xml" code={maven(boot)} />
           </Card>
           <Card
-            title="2. Set the 4 settings"
+            title="2. Set 4 settings"
             info="The key is shown masked. Use the key you copied when the project was registered."
           >
             <CodeBlock
-              label="application.properties"
+              label="src/main/resources/application.properties"
               code={`qopt.enabled=true\nqopt.token=${masked}\nqopt.collector-url=${window.location.origin}\nqopt.app-packages=org.springframework.samples.petclinic`}
             />
           </Card>
-          <Card title="3. Restart the application">
-            <p>No code changes are needed.</p>
+          <Card title="3. Restart and open any page">
+            <CodeBlock label="Terminal" code="./mvnw spring-boot:run" />
           </Card>
-        </div>
-        <div className={styles.side}>
-          <Card
-            title="Status"
-            info="Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application."
-          >
-            {connection.isPending ? (
-              <SkeletonBlock lines={2} label="Checking the connection" />
-            ) : connection.data?.state === 'WAITING' ? (
-              <>
-                <p className={styles.waiting} role="status">
-                  <Icon name="loader-circle" />
-                  Waiting for the first queries from {name}...{' '}
-                  <span className="tabular">{formatElapsed(waited)}</span>
-                </p>
-                {waited >= 60 ? (
-                  <Banner tone="info" title="Checklist">
-                    {I.I04}
-                  </Banner>
-                ) : null}
-              </>
-            ) : connection.data ? (
-              <ConnectionSummary
-                connection={connection.data}
-                firstContact={sawWaiting}
-                problemsPath={paths.problems(projectId)}
-              />
-            ) : null}
-          </Card>
-          <Card title="Access key">
-            <p>
-              Key ending in <code>{connection.data?.tokenHint ?? '????'}</code>
-              {connection.data ? `, created ${formatDate(connection.data.tokenCreatedAt)}` : null}
-            </p>
-            {project.data?.canManage ? (
-              <Button
-                variant="secondary"
-                className={styles.dangerText}
-                data-action=""
-                onClick={() => setConfirmKey(true)}
-              >
-                Create new key
-              </Button>
-            ) : null}
-          </Card>
-        </div>
+        </details>
+        <details className={styles.setup}>
+          <summary>{`Access key ending in ${connection.data?.tokenHint ?? '????'}`}</summary>
+          {project.data?.canManage ? (
+            <Button className={styles.dangerText} data-action="" onClick={() => setConfirmKey(true)}>
+              Create new key
+            </Button>
+          ) : null}
+        </details>
       </div>
       <ConfirmDialog
         open={confirmKey}
@@ -177,53 +165,47 @@ export function ConnectionPage() {
   );
 }
 
-/** Status after the first contact (ADR 0060): one word, two times, and a banner only when the user must act. */
-function ConnectionSummary({
-  connection,
+/** The state after the first contact (ADR 0060) as the next step: bright only when the user must act. */
+function Contact({
+  name,
+  connection: { state, queries, endpoints, lastDataAt, lastSeenAt, replacedKeyHint, rejectedRequests },
   firstContact,
   problemsPath,
 }: {
+  name: string;
   connection: ConnectionStatus;
   firstContact: boolean;
   problemsPath: string;
 }) {
-  const { state } = connection;
+  const works = state === 'LIVE' || state === 'IDLE';
+  const last = works ? lastDataAt : lastSeenAt;
+  const contact = last ? `Last ${works ? 'data' : 'contact'} ${formatAgo(last)}` : undefined;
   return (
     <>
-      <div className={styles.statusRow}>
-        <span className={styles.statusBadge}>
-          <ConnectionBadge state={state} />
-          <InfoTip label="About this state">{CONNECTION[state].hint}</InfoTip>
-        </span>
-        {connection.queries > 0 ? (
-          <ButtonLink to={problemsPath} variant="primary">
+      <NextStep
+        turn={works ? 'done' : 'you'}
+        title={
+          state === 'SILENT'
+            ? `Start ${name} and open any page`
+            : state === 'REJECTED'
+              ? `Put the new access key in ${name} and restart it`
+              : `${name} is connected`
+        }
+        fact={state === 'REJECTED' ? `${formatCount(rejectedRequests)} requests with the old key` : contact}
+        note={
+          state === 'REJECTED' && replacedKeyHint
+            ? `${CONNECTION.REJECTED.hint} The old key ends in ${replacedKeyHint}.`
+            : CONNECTION[state].hint
+        }
+      >
+        {queries > 0 ? (
+          <ButtonLink to={problemsPath} variant={works ? 'primary' : 'secondary'}>
             Open problems
           </ButtonLink>
         ) : null}
-      </div>
-      <dl className={styles.contact}>
-        <div>
-          <dt>Last data</dt>
-          <dd>{connection.lastDataAt ? formatAgo(connection.lastDataAt) : '-'}</dd>
-        </div>
-        <div>
-          <dt>Last contact</dt>
-          <dd>{connection.lastSeenAt ? formatAgo(connection.lastSeenAt) : '-'}</dd>
-        </div>
-      </dl>
-      {state === 'REJECTED' ? (
-        <Banner tone="error">
-          {CONNECTION.REJECTED.hint} Requests with the old key
-          {connection.replacedKeyHint ? (
-            <>
-              {' '}
-              <code>{connection.replacedKeyHint}</code>
-            </>
-          ) : null}
-          : {formatCount(connection.rejectedRequests)}.
-        </Banner>
-      ) : firstContact && connection.queries > 0 ? (
-        <Banner tone="success">{S.S03(formatCount(connection.queries), connection.endpoints)}</Banner>
+      </NextStep>
+      {works && firstContact && queries > 0 ? (
+        <Banner tone="success">{S.S03(formatCount(queries), endpoints)}</Banner>
       ) : null}
     </>
   );

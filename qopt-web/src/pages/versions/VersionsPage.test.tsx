@@ -23,6 +23,12 @@ const run = (version: string, source: 'TESTS' | 'APPLICATION') => ({
   lastRunAt: '2026-11-26T09:10:00Z',
 });
 
+/** The rows of both groups: "Look at these first", then "Nothing to do". */
+const workRows = async () =>
+  (await screen.findAllByRole('table', { name: /1\.4\.0 and 1\.5\.0/ })).flatMap((table) =>
+    within(table).getAllByRole('row').slice(1),
+  );
+
 describe('VersionsPage (SCR-21, ADR 0090)', () => {
   const width = window.innerWidth;
   beforeEach(() => resize(1440));
@@ -31,9 +37,9 @@ describe('VersionsPage (SCR-21, ADR 0090)', () => {
   it('shows the test under equal conditions first, with its result, queries and gaps', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/versions', { as });
-    const table = await screen.findByRole('table', { name: /1\.4\.0 and 1\.5\.0/ });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const rows = await workRows();
     expect(rows).toHaveLength(4);
+    expect(screen.getByRole('heading', { name: 'Look at these first: 2' })).toBeInTheDocument();
     // faster, but it answers something else
     expect(rows[0]).toHaveTextContent('Different result');
     expect(rows[0]).toHaveTextContent('Field: response types[].name');
@@ -64,8 +70,7 @@ describe('VersionsPage (SCR-21, ADR 0090)', () => {
 
   it('compares the two last versions, the slower work first, and does not call it verified', async () => {
     renderApp(twoTestRuns, { as });
-    const table = await screen.findByRole('table', { name: /1\.4\.0 and 1\.5\.0/ });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const rows = await workRows();
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('GET /owners/{ownerId}');
     expect(rows[0]).toHaveTextContent('Slower');

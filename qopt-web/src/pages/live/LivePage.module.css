@@ -68,10 +68,6 @@ a.tile:hover {
   color: var(--color-text-secondary);
 }
 
-.unit {
-  font: 400 0.75rem/1.125rem var(--font-sans);
-}
-
 .secondary {
   color: var(--color-text-secondary);
 }
@@ -365,21 +361,18 @@ a.tile:hover {
   gap: 0.375rem;
 }
 
-.problemsLink,
-.suggestionsLink {
+.problemsLink {
   display: inline-flex;
   align-items: center;
   min-height: var(--size-target-min);
   text-decoration: none;
 }
 
-.problemsLink:hover,
-.suggestionsLink:hover {
+.problemsLink:hover {
   text-decoration: underline;
 }
 
-.problemsLink > span,
-.suggestionsLink > span {
+.problemsLink > span {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-4);
@@ -390,8 +383,7 @@ a.tile:hover {
   white-space: nowrap;
 }
 
-.problemsLink svg,
-.suggestionsLink svg {
+.problemsLink svg {
   width: 0.875rem;
   height: 0.875rem;
 }
@@ -399,11 +391,6 @@ a.tile:hover {
 .problemsLink > span {
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
-}
-
-.suggestionsLink > span {
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
 }
 
 .pane,
@@ -514,16 +501,6 @@ a.tile:hover {
   min-width: 0;
 }
 
-.gain {
-  font: var(--type-caption-strong);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
-.gain[data-verdict='IMPROVES'] {
-  color: var(--color-success-text);
-}
-
 .empty {
   display: flex;
   flex-direction: column;
@@ -629,8 +606,7 @@ a.tile:hover {
     row-gap: 0;
   }
 
-  .problemsLink > span,
-  .suggestionsLink > span {
+  .problemsLink > span {
     min-height: 2rem;
   }
 

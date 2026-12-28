@@ -23,7 +23,6 @@ describe('SCR-16 Display settings form', () => {
       within(screen.getByRole('group', { name: 'Density' })).getByLabelText('Comfortable'),
     ).toBeChecked();
     expect(within(screen.getByRole('group', { name: 'Motion' })).getByLabelText('System')).toBeChecked();
-    expect(screen.getByText('Saved on this device.')).toBeInTheDocument();
   });
 
   it('applies a new text size at once and saves it', async () => {

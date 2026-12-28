@@ -66,7 +66,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       icon: 'square-split-horizontal',
     },
     {
-      to: inProject((id) => `/projects/${id}/settings`),
+      to: inProject(paths.settings),
       label: 'Project settings',
       shortLabel: 'Settings',
       icon: 'sliders-horizontal',

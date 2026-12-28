@@ -111,7 +111,7 @@ export const screens: Screen[] = [
     name: 'SCR-20 GitHub',
     account: 'admin',
     path: '/projects/1/settings/repository',
-    ready: 'GitHub repository (beta)',
+    ready: 'Choose the repository',
   },
   {
     id: 'scr-21',
@@ -122,10 +122,10 @@ export const screens: Screen[] = [
   },
   {
     id: 'scr-16',
-    name: 'SCR-16 Display settings',
+    name: 'SCR-16 Account',
     account: 'developer',
-    path: '/settings/display',
-    ready: 'Display settings',
+    path: '/profile',
+    ready: 'Account',
   },
 ];
 

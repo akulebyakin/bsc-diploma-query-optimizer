@@ -45,7 +45,7 @@ async function fill(repository: string, token: string) {
   return user;
 }
 
-describe('RepositoryPage (SCR-20, ADR 0092, ADR 0102)', () => {
+describe('Repository (SCR-20, ADR 0092, ADR 0102)', () => {
   it('connects a repository and disconnects it again', async () => {
     noApp();
     renderApp(PATH, { as: ADMIN });
@@ -143,7 +143,7 @@ describe('RepositoryPage (SCR-20, ADR 0092, ADR 0102)', () => {
     await user.clear(field);
     await user.type(field, 'self-hosted, linux');
     await user.click(screen.getByRole('button', { name: 'Create pull request' }));
-    expect(await screen.findByRole('link', { name: 'Merge pull request' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: '2. Merge pull request' })).toHaveAttribute(
       'href',
       'https://github.com/example/petclinic/pull/11',
     );
@@ -169,7 +169,7 @@ describe('RepositoryPage (SCR-20, ADR 0092, ADR 0102)', () => {
 
   it('shows a member only the state', async () => {
     renderApp(PATH, { as: 'developer@example.org' });
-    expect(await screen.findByText(PR.ASK_OWNER)).toBeInTheDocument();
+    expect(await screen.findByText('Ask the owner of the project to connect GitHub')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByLabelText('Token')).not.toBeInTheDocument());
   });
 
@@ -177,7 +177,7 @@ describe('RepositoryPage (SCR-20, ADR 0092, ADR 0102)', () => {
     noApp();
     Object.assign(db.repositories[1]!, { canBeConnected: false });
     renderApp(PATH, { as: ADMIN });
-    expect(await screen.findByText(PR.NO_SECRET)).toBeInTheDocument();
+    expect(await screen.findByText('Pull requests are switched off on this server')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Fix plan' })).toHaveAttribute(
       'href',
       '/projects/1/fix-plan',

@@ -68,7 +68,7 @@ keyboard opens, the tab bar hides and the bar rises with the keyboard.
 - **Keyboard** ([`shared/lib/keyboard`](../../qopt-web/src/shared/lib/keyboard/keyboard-inset.ts)): VisualViewport sets
   `--keyboard-inset` and scrolls the focused field into view; safe-area insets on all bars.
 - **Themes:** Light (accent #3554F0), Dark (#5CC8FF), System by default.
-- **SCR-16 Display settings** (`/settings/display`): text size 90-150 %, theme, density, motion. Applied at once,
+- **SCR-16 Display settings** (`/profile`, card "Display"): text size 90-150 %, theme, density, motion. Applied at once,
   stored in local storage and restored before the first paint.
 - **Images:** SVG icon sprite; the sign-in picture uses `srcset` (WebP 480/960/1440), fixed aspect ratio, lazy loading.
 
