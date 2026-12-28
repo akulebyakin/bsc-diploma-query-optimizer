@@ -1,6 +1,6 @@
 {
   "summary" : "The browser opens it",
   "value" : {
-    "url" : "http://127.0.0.1:34635/login/oauth/authorize?client_id=Iv1.test&state=99da19a6-ff5c-43d9-b35e-1bcc5e025254&redirect_uri=http%3A%2F%2Flocalhost%2Fapi%2Fv1%2Fgithub%2Fcallback"
+    "url" : "https://github.com/login/oauth/authorize?client_id=Iv1.test&state=99da19a6-ff5c-43d9-b35e-1bcc5e025254&redirect_uri=http%3A%2F%2Flocalhost%2Fapi%2Fv1%2Fgithub%2Fcallback"
   }
 }

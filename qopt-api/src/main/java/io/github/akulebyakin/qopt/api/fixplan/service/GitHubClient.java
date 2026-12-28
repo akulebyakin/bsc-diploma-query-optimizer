@@ -22,7 +22,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The calls of the GitHub REST API that "Create pull request" needs (ADR 0092, ADR 0102). The hosts come from the
+ * The calls of the GitHub REST API that "Create pull request" (ADR 0092, ADR 0102) and links to the code
+ * (ADR 0106) need. The hosts come from the
  * deployment and redirects are not followed, so a token is sent nowhere else. No call is repeated here.
  */
 public class GitHubClient {
@@ -180,10 +181,15 @@ public class GitHubClient {
         return new Token(answer.path("token").asString(""), Instant.parse(answer.path("expires_at").asString("")));
     }
 
-    /** Null when the branch has no such file. */
+    /**
+     * Null when the branch has no such file. GitHub gives no text of a file above 1 MB.
+     *
+     * @param branch a branch or a commit
+     */
     public Content content(String token, String repository, String branch, String path) {
         try {
-            JsonNode file = get(token, "/repos/" + repository + "/contents/" + path + "?ref=" + encoded(branch));
+            JsonNode file = get(token, "/repos/" + repository + "/contents/" + encodedPath(path) + "?ref="
+                    + encoded(branch));
             return new Content(file.path("sha").asString(""), new String(
                     Base64.getMimeDecoder().decode(file.path("content").asString("")), StandardCharsets.UTF_8));
         } catch (GitHubException e) {
@@ -196,9 +202,37 @@ public class GitHubClient {
 
     /** Creates a branch from the newest commit of another one. */
     public void createBranch(String token, String repository, String baseBranch, String branch) {
-        String commit = get(token, "/repos/" + repository + "/git/ref/heads/"
-                + encoded(baseBranch).replace("%2F", "/")).path("object").path("sha").asString("");
-        post(token, "/repos/" + repository + "/git/refs", Map.of("ref", "refs/heads/" + branch, "sha", commit));
+        post(token, "/repos/" + repository + "/git/refs",
+                Map.of("ref", "refs/heads/" + branch, "sha", commitOf(token, repository, baseBranch)));
+    }
+
+    /** The newest commit of a branch. */
+    public String commitOf(String token, String repository, String branch) {
+        return get(token, "/repos/" + repository + "/git/ref/heads/" + encodedPath(branch)).path("object").path("sha")
+                .asString("");
+    }
+
+    /** Paths of all files of a commit; empty when the repository is too large for GitHub to list all of them. */
+    public List<String> files(String token, String repository, String commit) {
+        JsonNode answer = get(token, "/repos/" + repository + "/git/trees/" + commit + "?recursive=1");
+        List<String> result = new ArrayList<>();
+        if (!answer.path("truncated").asBoolean()) {
+            for (JsonNode entry : answer.path("tree")) {
+                if ("blob".equals(entry.path("type").asString(""))) {
+                    result.add(entry.path("path").asString(""));
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Page of a file for people.
+     *
+     * @param line null for the whole file
+     */
+    public String fileUrl(String repository, String commit, String path, Integer line) {
+        return web + "/" + repository + "/blob/" + commit + "/" + encodedPath(path) + (line == null ? "" : "#L" + line);
     }
 
     /** @param replacedSha the file that is replaced, null for a new one */
@@ -312,6 +346,10 @@ public class GitHubClient {
 
     private static String encoded(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static String encodedPath(String path) {
+        return encoded(path).replace("+", "%20").replace("%2F", "/");
     }
 
     private static String withoutSlash(String address) {

@@ -126,6 +126,16 @@ final class ExampleFiles {
         return node;
     }
 
+    /** The manifest of a GitHub App (ADR 0102) is JSON in a string: any order of members, a random end of the name. */
+    private static JsonNode manifest(String text) {
+        try {
+            ObjectNode manifest = (ObjectNode) JSON.readTree(text);
+            return manifest.put("name", manifest.path("name").asText().replaceFirst("[0-9a-f]{6}$", "<random>"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     static JsonNode normalize(JsonNode node) {
         if (node == null) {
             return JsonNodeFactory.instance.nullNode();
@@ -139,6 +149,9 @@ final class ExampleFiles {
                 if (object.has(volatileMember)) {
                     object.put(volatileMember, "<" + volatileMember + ">");
                 }
+            }
+            if (object.path("manifest").isTextual()) {
+                object.set("manifest", manifest(object.get("manifest").asText()));
             }
             Iterator<Map.Entry<String, JsonNode>> fields = object.fields();
             while (fields.hasNext()) {

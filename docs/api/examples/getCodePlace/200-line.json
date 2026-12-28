@@ -1,0 +1,8 @@
+{
+  "summary" : "The recorded line in the connected repository",
+  "value" : {
+    "line" : 165,
+    "url" : "https://github.com/example/petclinic/blob/ba5e/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java#L165",
+    "target" : "LINE"
+  }
+}

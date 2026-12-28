@@ -91,6 +91,15 @@ public final class GitHubStub {
         answer("GET /repos/" + repository + "/pulls/" + number, 200, pull);
     }
 
+    /** The only Java file of the default branch, at commit {@code ba5e}. */
+    public static void source(String repository, String path, String text) {
+        answer("GET /repos/" + repository + "/git/ref/heads/main", 200, "{\"object\":{\"sha\":\"ba5e\"}}");
+        answer("GET /repos/" + repository + "/git/trees/ba5e", 200, "{\"truncated\":false,\"tree\":["
+                + "{\"path\":\"src\",\"type\":\"tree\"},{\"path\":\"" + path + "\",\"type\":\"blob\"}]}");
+        answer("GET /repos/" + repository + "/contents/" + path, 200, "{\"sha\":\"f11e\",\"content\":\""
+                + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)) + "\"}");
+    }
+
     public static KeyPair newKeys() {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

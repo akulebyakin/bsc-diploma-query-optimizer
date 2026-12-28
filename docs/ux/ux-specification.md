@@ -503,7 +503,7 @@ Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower win
 | How bad is it | One picture per type: strip of the queries of one request, scale "up to 20 is normal", rows read against rows used; share of the database time where it says something | "i" explains the numbers |
 | Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
 | How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
-| Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
+| Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)`; the recorded line | "Copy"; "Open in GitHub" with a connected repository (ADR 0106) |
 | Same cause | Links to the other findings of the query or of the missing index; the lead has "likely cause" (ADR 0074) | Opens that problem |
 | SQL and raw numbers (closed) | SQL, requests measured, runs in total, average database time per request, execution plan | "Copy" |
 | AI assistant (only if turned on) | "Ask AI" opens it beside the details in place of the list, on a phone in place of the content; answers labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |

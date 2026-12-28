@@ -2704,3 +2704,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: tester guide task 7 after the second session: Accept does not add to the plan; press "Code is changed" only after the change is applied; restart PetClinic; where to find the page to open (endpoint in the problem title).
 - Files: docs/ux/usability/tester-guide.md.
 - Next: next participant session on usability-test with platform eab7077.
+
+## 2026-12-28 - coding role (link to the code in GitHub)
+- Done: "Open in GitHub" beside the place in the code of a problem and under the assistant's answer to "Where is it in
+  the code?", when the project has a connected repository. ADR 0106, API 0.20.0.
+- Files: `qopt-api` (`fixplan`), `qopt-web` (`entities/problem`, `widgets/problem-details`, `features/ask-assistant`),
+  `docs/api`.
+- Next: check the links in production on `petclinic-live`.
+- Open questions: none.
