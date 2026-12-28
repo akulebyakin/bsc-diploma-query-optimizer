@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -124,7 +125,8 @@ class ProjectAccessIT extends AbstractApiIT {
         List<Operation> operations = projectOperations();
         assertThat(operations).hasSizeGreaterThanOrEqualTo(24);
         for (Operation operation : operations) {
-            boolean administratorsOnly = operation.action() == Action.START_ANALYSIS;
+            // the role comes first: 403 for every id, so it does not tell whether the project exists
+            boolean administratorsOnly = Collections.disjoint(operation.action().roles(), Set.of(ENGINEER));
             mvc.perform(call(operation, ids).with(as(stranger, ENGINEER)))
                     .andExpect(result -> assertThat(result.getResponse().getStatus()).as(operation.toString())
                             .isEqualTo(administratorsOnly ? 403 : 404))
@@ -145,17 +147,20 @@ class ProjectAccessIT extends AbstractApiIT {
     }
 
     @Test
-    void ownerMemberAndAdministratorReadEverything() throws Exception {
+    void ownerAndAdministratorReadEverythingAndAMemberAllButWhatOnlyTheOwnerManages() throws Exception {
         for (Operation operation : projectOperations()) {
             if (operation.method() != HttpMethod.GET || operation.path().endsWith("/stream")
                     || operation.path().endsWith("/verifications/{verificationId}/result")) {
                 continue; // a stream stays open; the verification has no result yet
             }
-            for (RequestPostProcessor person : List.of(as(owner, ENGINEER), as(member, ENGINEER),
+            for (RequestPostProcessor person : List.of(as(owner, ENGINEER),
                     as(administrator, PlatformRole.ADMINISTRATOR))) {
                 mvc.perform(call(operation, ids).with(person)).andExpect(result -> assertThat(
                         result.getResponse().getStatus()).as(operation.toString()).isEqualTo(200));
             }
+            int forMember = operation.action() == Action.MANAGE_PROJECT ? 403 : 200;
+            mvc.perform(call(operation, ids).with(as(member, ENGINEER))).andExpect(result -> assertThat(
+                    result.getResponse().getStatus()).as("member: " + operation).isEqualTo(forMember));
         }
     }
 
@@ -286,6 +291,9 @@ class ProjectAccessIT extends AbstractApiIT {
         MockHttpServletRequestBuilder request = request(operation.method(), path);
         if (path.contains("/version-")) {
             request.param("before", "1.0").param("after", "2.0"); // required by the comparisons of two versions
+        }
+        if (path.endsWith("/live/queries")) {
+            request.param("endpoint", "GET /owners"); // required; an endpoint without runs is an empty answer
         }
         if (operation.method() != HttpMethod.GET) {
             // the parts of an upload are the only body that is not JSON
