@@ -51,6 +51,9 @@ class AnalysisCopyIT extends AbstractWorkerIT {
     @Autowired
     AnalysisService service;
 
+    @Autowired
+    AnalysisCopies copies;
+
     private long spike() {
         long project = fixtures.project("petclinic");
         SpikeBatches s = SpikeBatches.start();
@@ -72,6 +75,23 @@ class AnalysisCopyIT extends AbstractWorkerIT {
         assertThat(run.nPlusOneProblems()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT snapshot_id FROM analysis_run WHERE id = ?", Long.class, run.id()))
                 .isEqualTo(snapshot);
+    }
+
+    /** DEF-65: the wrapper of the restored copy hid the keys that C21 and the loads by id need. */
+    @Test
+    void theCatalogOfARestoredCopyIsReadCompletely() {
+        long project = spike();
+        fixtures.snapshot(project, "petclinic.dump");
+        try (AnalysisDatabase.Session session = copies.forProject(project).open()) {
+            AnalysisDatabase.Table pets = session.table("public", "pets").orElseThrow();
+            AnalysisDatabase.Table owners = session.table("public", "owners").orElseThrow();
+            assertThat(session.foreignKeysWithoutIndex()).extracting(AnalysisDatabase.ForeignKey::name)
+                    .contains("pets_type_id_fkey");
+            assertThat(session.primaryKey(pets.oid())).contains("id");
+            assertThat(session.references(pets.oid(), owners.oid())).isTrue();
+            assertThat(session.references(owners.oid(), pets.oid())).isFalse();
+            assertThat(session.indexCatalog()).isNotEmpty();
+        }
     }
 
     @Test

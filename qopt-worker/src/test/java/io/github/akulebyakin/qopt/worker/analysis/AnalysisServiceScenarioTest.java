@@ -127,6 +127,21 @@ class AnalysisServiceScenarioTest {
                 }
 
                 @Override
+                public Optional<String> primaryKey(long tableOid) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public boolean references(long tableOid, long referencedOid) {
+                    return false;
+                }
+
+                @Override
+                public List<ForeignKey> foreignKeysWithoutIndex() {
+                    return List.of();
+                }
+
+                @Override
                 public void close() {
                 }
             };

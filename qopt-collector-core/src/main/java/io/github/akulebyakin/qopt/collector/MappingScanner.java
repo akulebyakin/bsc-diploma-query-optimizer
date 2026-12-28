@@ -70,7 +70,7 @@ public final class MappingScanner {
             if (entities.isEmpty()) {
                 return Optional.empty();
             }
-            return Optional.of(new MappingReport(Protocol.VERSION, appName == null ? "unknown" : appName,
+            return Optional.of(new MappingReport(Protocol.VERSION, CollectorConfig.nameOrDefault(appName),
                     Collector.VERSION, System.currentTimeMillis(), ormVersion(), openInView, settings, entities,
                     associations));
         } catch (VirtualMachineError e) {

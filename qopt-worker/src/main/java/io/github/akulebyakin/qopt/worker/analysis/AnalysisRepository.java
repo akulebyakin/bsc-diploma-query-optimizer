@@ -116,13 +116,20 @@ public class AnalysisRepository {
 
     /**
      * Newest mapping report of every service of the project, by application name (ADR 0064, ADR 0098); a report that
-     * cannot be read is left out.
+     * cannot be read is left out. Older collectors name an application without a name "unknown" (or blank) in
+     * the report but "application" with its statements, so such a report counts for "application".
      */
     public Map<String, MappingReport> latestMappings(long projectId) {
         Map<String, MappingReport> reports = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT DISTINCT ON (app_name) app_name, report::text FROM mapping_report WHERE project_id = ?
-                ORDER BY app_name, received_at DESC, id DESC""", (RowCallbackHandler) rs -> {
+                SELECT DISTINCT ON (service) service, report FROM (
+                    SELECT CASE WHEN btrim(m.app_name) IN ('', 'unknown')
+                                 AND NOT EXISTS (SELECT FROM ingest_batch b
+                                                  WHERE b.project_id = m.project_id AND b.app_name = m.app_name)
+                                THEN 'application' ELSE m.app_name END AS service,
+                           m.report::text AS report, m.received_at, m.id
+                      FROM mapping_report m WHERE m.project_id = ?) r
+                ORDER BY service, received_at DESC, id DESC""", (RowCallbackHandler) rs -> {
             try {
                 reports.put(rs.getString(1), json.readValue(rs.getString(2), MappingReport.class));
             } catch (JacksonException e) {

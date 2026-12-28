@@ -2,11 +2,13 @@ package io.github.akulebyakin.qopt.collector.mapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import io.github.akulebyakin.qopt.collector.CollectorConfig;
 import io.github.akulebyakin.qopt.collector.MappingScanner;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationKind;
@@ -104,6 +106,15 @@ class MappingScannerTest {
             assertThat(a.targetTable()).isEqualTo("specialties");
             assertThat(a.joinTable()).isEqualTo("vet_specialties");
         });
+    }
+
+    /** The platform matches the report with the statements by this name (DEF-66). */
+    @Test
+    void withoutANameTheReportHasTheNameOfTheStatements() {
+        String ofStatements = CollectorConfig.of(URI.create("http://localhost"), "token", null, List.of()).appName();
+        for (String name : new String[] {null, "", " "}) {
+            assertThat(MappingScanner.scan(List.of(emf), name, true).orElseThrow().appName()).isEqualTo(ofStatements);
+        }
     }
 
     @Test

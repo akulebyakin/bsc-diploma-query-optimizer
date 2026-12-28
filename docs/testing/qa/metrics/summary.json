@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-27T23:21Z",
+ "generated": "2026-12-28T00:36Z",
  "linesOfCode": {
-  "java": 46814,
+  "java": 46832,
   "web": 18015,
-  "total": 64829
+  "total": 64847
  },
  "cycles": {
   "0": {
@@ -189,26 +189,26 @@
   }
  },
  "defects": {
-  "total": 64,
-  "product": 55,
+  "total": 66,
+  "product": 57,
   "byType": {
    "documentation": 1,
    "environment": 4,
-   "product": 55,
+   "product": 57,
    "test": 4
   },
   "bySeverity": {
    "Critical": 1,
-   "Major": 23,
+   "Major": 25,
    "Minor": 37,
    "Trivial": 3
   },
   "byStatus": {
-   "Closed": 60,
+   "Closed": 62,
    "Open": 4
   },
   "byStage": {
-   "post-merge": 6,
+   "post-merge": 8,
    "pre-merge": 10,
    "system": 48
   },
@@ -219,7 +219,7 @@
    "R04": 3,
    "R05": 1,
    "R07": 1,
-   "R08": 19,
+   "R08": 21,
    "R09": 6,
    "R11": 3,
    "R12": 14,
@@ -228,12 +228,12 @@
   },
   "productBySeverity": {
    "Critical": 1,
-   "Major": 20,
+   "Major": 22,
    "Minor": 31,
    "Trivial": 3
   },
-  "densityPerKloc": 0.848,
-  "leakagePreMerge": 0.8727,
+  "densityPerKloc": 0.879,
+  "leakagePreMerge": 0.8772,
   "leakedProduct": [
    "DEF-01",
    "DEF-02",
@@ -282,9 +282,11 @@
    "DEF-61",
    "DEF-62",
    "DEF-63",
-   "DEF-64"
+   "DEF-64",
+   "DEF-65",
+   "DEF-66"
   ],
-  "closedShare": 0.9375
+  "closedShare": 0.9394
  },
  "catalogue": {
   "cases": 60,
@@ -317,8 +319,8 @@
   },
   "P2": {
    "risks": 5,
-   "defects": 34,
-   "productMajorOrWorse": 12,
+   "defects": 36,
+   "productMajorOrWorse": 14,
    "cases": 25
   },
   "P3": {

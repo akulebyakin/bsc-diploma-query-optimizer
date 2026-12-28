@@ -2564,6 +2564,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `article_favorites.user_id`, perhaps `articles.author_id`). Deploy the platform before the new starters.
 - Open questions: none.
 
+## 2026-12-28 - coding role (two defects found by repeating Experiment 1)
+- Done: DEF-65 (catalog of a restored copy read completely) and DEF-66 (mapping report of an application without a name).
+- Files: `RestoredAnalysisDatabase`, `AnalysisDatabase`, `AnalysisRepository`, `CollectorConfig`, `MappingScanner`.
+- Next: Experiment 1 on the fixed version.
+- Open questions: none.
+
 ## 2026-12-28 - coding role ("Won't fix" mark of a problem)
 - Done: a tech lead marks a problem as "Won't fix" with a reason and takes it back; grey in the list, not counted as
   open, kept by later analyses. ADR 0099, V47, API 0.14.0.
