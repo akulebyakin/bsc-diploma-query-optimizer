@@ -2685,3 +2685,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/backend/deployment.md` 11.9.
 - Next: a key for the service and the build before that repository becomes private.
 - Open questions: none.
+
+## 2026-12-28 - review role (e-mail addresses removed)
+- Done: the experts' addresses removed from two transcriptions and one PDF (added on 2026-10-29 by an agent in PR #23) and
+  from issue #24; all files, PDFs, pictures, issues and pull requests searched for others; the rule in `AGENTS.md` is explicit.
+- Files: `docs/university`, `AGENTS.md`.
+- Open questions: the git history still holds them; the owner decides.

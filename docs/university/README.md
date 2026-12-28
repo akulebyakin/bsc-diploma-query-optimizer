@@ -13,7 +13,7 @@ Official requirements from the university and the approved topic application. Re
 ## Redactions
 Personal data stays out of the repo (see `AGENTS.md`, Privacy).
 - `diploma-application.md`: the student's university e-mail address is redacted, because its local part is the student ID number. The original DOCX is not committed for the same reason; the owner keeps it outside the repo (`private/` is git-ignored).
-- The three PDFs contain no personal data of the student. They name the two BA experts with their work e-mail addresses, which are needed for submission; these are kept.
+- The three PDFs contain no personal data of the student. The e-mail addresses of the two BA experts are removed from the PDF and from the transcriptions (2026-12-28).
 
 ## Rules for agents
 - Do not edit the transcriptions except to fix a transcription error against the original; record such fixes in `LOG.md`.
