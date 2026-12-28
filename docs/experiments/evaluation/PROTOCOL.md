@@ -119,3 +119,18 @@ associations, no plan estimate for a constant condition).
   finding the same association). A new problem is labelled by the rules above.
 - For every difference to the third run the report names the rule that caused it.
 - Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.
+
+## Fifth run, Experiment 1 only, written before it started (2026-12-28)
+Reason: ADR 0098 added the check C21 (foreign key without an index); C19 and C20 (ADR 0087) are also new since the fourth
+run.
+
+- Platform: commit `5342b79` (main). Everything else as in the fourth run, including the rules for carrying over labels,
+  for discarding a run and for naming the cause of every difference.
+- Ground truth and `expected_types` do not change: a finding of C21 cannot make a defect count as detected.
+- Labels of C21: true if a statement of the load really looks up rows by the key, or deletes parent rows, and the table
+  has at least 10,000 rows (the full-scan threshold); `TP-defect` if the missing index is the one of a ground-truth
+  defect, else `TP-other`. Otherwise `FP`.
+- A C21 finding and a full scan with the same missing index are two reported problems and count as two, like one root
+  cause in two endpoints before. Because this can raise precision without finding more, precision is also reported
+  without C21.
+- Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.
