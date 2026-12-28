@@ -26,7 +26,7 @@ Packages below are under `org.springframework.samples.petclinic`.
 | `FK_WITHOUT_INDEX`, `FULL_SCAN` | `GET /reports/invoices?visitId=3` | `reports/ReportController.invoices` | no index on `invoices.visit_id` |
 | `ROWS_READ_AGAIN` | job `VisitReminderJob.sendReminders` | `reminders/VisitReminderJob` | the same 240 rows on every run |
 
-Demo commit `273d24f`, platform `9905a50`: 28 open problems of all 15 types after the start.
+Demo branch `usability-test` (`f10a7d4` = `273d24f` + demo fixes), platform `9905a50`: 28 open problems of all 15 types after the start. Its `main` already has a fix of tasks 2-3 (demo PR 3): testers never use `main`.
 
 ## Expected answers per task
 
