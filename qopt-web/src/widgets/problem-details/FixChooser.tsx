@@ -149,7 +149,7 @@ export function FixChooser({
         >
           {mayPlan ? (
             <Button
-              variant="primary"
+              variant="success"
               icon="list-checks"
               loading={add.isPending}
               disabled={noGain || !plan.data}

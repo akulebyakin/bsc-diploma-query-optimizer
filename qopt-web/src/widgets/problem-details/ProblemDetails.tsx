@@ -5,11 +5,11 @@ import { fixedBy, FixPath, pathStep, plannedFor, useFixPlan } from '@/entities/f
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { InfoTip } from '@/shared/ui';
+import { CodePlace } from './CodePlace';
 import { FixChooser } from './FixChooser';
 import { FixedCard } from './FixedCard';
 import { HowBad } from './HowBad';
 import { headline } from './model';
-import { PlaceRow } from './PlaceRow';
 import { RawNumbers } from './RawNumbers';
 import { TraceCompare } from './TraceCompare';
 import styles from './ProblemDetails.module.css';
@@ -111,7 +111,7 @@ export function ProblemDetails({
           ) : null}
           {split || fixed ? null : fixes}
           <div className={styles.more}>
-            {p.placeInCode ? <PlaceRow place={p.placeInCode} /> : null}
+            {p.callPath.length > 0 ? <CodePlace problemId={p.id} frames={p.callPath} /> : null}
             {p.trace ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />
           </div>

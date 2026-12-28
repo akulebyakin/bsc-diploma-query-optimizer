@@ -1,17 +1,19 @@
 import { Link } from 'react-router';
-import { useAddPlannedFix, useFixPlan } from '@/entities/fix-plan';
+import { plannedFor, useFixPlan } from '@/entities/fix-plan';
 import { useProblem } from '@/entities/problem';
+import { can, useCurrentUser } from '@/entities/session';
 import { WontFixButton } from '@/features/wont-fix';
-import { DecisionHistory, DecisionPanel } from '@/features/decide-suggestion';
+import { usePlanFix } from '@/features/plan-fix';
+import { DecisionHistory } from '@/features/decide-suggestion';
 import type { VerificationResult } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatCount, formatDuration, formatMs, formatQueries, formatShare } from '@/shared/lib/format';
-import { Banner, Button, ButtonLink, CodeLine, Icon, Table, tableStyles } from '@/shared/ui';
+import { Banner, Button, ButtonLink, CodeLine, Icon, InfoTip, Table, tableStyles } from '@/shared/ui';
 import { EvidenceSections } from './EvidenceSections';
 import { runsForVerdict } from './next-step';
+import { PlanComparison } from './PlanComparison';
 import { ResultHero } from './ResultHero';
-import { WholeRequest } from './WholeRequest';
 import styles from './VerificationResult.module.css';
 
 /** One value of the "Numbers" section with what it is compared to. */
@@ -141,7 +143,6 @@ export function VerificationResultView({
   projectId: number;
 }) {
   const merged = r.suggestion.mergedIntoId;
-  const moreRuns = r.verdict === 'INCONCLUSIVE' ? runsForVerdict(r, r.verification.repetitions) : null;
   return (
     <div className={styles.page}>
       <CodeLine code={r.suggestion.change} copyLabel="Copy the fix" />
@@ -150,32 +151,8 @@ export function VerificationResultView({
         <Banner tone="info">
           {I.I12} <Link to={paths.verify(projectId, merged)}>Open the current suggestion</Link>
         </Banner>
-      ) : r.verdict === 'IMPROVES' ? (
-        <PlanOrReject suggestion={r.suggestion} projectId={projectId} />
       ) : (
-        <DecisionPanel
-          suggestion={r.suggestion}
-          verdict={r.verdict}
-          next={
-            r.verdict === 'INCONCLUSIVE' && moreRuns === null
-              ? 'More runs will hardly change this. Use a less busy machine or longer runs.'
-              : undefined
-          }
-          action={
-            r.verdict === 'INCONCLUSIVE' ? (
-              moreRuns === null ? (
-                <ButtonLink to={paths.verify(projectId, r.suggestion.id)}>Verify again</ButtonLink>
-              ) : (
-                <ButtonLink
-                  to={`${paths.verify(projectId, r.suggestion.id)}?runs=${moreRuns}`}
-                  variant="primary"
-                >
-                  Verify again with {moreRuns} runs
-                </ButtonLink>
-              )
-            ) : null
-          }
-        />
+        <NextStep result={r} projectId={projectId} />
       )}
       {r.conditions.notes.length > 0 ? (
         <Banner tone="warning">
@@ -188,8 +165,8 @@ export function VerificationResultView({
       ) : null}
       <EvidenceSections
         sections={[
-          { id: 'request', title: 'What changed', content: <WholeRequest result={r} /> },
           { id: 'numbers', title: 'Numbers', content: <Numbers result={r} /> },
+          { id: 'plans', title: 'Plans', content: <PlanComparison pairs={r.plans} /> },
           { id: 'conditions', title: 'Conditions', content: <Conditions result={r} /> },
           {
             id: 'history',
@@ -202,36 +179,62 @@ export function VerificationResultView({
   );
 }
 
-/** PROTOTYPE: the same pair as on the problem, so the decision is one thing in two places. */
-function PlanOrReject({
-  suggestion: s,
-  projectId,
-}: {
-  suggestion: VerificationResult['suggestion'];
-  projectId: number;
-}) {
+/** The same pair as on the problem (ADR 0107): the test is evidence, the plan is the decision. */
+function NextStep({ result: r, projectId }: { result: VerificationResult; projectId: number }) {
+  const { suggestion: s, verdict } = r;
+  const user = useCurrentUser();
+  const mayPlan = can(user, 'verify');
   const problem = useProblem(s.problemId).data;
-  const add = useAddPlannedFix(projectId);
-  const planned = useFixPlan(projectId).data?.fixes.some((f) => f.suggestion?.id === s.id);
-  return (
-    <div className={styles.planOrReject}>
-      {planned ? (
+  const plan = useFixPlan(projectId).data;
+  const add = usePlanFix(projectId);
+  if (!problem || !plan) return null;
+  const reject = <WontFixButton problem={problem} projectId={projectId} />;
+  if (plannedFor(plan.fixes, s.problemId)?.suggestion?.id === s.id)
+    return (
+      <div className={styles.planOrReject}>
         <ButtonLink to={paths.fixPlan(projectId)} variant="primary">
           Open Fix plan
         </ButtonLink>
-      ) : (
-        <>
+      </div>
+    );
+  if (problem.status !== 'OPEN' || plan.fixes.some((f) => f.step === 'DONE' && f.suggestion?.id === s.id))
+    return (
+      <div className={styles.planOrReject}>
+        <ButtonLink to={paths.problem(projectId, s.problemId)}>Open the problem</ButtonLink>
+      </div>
+    );
+  if (verdict === 'IMPROVES')
+    return (
+      <div className={styles.planOrReject}>
+        {mayPlan ? (
           <Button
-            variant="primary"
+            variant="success"
             icon="list-checks"
             loading={add.isPending}
-            onClick={() => add.mutate({ suggestionId: s.id })}
+            onClick={() => add.mutate({ problemId: s.problemId, suggestion: s })}
           >
             Add to plan
           </Button>
-          {problem ? <WontFixButton problem={problem} projectId={projectId} /> : null}
-        </>
-      )}
+        ) : null}
+        {reject}
+      </div>
+    );
+  const runs = verdict === 'INCONCLUSIVE' ? runsForVerdict(r, r.verification.repetitions) : null;
+  return (
+    <div className={styles.planOrReject}>
+      {verdict !== 'INCONCLUSIVE' ? (
+        <ButtonLink to={paths.problem(projectId, s.problemId)} variant="primary">
+          Choose another fix
+        </ButtonLink>
+      ) : mayPlan ? (
+        <ButtonLink to={`${paths.verify(projectId, s.id)}${runs ? `?runs=${runs}` : ''}`} variant="primary">
+          {runs ? `Test again with ${runs} runs` : 'Test again'}
+        </ButtonLink>
+      ) : null}
+      {reject}
+      {verdict === 'INCONCLUSIVE' && !runs ? (
+        <InfoTip>More runs will hardly change this. Use a less busy machine or longer runs.</InfoTip>
+      ) : null}
     </div>
   );
 }

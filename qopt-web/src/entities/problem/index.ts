@@ -1,6 +1,7 @@
 export {
   problemKeys,
   useClearWontFix,
+  useCodePlace,
   useEndpoints,
   useMarkWontFix,
   useProblem,
@@ -17,5 +18,6 @@ export {
 } from './model/filter';
 export { problemStatuses, problemTypes, problemTypeValues } from './model/labels';
 export { ProblemStatusChip, ProblemTypeChip } from './ui/chips';
+export { OpenInGitHub } from './ui/OpenInGitHub';
 export { ShareBar } from './ui/ShareBar';
 export { MeasureValue } from './ui/MeasureValue';

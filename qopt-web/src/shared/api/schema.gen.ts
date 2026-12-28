@@ -599,6 +599,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/problems/{problemId}/code-place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the problem */
+                problemId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the place of a problem in the connected repository
+         * @description The recorded line and a link to it in GitHub (ADR 0106), apart from `getProblem` because it may wait for GitHub.
+         *     The link names the newest commit of the default branch. `url` is null without a connected repository, when the
+         *     file is not found or not the only one of its class, and when GitHub does not answer. An answer is kept for five
+         *     minutes.
+         */
+        get: operations["getCodePlace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/problems/{problemId}/wont-fix": {
         parameters: {
             query?: never;
@@ -2575,6 +2601,21 @@ export interface components {
             activity: number[];
             /** @description Present only when the status is WONT_FIX */
             wontFix?: components["schemas"]["WontFix"];
+        };
+        /** @description The place of a problem in the connected repository (ADR 0106) */
+        CodePlace: {
+            /** @description Line that the collector recorded; null when unknown */
+            line: number | null;
+            /**
+             * Format: uri
+             * @description Page in GitHub; null when the place is not found
+             */
+            url: string | null;
+            /**
+             * @description What `url` opens. LINE = the recorded line, which is inside the recorded method; METHOD = the beginning of the method, because the line is not in it any more; FILE = only the file. Absent without `url`
+             * @enum {string}
+             */
+            target?: "LINE" | "METHOD" | "FILE";
         };
         /** @description The one number that says how large a problem is in its latest detection (ADR 0081) */
         ProblemMeasure: {
@@ -4932,6 +4973,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCodePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the problem */
+                problemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodePlace"];
                 };
             };
             401: components["responses"]["Unauthorized"];

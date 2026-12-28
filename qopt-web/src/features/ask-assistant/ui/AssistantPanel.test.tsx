@@ -527,6 +527,13 @@ describe('AskAiButton and the side layout (ADR 0083)', () => {
           ],
         }),
       ),
+      http.get(api('/problems/101/code-place'), () =>
+        HttpResponse.json({
+          line: 98,
+          url: 'https://github.com/example/app/blob/ba5e/A.java#L98',
+          target: 'LINE',
+        }),
+      ),
     );
     const user = userEvent.setup();
     renderWithProviders(<Beside />);
@@ -537,6 +544,10 @@ describe('AskAiButton and the side layout (ADR 0083)', () => {
     const log = await screen.findByRole('log', { name: 'Conversation' });
     expect(await within(log).findByText('Where is it in the code?')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Where is it in the code?' })).toBeNull();
+    // The link of the server stands under the answer about the place, and under no other one (ADR 0106).
+    const link = await within(log).findByRole('link', { name: 'Open in GitHub' });
+    expect(link).toHaveAttribute('href', 'https://github.com/example/app/blob/ba5e/A.java#L98');
+    expect(link.closest('article')).toHaveTextContent('Test place.');
     expect(screen.getByRole('button', { name: 'Explain this problem' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'How do I fix it?' }));
     await waitFor(() => expect(sent.at(-1)).toEqual({ template: 'PROBLEM_FIX', language: 'EN' }));

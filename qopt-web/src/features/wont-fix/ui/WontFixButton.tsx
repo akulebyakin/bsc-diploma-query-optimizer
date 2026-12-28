@@ -12,17 +12,7 @@ import { wontFixSchema } from '../model/schema';
 import styles from './WontFixButton.module.css';
 
 /** "Reject" of an open problem, for a tech lead: asks for the reason (ADR 0099, ADR 0107). */
-export function WontFixButton({
-  problem,
-  projectId,
-  className,
-  variant = 'secondary',
-}: {
-  problem: ProblemDetail;
-  projectId: number;
-  className?: string;
-  variant?: 'ghost' | 'secondary';
-}) {
+export function WontFixButton({ problem, projectId }: { problem: ProblemDetail; projectId: number }) {
   const user = useCurrentUser();
   const mark = useMarkWontFix(problem.id);
   const plan = useFixPlan(projectId);
@@ -48,7 +38,7 @@ export function WontFixButton({
 
   return (
     <>
-      <Button variant={variant} className={className} onClick={() => setAsking(true)}>
+      <Button variant="reject" onClick={() => setAsking(true)}>
         Reject
       </Button>
       <Dialog
@@ -58,7 +48,7 @@ export function WontFixButton({
         footer={
           <>
             <Button onClick={() => setAsking(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" form="wont-fix-form" loading={mark.isPending}>
+            <Button variant="danger" type="submit" form="wont-fix-form" loading={mark.isPending}>
               Reject
             </Button>
           </>

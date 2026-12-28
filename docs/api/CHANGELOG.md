@@ -15,6 +15,11 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   answers 422 for a problem with that mark (ADR 0107).
 - `listProblems`: `period` applies to open problems only.
 
+## 0.20.0 - 2026-12-28
+### Added
+- `getCodePlace` (`GET /problems/{problemId}/code-place`), schema `CodePlace`: the recorded line and a link to it in the
+  connected repository (ADR 0106). Additive.
+
 ## 0.19.0 - 2026-12-28
 ### Changed
 - `placeInCode` is null and `callPath` empty for `DUPLICATE_INDEX` and `OPEN_SESSION_IN_VIEW` (ADR 0105). No schema

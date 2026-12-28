@@ -285,6 +285,7 @@ class ApiExamplesIT extends AbstractApiIT {
                         .contentType(MediaType.APPLICATION_JSON).content(body));
         capture("getRepository", "200", "200-connected", "The repository, without the token",
                 get(repository).with(asDeveloper()));
+        codePlace();
         gitHubApp(repository);
         String fixes = request("createPullRequest", "request-fixes", "One tested fix",
                 Map.of("fixIds", List.of(planned)));
@@ -294,6 +295,21 @@ class ApiExamplesIT extends AbstractApiIT {
         capture("disconnectRepository", "204", null, null,
                 delete(repository).with(asAdmin()).with(SignedIn.csrfToken()));
         db.update("DELETE FROM fix_pull_request");
+    }
+
+    /** The link to the code (ADR 0106): the recorded line 165 is inside the method of the stub. */
+    private void codePlace() throws Exception {
+        long owner = id(db, "SELECT min(p.id) FROM problem p JOIN code_location l ON l.id = p.code_location_id "
+                + "WHERE l.method_name = 'showOwner' AND p.project_id = " + petclinic);
+        long elsewhere = id(db, "SELECT min(id) FROM problem WHERE code_location_id IS NOT NULL AND project_id = "
+                + orders);
+        GitHubStub.source("example/petclinic",
+                "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+                "\n".repeat(160) + "ModelAndView showOwner(int ownerId) {\n\n\n\n\n}\n");
+        capture("getCodePlace", "200", "200-line", "The recorded line in the connected repository",
+                get("/api/v1/problems/" + owner + "/code-place").with(asDeveloper()));
+        capture("getCodePlace", "200", "200-no-repository", "The project has no repository",
+                get("/api/v1/problems/" + elsewhere + "/code-place").with(asDeveloper()));
     }
 
     /** The GitHub App (ADR 0102): created, signed in, the repositories and the workflow. */

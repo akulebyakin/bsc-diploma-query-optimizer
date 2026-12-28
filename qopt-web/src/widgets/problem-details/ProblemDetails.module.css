@@ -517,6 +517,35 @@
   cursor: not-allowed;
 }
 
+/* Place in code with its line and the link to GitHub, which go below it where there is no room. */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-16);
+}
+
+.placeTitle {
+  flex: 1 0 100%;
+}
+
+.place > .path {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.placeLine {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-16);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.placeLine:empty {
+  display: none;
+}
+
 /* Place in code: a tree, steps on a phone. */
 .path {
   display: flex;
@@ -740,34 +769,4 @@
     font: 400 0.8125rem/1.25rem var(--font-mono);
     color: var(--color-text-secondary);
   }
-}
-
-.place {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-12);
-  padding-block: var(--spacing-12);
-}
-
-.placeTitle {
-  flex: 1;
-}
-
-.placeCode {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-12);
-  min-width: 0;
-  color: var(--color-text-secondary);
-}
-
-.placeCode > span:first-child {
-  flex: none;
-}
-
-.placeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-8);
 }

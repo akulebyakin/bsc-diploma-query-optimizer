@@ -302,6 +302,8 @@ const cases: Case[] = [
   { operationId: 'getProblem', path: '/problems/101', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/102', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/999', as: 'developer', status: 404 },
+  { operationId: 'getCodePlace', path: '/problems/101/code-place', as: 'developer', status: 200 },
+  { operationId: 'getCodePlace', path: '/problems/999/code-place', as: 'developer', status: 404 },
   {
     operationId: 'markWontFix',
     path: '/problems/101/wont-fix',

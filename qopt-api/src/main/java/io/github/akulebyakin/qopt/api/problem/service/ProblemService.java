@@ -146,6 +146,23 @@ public class ProblemService {
         row(problemId);
     }
 
+    /**
+     * The recorded place in the code.
+     *
+     * @throws ApiException {@code NOT_FOUND} when the problem does not exist
+     */
+    @Transactional(readOnly = true)
+    public CodeLocation codeLocation(long problemId) {
+        ProblemListView view = row(problemId).problem();
+        if (!ProblemTexts.hasOwnStatement(view.getType())) {
+            // a problem of the schema or of a setting has no place in the code (ADR 0105)
+            return new CodeLocation(view.getProjectId(), null, null, null);
+        }
+        Integer line = view.getLineNumber();
+        return new CodeLocation(view.getProjectId(), view.getClassName(), view.getMethodName(),
+                line == null || line < 1 ? null : line);
+    }
+
     private ProblemRow row(long problemId) {
         return problems.findRow(problemId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "problem " + problemId + " does not exist"));
