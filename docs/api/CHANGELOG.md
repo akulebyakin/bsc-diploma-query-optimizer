@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.15.0 - 2026-12-28
+### Added
+- `getRunQueries` (`GET /projects/{projectId}/live/queries`); schemas `RunQueries`, `AverageQuery`, `RecordedRun`,
+  `RunQuery`, `RunQueryBar`: the queries inside a request or a run of background work (ADR 0101). Additive.
+
 ## 0.14.0 - 2026-12-28
 ### Added
 - `markWontFix` (`PUT /problems/{problemId}/wont-fix`) and `clearWontFix` (`DELETE`, same path); schemas `WontFix`,

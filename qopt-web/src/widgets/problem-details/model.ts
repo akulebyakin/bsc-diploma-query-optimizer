@@ -1,5 +1,6 @@
 import type { ProblemDetail } from '@/shared/api';
 import { formatCount, formatQueries, formatSeconds } from '@/shared/lib/format';
+import { writeVerb } from '@/shared/lib/statement';
 
 /** The worker's number of a fact ("1,200" or "27.5"); null when the check did not write it. */
 export function factNumber(p: ProblemDetail, name: string): number | null {
@@ -11,17 +12,9 @@ export function factNumber(p: ProblemDetail, name: string): number | null {
 
 export const factText = (p: ProblemDetail, name: string) => p.facts.find((f) => f.name === name)?.value;
 
-/** What a statement works on: "visits by pet_id". Reads the normalized SQL only as far as a short name needs. */
-export function describeStatement(sql: string): { table: string | null; by: string | null } {
-  const table = /\b(?:from|into|update)\s+([\w."]+)/i.exec(sql)?.[1]?.replace(/"/g, '').split('.').pop();
-  const where = /\bwhere\b([\s\S]*)/i.exec(sql)?.[1] ?? '';
-  const by = /(?:[\w"]+\.)*"?(\w+)"?\s*(?:=|<|>|\bin\b|\blike\b|\bilike\b|~)/i.exec(where)?.[1];
-  return { table: table ?? null, by: by ?? null };
-}
-
 /** "query" for a read, the verb for a write: the headline says what is repeated. */
 export function statementNoun(p: ProblemDetail): string {
-  return /^\s*(insert|update|delete)\b/i.exec(p.query)?.[1]?.toLowerCase() ?? 'query';
+  return writeVerb(p.query) ?? 'query';
 }
 
 const rows = (n: number) => formatCount(Math.round(n));

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.14.0
+  version: 0.15.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -457,6 +457,49 @@ paths:
               examples:
                 200-all-time: { $ref: ./examples/getEndpointAnalytics/200-all-time.json }
                 200-no-requests: { $ref: ./examples/getEndpointAnalytics/200-no-requests.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/live/queries:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getRunQueries
+      summary: Get the queries inside the runs of an endpoint
+      description: |
+        Which queries run inside a request, job, listener or activity (Live page, ADR 0101): on average over the
+        newest 500 runs of the period, in the typical run (median time of these) and in the slowest run of the period.
+        Executions of the same query from the same place in the code are one entry. Entries are in the order of
+        execution; a list has at most 200, those with the most time. An endpoint without runs, also an unknown one,
+        has 0 runs and empty lists.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: Name of the endpoint or of the background work, compared exactly ("GET /owners")
+          schema: { type: string }
+        - name: period
+          in: query
+          description: Runs that started within this time before the request; `all` = since the first one
+          schema: { type: string, enum: [5m, 1h, 24h, 7d, all], default: all }
+        - name: source
+          in: query
+          description: What the application ran for; ALL turns the filter off
+          schema: { type: string, enum: [ALL, APPLICATION, TESTS], default: ALL }
+      responses:
+        '200':
+          description: Queries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunQueries' }
+              examples:
+                200-queries: { $ref: ./examples/getRunQueries/200-queries.json }
+                200-no-runs: { $ref: ./examples/getRunQueries/200-no-runs.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3343,6 +3386,106 @@ components:
           description: 'Upper bound of the interval'
         verdict:
           $ref: '#/components/schemas/Verdict'
+    RunQueries:
+      type: object
+      description: Queries inside the runs of one endpoint (ADR 0101)
+      required: [runs, average, omittedQueries, recorded]
+      properties:
+        runs:
+          type: integer
+          description: 'Runs the averages are over: the newest 500 of the period, or fewer'
+        average:
+          type: array
+          description: 'Queries over these runs'
+          items: { $ref: '#/components/schemas/AverageQuery' }
+        omittedQueries:
+          type: integer
+          description: 'Queries left out of `average`'
+        recorded:
+          type: array
+          description: 'The typical and the slowest run; empty without runs'
+          items: { $ref: '#/components/schemas/RecordedRun' }
+    AverageQuery:
+      type: object
+      description: One query over all runs
+      required: [query, shareOfRuns, executions, durationMs]
+      properties:
+        query:
+          type: string
+          description: 'SQL without values'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Class, method and line that ran it; null when unknown'
+        shareOfRuns:
+          type: number
+          description: 'Share of the runs that executed it, 0 to 1'
+        executions:
+          type: number
+          description: 'Mean number of executions in the runs that executed it'
+        durationMs:
+          type: number
+          description: 'Mean time per run, over all runs'
+        rowsRead:
+          type: [number, 'null']
+          description: 'Mean rows of one execution; null when not counted'
+    RecordedRun:
+      type: object
+      description: One run as it happened
+      required: [choice, startedAt, queries, omittedQueries]
+      properties:
+        choice:
+          type: string
+          enum: [TYPICAL, SLOWEST]
+          description: 'Why this run was chosen'
+        startedAt:
+          type: string
+          format: date-time
+          description: 'Start of the run'
+        durationMs:
+          type: [number, 'null']
+          description: 'Time of the whole run; null when it was not measured'
+        queries:
+          type: array
+          description: 'Queries of the run'
+          items: { $ref: '#/components/schemas/RunQuery' }
+        omittedQueries:
+          type: integer
+          description: 'Queries left out of `queries`'
+    RunQuery:
+      type: object
+      description: One query of a recorded run
+      required: [query, executions, durationMs, bars]
+      properties:
+        query:
+          type: string
+          description: 'SQL without values'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Class, method and line that ran it; null when unknown'
+        executions:
+          type: integer
+          description: 'Number of executions'
+        durationMs:
+          type: number
+          description: 'Time of all executions'
+        rowsRead:
+          type: [number, 'null']
+          description: 'Mean rows of one execution; null when not counted'
+        bars:
+          type: array
+          description: 'When it ran; executions within 1/400 of the run are one'
+          items: { $ref: '#/components/schemas/RunQueryBar' }
+    RunQueryBar:
+      type: object
+      description: Time from the start of the run; starts are exact to a millisecond
+      required: [startMs, endMs]
+      properties:
+        startMs:
+          type: number
+          description: 'Start'
+        endMs:
+          type: number
+          description: 'End'
     EndpointAnalytics:
       type: object
       description: Request times of a project over a period, in total, over time and per endpoint

@@ -63,6 +63,7 @@ import {
   type MockVerification,
 } from './data';
 import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
+import { runQueriesOf } from './run-queries';
 import problemTypes from './problem-types.json';
 import { comparisonOf, testedVersionsOf, versionsOf, versionTestsOf } from './versions';
 import { db, nextId, SESSION_KEY } from './db';
@@ -863,6 +864,20 @@ export const handlers = [
     if (!isPeriod(period) || !isSource(source) || !isKind(kind))
       return problem(422, { code: 'VALIDATION_FAILED' });
     return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
+  }),
+  http.get(api('/projects/:projectId/live/queries'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const endpoint = query.get('endpoint');
+    const period = query.get('period') ?? 'all';
+    const source = query.get('source') ?? 'ALL';
+    if (endpoint === null || !isPeriod(period) || !isSource(source))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(runQueriesOf(p, endpoint, period, source));
   }),
   http.get(api('/projects/:projectId/versions'), async ({ params }) => {
     await latency();

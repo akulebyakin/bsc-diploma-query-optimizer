@@ -26,6 +26,7 @@ export {
   ANALYTICS_REFRESH_MS,
   analyticsPeriods,
   useEndpointAnalytics,
+  useRunQueries,
   workKinds,
   type AnalyticsFilter,
   type AnalyticsPeriod,

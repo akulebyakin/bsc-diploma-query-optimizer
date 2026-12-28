@@ -3,10 +3,11 @@ import { useProject } from '@/entities/project';
 import type { ProblemDetail, TopQuery } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { formatQueries } from '@/shared/lib/format';
+import { describeStatement } from '@/shared/lib/statement';
 import { ButtonLink } from '@/shared/ui';
 import { Bar } from './Bar';
 import { FixResult } from './FixResult';
-import { describeStatement, factNumber, statementNoun } from './model';
+import { factNumber, statementNoun } from './model';
 import { Section } from './Section';
 import styles from './ProblemDetails.module.css';
 

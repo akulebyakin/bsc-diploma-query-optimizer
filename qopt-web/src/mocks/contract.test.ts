@@ -211,6 +211,20 @@ const cases: Case[] = [
     status: 200,
   },
   { operationId: 'getEndpointAnalytics', path: '/projects/99/live/analytics', as: 'developer', status: 404 },
+  {
+    operationId: 'getRunQueries',
+    path: '/projects/1/live/queries?endpoint=GET%20/owners/%7BownerId%7D',
+    as: 'developer',
+    status: 200,
+  },
+  { operationId: 'getRunQueries', path: '/projects/1/live/queries?endpoint=x', as: 'developer', status: 200 },
+  { operationId: 'getRunQueries', path: '/projects/1/live/queries', as: 'developer', status: 422 },
+  {
+    operationId: 'getRunQueries',
+    path: '/projects/99/live/queries?endpoint=x',
+    as: 'developer',
+    status: 404,
+  },
   { operationId: 'listVersions', path: '/projects/1/versions', as: 'developer', status: 200 },
   { operationId: 'listVersions', path: '/projects/99/versions', as: 'developer', status: 404 },
   {

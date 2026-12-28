@@ -270,6 +270,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/live/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the queries inside the runs of an endpoint
+         * @description Which queries run inside a request, job, listener or activity (Live page, ADR 0101): on average over the
+         *     newest 500 runs of the period, in the typical run (median time of these) and in the slowest run of the period.
+         *     Executions of the same query from the same place in the code are one entry. Entries are in the order of
+         *     execution; a list has at most 200, those with the most time. An endpoint without runs, also an unknown one,
+         *     has 0 runs and empty lists.
+         */
+        get: operations["getRunQueries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/versions": {
         parameters: {
             query?: never;
@@ -2047,6 +2074,73 @@ export interface components {
             /** @description Upper bound of the interval */
             ciUpper: number;
             verdict: components["schemas"]["Verdict"];
+        };
+        /** @description Queries inside the runs of one endpoint (ADR 0101) */
+        RunQueries: {
+            /** @description Runs the averages are over: the newest 500 of the period, or fewer */
+            runs: number;
+            /** @description Queries over these runs */
+            average: components["schemas"]["AverageQuery"][];
+            /** @description Queries left out of `average` */
+            omittedQueries: number;
+            /** @description The typical and the slowest run; empty without runs */
+            recorded: components["schemas"]["RecordedRun"][];
+        };
+        /** @description One query over all runs */
+        AverageQuery: {
+            /** @description SQL without values */
+            query: string;
+            /** @description Class, method and line that ran it; null when unknown */
+            placeInCode?: string | null;
+            /** @description Share of the runs that executed it, 0 to 1 */
+            shareOfRuns: number;
+            /** @description Mean number of executions in the runs that executed it */
+            executions: number;
+            /** @description Mean time per run, over all runs */
+            durationMs: number;
+            /** @description Mean rows of one execution; null when not counted */
+            rowsRead?: number | null;
+        };
+        /** @description One run as it happened */
+        RecordedRun: {
+            /**
+             * @description Why this run was chosen
+             * @enum {string}
+             */
+            choice: "TYPICAL" | "SLOWEST";
+            /**
+             * Format: date-time
+             * @description Start of the run
+             */
+            startedAt: string;
+            /** @description Time of the whole run; null when it was not measured */
+            durationMs?: number | null;
+            /** @description Queries of the run */
+            queries: components["schemas"]["RunQuery"][];
+            /** @description Queries left out of `queries` */
+            omittedQueries: number;
+        };
+        /** @description One query of a recorded run */
+        RunQuery: {
+            /** @description SQL without values */
+            query: string;
+            /** @description Class, method and line that ran it; null when unknown */
+            placeInCode?: string | null;
+            /** @description Number of executions */
+            executions: number;
+            /** @description Time of all executions */
+            durationMs: number;
+            /** @description Mean rows of one execution; null when not counted */
+            rowsRead?: number | null;
+            /** @description When it ran; executions within 1/400 of the run are one */
+            bars: components["schemas"]["RunQueryBar"][];
+        };
+        /** @description Time from the start of the run; starts are exact to a millisecond */
+        RunQueryBar: {
+            /** @description Start */
+            startMs: number;
+            /** @description End */
+            endMs: number;
         };
         /** @description Request times of a project over a period, in total, over time and per endpoint */
         EndpointAnalytics: {
@@ -4107,6 +4201,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EndpointAnalytics"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRunQueries: {
+        parameters: {
+            query: {
+                /** @description Name of the endpoint or of the background work, compared exactly ("GET /owners") */
+                endpoint: string;
+                /** @description Runs that started within this time before the request; `all` = since the first one */
+                period?: "5m" | "1h" | "24h" | "7d" | "all";
+                /** @description What the application ran for; ALL turns the filter off */
+                source?: "ALL" | "APPLICATION" | "TESTS";
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunQueries"];
                 };
             };
             401: components["responses"]["Unauthorized"];

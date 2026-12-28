@@ -140,7 +140,13 @@ export function LivePage() {
         </Link>
         <section className={styles.fullPage} aria-label="Endpoint details">
           <PaneTitle key={current.name} as="h1" name={current.name} />
-          <EndpointDetails projectId={projectId} endpoint={current} analytics={series} />
+          <EndpointDetails
+            projectId={projectId}
+            endpoint={current}
+            analytics={series}
+            period={period}
+            source={source}
+          />
         </section>
       </>
     );
@@ -280,7 +286,13 @@ export function LivePage() {
                   <PaneTitle key={current.name} as="h2" name={current.name} />
                   <IconButton icon="x" label="Close details" onClick={close} />
                 </div>
-                <EndpointDetails projectId={projectId} endpoint={current} analytics={series} />
+                <EndpointDetails
+                  projectId={projectId}
+                  endpoint={current}
+                  analytics={series}
+                  period={period}
+                  source={source}
+                />
               </aside>
             ) : null}
           </div>

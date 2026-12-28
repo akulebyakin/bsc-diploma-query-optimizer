@@ -2591,3 +2591,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ux/ux-specification.md`.
 - Next: none.
 - Open questions: none.
+
+## 2026-12-28 - coding role (queries inside a run on the Live page)
+- Done: block "Queries" in the details of an endpoint, listener, job or activity: typical run, slowest run, average.
+  Nothing new is collected. ADR 0101, API 0.15.0, no migration.
+- Files: `qopt-api` (live), `qopt-web` (`pages/live/RunQueries`), `docs/api`, `docs/ux/mockups/run-queries`.
+- Next: none.
+- Open questions: none.

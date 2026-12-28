@@ -1,0 +1,119 @@
+/* Queries of a run (ADR 0101), sizes of the approved mockup in docs/ux/mockups/run-queries. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+}
+.head h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  font: 600 0.8125rem/1.25rem var(--font-sans);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  border-bottom: 1px solid var(--color-border-default);
+}
+.row {
+  width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: var(--spacing-8) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: var(--type-caption);
+}
+.line svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-text-muted);
+}
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-code);
+  color: var(--color-text-secondary);
+}
+.name b {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.times {
+  font: 600 0.75rem/1rem var(--font-sans);
+}
+.times[data-repeated] {
+  color: var(--color-chart-repeated);
+}
+.secondary {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+.time {
+  margin-left: auto;
+  white-space: nowrap;
+  font: var(--type-caption-strong);
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  position: relative;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  overflow: hidden;
+  background: var(--color-bg-subtle);
+}
+.track > span {
+  max-width: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--color-action-primary);
+}
+.track[data-repeated] > span {
+  background: var(--color-chart-repeated);
+}
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: 0 0 var(--spacing-12);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+.more code {
+  padding: var(--spacing-8);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+  font: var(--type-code);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font: 400 0.6875rem/1rem var(--font-mono);
+  color: var(--color-text-secondary);
+}
