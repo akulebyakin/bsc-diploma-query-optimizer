@@ -394,6 +394,10 @@
   background: var(--color-success-strong);
 }
 
+.endpoint .note {
+  display: block;
+}
+
 .byHand {
   display: flex;
   flex-direction: column;

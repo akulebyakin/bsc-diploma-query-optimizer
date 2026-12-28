@@ -111,6 +111,15 @@ export function PlanCards({
           lead={!busy && !ready.length && !steps.accept.length && !steps.test.length}
         />
       ) : null}
+      {steps.done.length ? (
+        <Group
+          title={`${fixCount(steps.done.length)} ${steps.done.length === 1 ? 'works' : 'work'} live`}
+          info="Shown by the new requests of your application. Other traffic can change the numbers too."
+          projectId={projectId}
+          fixes={steps.done}
+          onRemoved={setRemoved}
+        />
+      ) : null}
     </div>
   );
 }
