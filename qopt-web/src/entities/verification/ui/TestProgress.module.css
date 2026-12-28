@@ -27,8 +27,7 @@
   font-weight: 600;
 }
 
-.head > span,
-.note {
+.head > span {
   color: var(--color-text-secondary);
 }
 

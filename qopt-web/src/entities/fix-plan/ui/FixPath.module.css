@@ -103,3 +103,11 @@
     clip-path: inset(50%);
   }
 }
+
+/* 44 px targets on touch screens (ADR 0014) */
+@media (--touch) {
+  .path a {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
