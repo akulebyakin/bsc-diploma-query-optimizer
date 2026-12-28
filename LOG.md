@@ -2630,6 +2630,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: create the App in production and run "Create pull request" for a demo repository.
 - Open questions: none.
 
+## 2026-12-28 - coding role (progress of a running verification)
+- Done: the progress page shows the step and the run (it stayed on "Step 0 of 4"); a verification whose worker stopped
+  ends as failed instead of running for ever. Steps 2 and 3 renamed after what the replay does. ADR 0103, V49,
+  API 0.17.0.
+- Files: `qopt-replay`, `qopt-worker` (verification), `qopt-api` (verification), `qopt-web`, `qopt-migrate`, `docs`.
+- Next: move `petclinic-qopt-demo` to this version.
+- Open questions: none.
+
 ## 2026-12-28 - UX research role (tester guide: port taken)
 - Done: the guide says how to move each port of the demo through `.env` (a tester's port 8080 was taken by another
   container).

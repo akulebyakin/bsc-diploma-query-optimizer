@@ -9,6 +9,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.NPlusOneChange;
+import io.github.akulebyakin.qopt.replay.ReplayProgress;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload.BatchForm;
 
@@ -38,7 +39,7 @@ class SnapshotReplayRunnerTest {
     @Test
     void kindsWithoutAReplayAreRefused() {
         ReplaySpec spec = new ReplaySpec(1, "QUERY_REWRITE", null, "select 1", List.of(), "a.dump", 10, 3, 1L, 2L);
-        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("QUERY_REWRITE");
     }
 
@@ -69,33 +70,33 @@ class SnapshotReplayRunnerTest {
     void nPlusOneFixTheWorkerFoundUnsafeIsRefusedWithItsNote() {
         ReplaySpec spec = nPlusOne(fix(PETS, null, "no IN after-variant: LIMIT, OFFSET or FETCH would apply to the"
                 + " whole batch, not per parent"));
-        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("LIMIT, OFFSET or FETCH");
     }
 
     @Test
     void nPlusOneWithoutARecordedParentStatementIsRefused() {
         String template = VISITS.replace("v1_0.pet_id=?", "v1_0.pet_id in ({ids})");
-        assertThatThrownBy(() -> runner.run(nPlusOne(fix(null, template, null)), Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(nPlusOne(fix(null, template, null)), Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("parent statement");
     }
 
     @Test
     void nPlusOneWithoutItsFixOrItsStatementIsRefused() {
-        assertThatThrownBy(() -> runner.run(nPlusOne(null), Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(nPlusOne(null), Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("no stored fix");
         ReplaySpec noStatement = new ReplaySpec(1, "N_PLUS_ONE_FIX", null, null, null, "a.dump", 10, 3, 1L, 2L, 0, 0,
                 0, fix(PETS, "x in ({ids})", null));
-        assertThatThrownBy(() -> runner.run(noStatement, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(noStatement, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("recorded");
         assertThatThrownBy(() -> runner.run(nPlusOne(fix(PETS, "select 1 from visits", null)),
-                Path.of("/nowhere/a.dump"))).isInstanceOf(ReplayRefusedException.class).hasMessageContaining("in (");
+                Path.of("/nowhere/a.dump"), ReplayProgress.NONE)).isInstanceOf(ReplayRefusedException.class).hasMessageContaining("in (");
     }
 
     @Test
     void nPlusOneWithAMissingCopyFileIsRefusedBeforeAContainerStarts() {
         String template = VISITS.replace("v1_0.pet_id=?", "v1_0.pet_id in ({ids})");
-        assertThatThrownBy(() -> runner.run(nPlusOne(fix(PETS, template, null)), Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(nPlusOne(fix(PETS, template, null)), Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("a.dump");
     }
 
@@ -111,7 +112,7 @@ class SnapshotReplayRunnerTest {
     void indexSuggestionWithoutItsStatementIsRefused() {
         ReplaySpec spec = new ReplaySpec(1, "CREATE_INDEX", "CREATE INDEX i ON t (c)", null, null, "a.dump", 10, 3,
                 1L, 2L);
-        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("recorded");
     }
 
@@ -119,7 +120,7 @@ class SnapshotReplayRunnerTest {
     void indexSuggestionWithoutDdlIsRefused() {
         ReplaySpec spec = new ReplaySpec(1, "CREATE_INDEX", null, "select c from t where c = ?", List.of(), "a.dump",
                 10, 3, 1L, 2L);
-        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("CREATE INDEX");
     }
 
@@ -127,7 +128,7 @@ class SnapshotReplayRunnerTest {
     void missingCopyFileIsRefusedBeforeAContainerStarts() {
         ReplaySpec spec = new ReplaySpec(1, "CREATE_INDEX", "CREATE INDEX i ON t (c)", "select c from t where c = ?",
                 List.of(), "a.dump", 10, 3, 1L, 2L);
-        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("a.dump");
     }
 
@@ -185,11 +186,11 @@ class SnapshotReplayRunnerTest {
         // ADR 0066: checked before the copy is restored
         ReplaySpec noRows = new ReplaySpec(1, "BATCH_WRITE", null, "insert into visits (pet_id) values (?)",
                 List.of(), "a.dump", 10, 3, 1L, 2L, 0, 0, 0, null, null, null, null);
-        assertThatThrownBy(() -> runner.run(noRows, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(noRows, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("row count");
         ReplaySpec missingFile = new ReplaySpec(1, "BATCH_WRITE", null, "insert into visits (pet_id) values (?)",
                 List.of(), "a.dump", 10, 3, 1L, 2L, 0, 0, 0, null, null, null, 12);
-        assertThatThrownBy(() -> runner.run(missingFile, Path.of("/nowhere/a.dump")))
+        assertThatThrownBy(() -> runner.run(missingFile, Path.of("/nowhere/a.dump"), ReplayProgress.NONE))
                 .isInstanceOf(ReplayRefusedException.class);
     }
 }

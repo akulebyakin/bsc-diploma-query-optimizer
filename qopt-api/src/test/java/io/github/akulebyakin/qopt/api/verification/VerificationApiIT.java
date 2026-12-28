@@ -335,7 +335,15 @@ class VerificationApiIT extends AbstractApiIT {
         mvc.perform(get("/api/v1/verifications/{id}", id).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
                 .andExpect(jsonPath("$.status").value("RUNNING"))
                 .andExpect(jsonPath("$.queuePosition").isEmpty())
-                .andExpect(jsonPath("$.startedAt").isNotEmpty());
+                .andExpect(jsonPath("$.startedAt").isNotEmpty())
+                .andExpect(jsonPath("$.step").value(1))
+                .andExpect(jsonPath("$.run").isEmpty());
+
+        // what the worker stores while it replays (ADR 0103)
+        fixtures.admin().update("UPDATE verification_run SET progress_step = 3, progress_run = 7 WHERE id = ?", id);
+        mvc.perform(get("/api/v1/verifications/{id}", id).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(jsonPath("$.step").value(3))
+                .andExpect(jsonPath("$.run").value(7));
 
         mvc.perform(get("/api/v1/verifications/{id}", Long.MAX_VALUE)
                         .with(SignedIn.as(developer, PlatformRole.DEVELOPER)))

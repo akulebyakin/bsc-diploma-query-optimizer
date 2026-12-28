@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.IntConsumer;
 
 /**
  * Runs the protocol of ADR 0005 against two run executors. Independent of JDBC, so it can be tested with fakes.
@@ -25,6 +26,12 @@ public final class MeasurementRunner {
     }
 
     public static Measurement run(RunExecutor before, RunExecutor after, MeasurementConfig config) throws Exception {
+        return run(before, after, config, run -> { });
+    }
+
+    /** @param nextRun gets the number of each measured run (from 1, over both variants) before the run starts */
+    public static Measurement run(RunExecutor before, RunExecutor after, MeasurementConfig config, IntConsumer nextRun)
+            throws Exception {
         Map<Variant, RunExecutor> executors = new EnumMap<>(Variant.class);
         executors.put(Variant.BEFORE, before);
         executors.put(Variant.AFTER, after);
@@ -40,7 +47,9 @@ public final class MeasurementRunner {
             repetitions = RepetitionCalibrator.repetitions(fastest, config.minRunNanos(), config.maxRepetitions());
         }
         List<Variant> order = RunOrder.interleaved(config.measuredRuns(), config.orderSeed());
+        int measured = 0;
         for (Variant v : order) {
+            nextRun.accept(++measured);
             RunSample s = executors.get(v).run(repetitions);
             runs.add(new RunRecord(runs.size(), v, RunRecord.Phase.MEASURED, repetitions, s));
         }

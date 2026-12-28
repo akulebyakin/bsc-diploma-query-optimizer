@@ -10,6 +10,7 @@ import io.github.akulebyakin.qopt.replay.BatchWriteChange;
 import io.github.akulebyakin.qopt.replay.FocusedStatement;
 import io.github.akulebyakin.qopt.replay.IndexChange;
 import io.github.akulebyakin.qopt.replay.NPlusOneChange;
+import io.github.akulebyakin.qopt.replay.ReplayProgress;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.replay.Verifier;
@@ -60,24 +61,26 @@ class SnapshotReplayRunner implements ReplayRunner {
     }
 
     @Override
-    public VerificationResult run(ReplaySpec spec, Path snapshotFile) throws Exception {
+    public VerificationResult run(ReplaySpec spec, Path snapshotFile, ReplayProgress progress)
+            throws Exception {
         if (spec.scenarioDocument() != null) {
-            return runScenario(spec, snapshotFile);
+            return runScenario(spec, snapshotFile, progress);
         }
         if (Recommendation.CREATE_INDEX.equals(spec.kind())) {
-            return runIndex(spec, snapshotFile);
+            return runIndex(spec, snapshotFile, progress);
         }
         if (Recommendation.N_PLUS_ONE_FIX.equals(spec.kind())) {
-            return runNPlusOne(spec, snapshotFile);
+            return runNPlusOne(spec, snapshotFile, progress);
         }
         if (Recommendation.BATCH_WRITE.equals(spec.kind())) {
-            return runBatchWrite(spec, snapshotFile);
+            return runBatchWrite(spec, snapshotFile, progress);
         }
         throw new ReplayRefusedException("the verification job replays index, N+1 and batch write suggestions only; "
                 + spec.kind() + " is not supported yet");
     }
 
-    private VerificationResult runIndex(ReplaySpec spec, Path snapshotFile) throws Exception {
+    private VerificationResult runIndex(ReplaySpec spec, Path snapshotFile, ReplayProgress progress)
+            throws Exception {
         if (spec.indexDdl() == null || spec.indexDdl().isBlank()) {
             throw new ReplayRefusedException("the suggestion has no CREATE INDEX statement");
         }
@@ -88,27 +91,29 @@ class SnapshotReplayRunner implements ReplayRunner {
         IndexChange change = new IndexChange(spec.indexDdl(),
                 List.of(new FocusedStatement(spec.beforeSql(), spec.shapes())));
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
-            return verifier(snapshot, spec).verifyIndex(change);
+            return verifier(snapshot, spec, progress).verifyIndex(change);
         }
     }
 
     /** ADR 0066: the problem's INSERT, its rows written one by one and as one batch, every run rolled back. */
-    private VerificationResult runBatchWrite(ReplaySpec spec, Path snapshotFile) throws Exception {
+    private VerificationResult runBatchWrite(ReplaySpec spec, Path snapshotFile, ReplayProgress progress)
+            throws Exception {
         if (spec.beforeSql() == null || spec.batchRows() == null) {
             throw new ReplayRefusedException("the batch write suggestion has no statement or row count");
         }
         BatchWriteChange change = new BatchWriteChange(spec.beforeSql(), spec.batchRows());
         requireFile(snapshotFile);
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
-            return verifier(snapshot, spec).verifyBatchWrite(change);
+            return verifier(snapshot, spec, progress).verifyBatchWrite(change);
         }
     }
 
-    private VerificationResult runNPlusOne(ReplaySpec spec, Path snapshotFile) throws Exception {
+    private VerificationResult runNPlusOne(ReplaySpec spec, Path snapshotFile, ReplayProgress progress)
+            throws Exception {
         NPlusOneChange change = nPlusOneChange(spec);
         requireFile(snapshotFile);
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
-            return verifier(snapshot, spec).verifyNPlusOne(change);
+            return verifier(snapshot, spec, progress).verifyNPlusOne(change);
         }
     }
 
@@ -167,12 +172,13 @@ class SnapshotReplayRunner implements ReplayRunner {
                 NPlusOneChange.ParentKey.label(fix.fkColumn()), spec.beforeSql(), batch, N_PLUS_ONE_BATCH_FORM, 0);
     }
 
-    private VerificationResult runScenario(ReplaySpec spec, Path snapshotFile) throws Exception {
+    private VerificationResult runScenario(ReplaySpec spec, Path snapshotFile, ReplayProgress progress)
+            throws Exception {
         Scenario scenario = storedScenario(spec);
         requireFile(snapshotFile);
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, scenario.container())) {
             Verifier verifier = new Verifier(snapshot, scenario.measurement(), scenario.synthesis(),
-                    scenario.verdict());
+                    scenario.verdict(), progress);
             return scenario.index() != null ? verifier.verifyIndex(scenario.index())
                     : verifier.verifyNPlusOne(scenario.nPlusOne());
         }
@@ -234,12 +240,12 @@ class SnapshotReplayRunner implements ReplayRunner {
         return out;
     }
 
-    private static Verifier verifier(SnapshotDatabase snapshot, ReplaySpec spec) {
+    private static Verifier verifier(SnapshotDatabase snapshot, ReplaySpec spec, ReplayProgress progress) {
         MeasurementConfig defaults = MeasurementConfig.defaults();
         MeasurementConfig measurement = new MeasurementConfig(spec.warmupRuns(), spec.repetitions(), spec.orderSeed(),
                 spec.latencyNanos(), defaults.minRunNanos(), defaults.maxRepetitions());
         SynthesisConfig synthesis = SynthesisConfig.defaults().withSeed(spec.synthesisSeed());
-        return new Verifier(snapshot, measurement, synthesis, VerdictConfig.defaults());
+        return new Verifier(snapshot, measurement, synthesis, VerdictConfig.defaults(), progress);
     }
 
     private static void requireFile(Path snapshotFile) {

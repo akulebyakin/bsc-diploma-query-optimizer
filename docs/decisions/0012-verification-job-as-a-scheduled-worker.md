@@ -33,7 +33,8 @@ in `VerificationWorkflowIT`).
   Testcontainers message.
 - N+1 suggestions are refused until their mapping to an `NPlusOneChange` exists (parent statement, key column, batch
   form); this stays in PLAN.md step 9.
-- A job stuck in RUNNING after a crash of the platform is not reclaimed automatically (no lease or heartbeat).
+- A job stuck in RUNNING after a crash of the platform is not reclaimed automatically (no lease or heartbeat); solved by
+  ADR 0103.
 - Moving the worker to its own process later (option B) needs no schema change: it uses the same repository calls.
 
 ## Amendment 2026-11-28: which parameter shapes are replayed (defect E2E-3)

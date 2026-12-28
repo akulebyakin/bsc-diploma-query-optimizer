@@ -27,7 +27,8 @@ public interface VerificationRunRepository extends Repository<VerificationRunEnt
                 v.finishedAt, u.fullNameMasked, v.requestedBy.id, v.repetitions, v.failureReason, d.verdict,
                 (select count(q) from VerificationRunEntity q
                  where q.status = :queued
-                   and (q.requestedAt < v.requestedAt or (q.requestedAt = v.requestedAt and q.id < v.id))))
+                   and (q.requestedAt < v.requestedAt or (q.requestedAt = v.requestedAt and q.id < v.id))),
+                v.progressStep, v.progressRun)
             from VerificationRunEntity v
             join v.recommendation r
             left join UserAccountMaskedView u on u.id = v.requestedBy.id

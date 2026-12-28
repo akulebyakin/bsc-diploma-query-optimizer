@@ -25,7 +25,9 @@ export function VerificationProgress({
   const steps = verificationSteps(v.repetitions);
   const problemHref = paths.problem(projectId, v.problemId);
   const retryHref = paths.verify(projectId, v.suggestionId);
-  const step = v.step ?? 0;
+  const step = v.step ?? 1;
+  // step 3 alternates between both variants, so its runs are counted over both (ADR 0103)
+  const runs = v.repetitions * 2;
 
   if (v.status === 'FAILED') {
     return (
@@ -66,8 +68,8 @@ export function VerificationProgress({
   // queuePosition 1 = the next job of the worker (contract), so the jobs ahead are one fewer
   const ahead = Math.max(0, (v.queuePosition ?? 1) - 1);
   const percent =
-    v.status === 'RUNNING' && step
-      ? Math.min(100, Math.round(((step - 1) / 4) * 100 + ((v.run ?? 0) / Math.max(1, v.repetitions)) * 25))
+    v.status === 'RUNNING'
+      ? Math.min(100, Math.round(((step - 1) / 4) * 100 + ((v.run ?? 0) / Math.max(1, runs)) * 25))
       : 0;
   return (
     <div className={styles.card}>
@@ -81,7 +83,7 @@ export function VerificationProgress({
           <div className={styles.progressHead}>
             <span>
               Step {step} of 4: {stepTitles[step - 1]}
-              {v.run ? `, run ${v.run} of ${v.repetitions}` : ''}
+              {v.run ? `, run ${v.run} of ${runs}` : ''}
             </span>
             <span className={styles.left}>{timeLeft(v.secondsLeft)}</span>
           </div>

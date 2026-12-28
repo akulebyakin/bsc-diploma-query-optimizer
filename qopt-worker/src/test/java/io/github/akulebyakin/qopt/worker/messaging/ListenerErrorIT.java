@@ -79,7 +79,7 @@ class ListenerErrorIT extends AbstractWorkerIT {
         @Bean
         @Primary
         ReplayRunner failingReplayRunner() {
-            return (spec, file) -> {
+            return (spec, file, progress) -> {
                 Error error = NEXT_ERROR.getAndSet(null);
                 if (error != null) {
                     throw error;

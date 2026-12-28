@@ -258,21 +258,26 @@ describe('VerificationPage: progress (SCR-08)', () => {
   });
 
   it('shows the current step, the run and the time left of a running verification', async () => {
-    serve(verification({ step: 2, run: 3, secondsLeft: 125 }));
+    serve(verification({ step: 3, run: 6, secondsLeft: 125 }));
     renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
-    expect(
-      await screen.findByText('Step 2 of 4: Running without the change, run 3 of 10'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Step 3 of 4: Running the workload, run 6 of 20')).toBeInTheDocument();
     expect(screen.getByText('About 2 min left')).toBeInTheDocument();
     const bar = screen.getByRole('progressbar', { name: 'Verification progress' });
     const value = Number(bar.getAttribute('aria-valuenow'));
-    // Step 2 of 4 lies in the second quarter of the bar.
-    expect(value).toBeGreaterThan(25);
-    expect(value).toBeLessThan(50);
+    // Step 3 of 4 lies in the third quarter of the bar.
+    expect(value).toBeGreaterThan(50);
+    expect(value).toBeLessThan(75);
     const steps = screen.getAllByRole('listitem');
     expect(steps.find((s) => s.getAttribute('aria-current') === 'step')).toHaveTextContent(
-      'Run the workload 10 times without the change',
+      'Run the workload 10 times each way, in random order',
     );
+  });
+
+  it('starts with the first step while the worker has not reported one', async () => {
+    serve(verification({ step: null, run: null }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByText('Step 1 of 4: Starting a fresh database copy')).toBeInTheDocument();
+    expect(screen.queryByText(/Step 0/)).not.toBeInTheDocument();
   });
 
   it('says less than a minute is left near the end', async () => {

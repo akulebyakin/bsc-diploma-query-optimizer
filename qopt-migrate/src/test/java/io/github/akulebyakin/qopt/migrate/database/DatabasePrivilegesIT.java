@@ -218,7 +218,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("recommendation_status_history", new Rights(READ, NONE, NONE)),
             Map.entry("verification_run", new Rights("SELECT INSERT UPDATE(status)", NONE,
                     "SELECT UPDATE(batch_form,cpu_limit,evidence,failure_reason,finished_at,image_digest,latency_ms,"
-                            + "memory_limit_mb,order_seed,repetitions,started_at,status,synthesis_seed,warmup_runs)")),
+                            + "memory_limit_mb,order_seed,progress_run,progress_step,repetitions,started_at,status,synthesis_seed,warmup_runs)")),
             Map.entry("verification_measurement", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("verification_verdict", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("scenario_version", new Rights("SELECT INSERT", NONE, READ)),

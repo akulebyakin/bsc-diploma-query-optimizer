@@ -16,6 +16,8 @@ public final class VerificationRules {
     public static final double NEUTRAL_UPPER = 1.05;
     /** Coefficient of variation of the baseline from which the result carries a remark (ADR 0074). */
     public static final double CV_LIMIT = 0.10;
+    /** Step of a running verification whose worker has not reported one yet: it restores the copy. */
+    public static final int FIRST_STEP = 1;
     /** Step of a finished verification on the progress page (SCR-08 shows four steps). */
     public static final int LAST_STEP = 4;
 
