@@ -119,3 +119,32 @@ associations, no plan estimate for a constant condition).
   finding the same association). A new problem is labelled by the rules above.
 - For every difference to the third run the report names the rule that caused it.
 - Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.
+
+## Fifth run, Experiment 1 only, written before it started (2026-12-28)
+Reason: ADR 0098 added the check C21 (foreign key without an index); C19 and C20 (ADR 0087) are also new since the fourth
+run.
+
+- Platform: commit `5342b79` (main). Everything else as in the fourth run, including the rules for carrying over labels,
+  for discarding a run and for naming the cause of every difference.
+- Ground truth and `expected_types` do not change: a finding of C21 cannot make a defect count as detected.
+- Labels of C21: true if a statement of the load really looks up rows by the key, or deletes parent rows, and the table
+  has at least 10,000 rows (the full-scan threshold); `TP-defect` if the missing index is the one of a ground-truth
+  defect, else `TP-other`. Otherwise `FP`.
+- A C21 finding and a full scan with the same missing index are two reported problems and count as two, like one root
+  cause in two endpoints before. Because this can raise precision without finding more, precision is also reported
+  without C21.
+- Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.
+
+**Outcome of the fifth run.** It is valid (the setup did not fail) and is reported, but two faults of the platform at this
+commit distort it: C21 was not connected to a copy restored from a snapshot, and an application without a name lost all
+mapping checks because its mapping report and its statements carried different default names.
+
+## Sixth run, Experiment 1 only, written before it started (2026-12-28)
+Reason: the two faults above. The run was decided after the figures of the fifth run were known (precision 0.886, F1
+0.939, 44 of 44 defects).
+
+- Platform: the commit in main that fixes both faults; it is named in the report. Everything else as in the fifth run,
+  including the labels of C21. A returning mapping finding gets its label of the fourth run.
+- The report shows both runs. The sixth one describes the platform, also if its figures are lower.
+- Expected from calling the check directly on the RealWorld dump: three findings of C21 (`article_favorites.user_id`,
+  `articles_tags.tag_id`, `comments.article_id`), and the five mapping findings return.

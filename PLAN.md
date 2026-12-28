@@ -37,7 +37,7 @@ least 5 working days before the pre-defense.
 
 ## Open tasks
 ### Research (thesis)
-- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third and fourth run of Exp. 1 2026-12-25 and 2026-12-26: precision 0.867)
+- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third and fourth run of Exp. 1 2026-12-25 and 2026-12-26, fifth and sixth 2026-12-28: precision 0.872)
 - [x] Overhead of the collector (NFR1): `docs/experiments/collector-overhead/` (2026-12-26): p95 +15%, CPU +18%, limits not met; after ADR 0095 and PR 423 p95 +3.5% (limit 15% and goal 5% met), CPU +4.2% (goal 3% not met)
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
