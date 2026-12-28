@@ -30,14 +30,15 @@ flowchart LR
 ```bash
 cd ~
 gh auth login                                     # один раз: вход в GitHub
-gh repo clone akulebyakin/petclinic-qopt-demo
+gh repo clone akulebyakin/petclinic-qopt-demo -- -b usability-test
 cd petclinic-qopt-demo
 docker compose up -d
 docker compose logs -f setup                      # ждите строку Ready
 ```
 
-Нет `gh`? На странице репозитория нажмите **Code → Download ZIP**, распакуйте в домашнюю папку, переименуйте
-папку в `petclinic-qopt-demo` и выполните команды с `cd petclinic-qopt-demo`.
+Нет `gh`? Скачайте [ZIP ветки usability-test](https://github.com/akulebyakin/petclinic-qopt-demo/archive/refs/heads/usability-test.zip)
+(после входа в GitHub), распакуйте в домашнюю папку, переименуйте папку `petclinic-qopt-demo-usability-test` в
+`petclinic-qopt-demo` и выполните команды с `cd petclinic-qopt-demo`.
 
 ## 2. Войти
 
@@ -190,7 +191,7 @@ visits.visit_date.
 | `port is already allocated` | Порт занят другой программой. Задайте свободный порт в файле `.env` в папке демо и снова `docker compose up -d`, см. таблицу ниже |
 | Сервис падает или перезапускается | дайте Docker больше памяти (Docker Desktop → Settings → Resources) |
 | Список проблем пуст | `docker compose up -d` ещё раз |
-| Демо уже запускали раньше | `docker compose down -v`, `git pull`, `docker compose up -d --build` |
+| Демо уже запускали раньше | `docker compose down -v`, `git fetch`, `git checkout usability-test`, `git pull`, `docker compose up -d --build` |
 | После теста | `docker compose down -v` удалит всё |
 
 **Занят порт.** Добавьте строку в файл `.env` в папке `petclinic-qopt-demo`, например
