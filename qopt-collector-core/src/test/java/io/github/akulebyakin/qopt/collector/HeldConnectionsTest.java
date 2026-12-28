@@ -170,24 +170,25 @@ class HeldConnectionsTest {
                 .containsExactly(-1L, 3L, -1L, -1L);
     }
 
-    /** ADR 0105: a statement alone with auto-commit, all statements up to the commit without it. */
+    /** ADR 0105: all statements up to the commit have one number; none with auto-commit, which proves nothing (DEF-83). */
     @Test
     void numbersTheTransactionsOfARequest() {
         HeldConnections held = new HeldConnections();
         assertThat(held.transactionOf("c")).as("taken before the request").isNull();
         held.opened("c", false);
-        assertThat(held.transactionOf("c")).isEqualTo(1);
-        assertThat(held.transactionOf("c")).isEqualTo(2);
+        assertThat(held.transactionOf("c")).as("auto-commit").isNull();
         held.autoCommit("c", false);
-        assertThat(held.transactionOf("c")).isEqualTo(3);
+        assertThat(held.transactionOf("c")).isEqualTo(1);
         held.opened("inner", true);
-        assertThat(held.transactionOf("inner")).as("a transaction inside another").isEqualTo(4);
-        assertThat(held.transactionOf("c")).isEqualTo(3);
+        assertThat(held.transactionOf("inner")).as("a transaction inside another").isEqualTo(2);
+        assertThat(held.transactionOf("c")).isEqualTo(1);
         held.ended("c", 1);
-        assertThat(held.transactionOf("c")).isEqualTo(5);
+        assertThat(held.transactionOf("c")).isEqualTo(3);
+        held.autoCommit("c", true);
+        assertThat(held.transactionOf("c")).as("auto-commit again").isNull();
         held.closed("c");
         held.opened("c", true);
-        assertThat(held.transactionOf("c")).isEqualTo(6);
+        assertThat(held.transactionOf("c")).isEqualTo(4);
     }
 
     @Test
@@ -198,6 +199,8 @@ class HeldConnectionsTest {
             query(c);
             c.commit();
             query(c);
+            c.setAutoCommit(true);
+            query(c);
         }
         RequestContext.end();
         collector.close();
@@ -205,6 +208,6 @@ class HeldConnectionsTest {
         for (String json : sent) {
             new ObjectMapper().readTree(json).get("statements").forEach(s -> numbers.add(s.path("transaction").asInt()));
         }
-        assertThat(numbers).containsExactly(1, 1, 2);
+        assertThat(numbers).as("none with auto-commit").containsExactly(1, 1, 2, 0);
     }
 }

@@ -136,6 +136,40 @@ class CatalogChecksIT extends AbstractWorkerIT {
                 });
     }
 
+    /** DEF-83: with Open Session in View one session lives through all transactions of a request, so batches work. */
+    @Test
+    void openSessionInViewKeepsBatchFetchingAcrossTransactions() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, SpikeBatches.inOwnTransactions(
+                SpikeBatches.ownerList(SpikeBatches.start(), "req-owners", 12)));
+        adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
+                + " entity_count, report) VALUES (?, now(), now(), 'petclinic', '0.13.0', 0, ?::jsonb)", projectId, """
+                {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.13.0","sentAtEpochMillis":0,
+                 "ormVersion":null,"openInView":true,"settings":{},"entities":[],"associations":[]}""");
+        service.analyze(projectId).orElseThrow();
+
+        assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.N_PLUS_ONE_FIX, null))
+                .singleElement().satisfies(r -> {
+                    assertThat(r.summary()).doesNotContain("own transaction");
+                    assertThat(r.ormChanges()).extracting(OrmChange::type).contains(OrmChange.BATCH_SIZE);
+                });
+    }
+
+    /** DEF-84: the replay of the GROUP BY query reads the ids with the parent statement. */
+    @Test
+    void valuesCountedInTransactionsOfTheirOwnKeepTheParentStatement() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, SpikeBatches.inOwnTransactions(
+                SpikeBatches.visitCounts(SpikeBatches.start(), "req-counts", 12)));
+        service.analyze(projectId).orElseThrow();
+
+        assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.N_PLUS_ONE_FIX, null))
+                .singleElement().satisfies(r -> {
+                    assertThat(r.ormChanges()).extracting(OrmChange::type).containsExactly(OrmChange.GROUP_BY_QUERY);
+                    assertThat(r.parentSql()).contains("from pets");
+                });
+    }
+
     /** ADR 0105: Hibernate loads the side of a one-to-one that has no key one by one, whatever @BatchSize says. */
     @Test
     void aOneToOneOfTheMappingReportIsNotBatched() {

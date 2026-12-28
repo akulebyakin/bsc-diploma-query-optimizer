@@ -12,7 +12,7 @@ import java.util.Map;
  * @param startedAtMillis start time, epoch milliseconds; 0 if not loaded
  * @param rowsRead        rows the application read; null if not counted (ADR 0086)
  * @param rowsRepeated    of these, rows that the previous run of the same work read too; null if not compared (ADR 0087)
- * @param transaction     number of the transaction within the request; null if not reported (ADR 0105)
+ * @param transaction     number of the transaction within the request; null with auto-commit or if not reported (ADR 0105)
  * @param service         name of the application that sent the statement (ADR 0098); null if not loaded
  */
 public record StatementRow(

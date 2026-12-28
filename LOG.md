@@ -2712,3 +2712,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `ProjectAccessIT`, `ExampleFiles`, `GitHubApp` (sorted manifest), three examples in `docs/api/examples`.
 - Next: none.
 - Open questions: none.
+
+## 2026-12-28 - backend role (transactions that prove nothing)
+- Done: two regressions of ADR 0105 (DEF-83, DEF-84, #505, #506): statements with auto-commit get no transaction number, Open
+  Session in View counts as one session, and the `GROUP BY` fix keeps its parent statement for the replay. V51 (comment).
+- Files: `HeldConnections`, `NPlusOneDetector`, `AnalysisService`.
+- Next: the full check of the PetClinic demo with the new library.
+- Open questions: none.
