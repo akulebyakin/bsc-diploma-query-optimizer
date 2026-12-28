@@ -156,6 +156,13 @@ class ApiExamplesIT extends AbstractApiIT {
                 get("/api/v1/projects/" + petclinic + "/live/analytics").with(asDeveloper()));
         capture("getEndpointAnalytics", "200", "200-no-requests", "Nothing received yet",
                 get("/api/v1/projects/" + empty + "/live/analytics").with(asDeveloper()));
+        capture("getRunQueries", "200", "200-queries",
+                "Queries of one endpoint: on average, in the typical and in the slowest run",
+                get("/api/v1/projects/" + petclinic + "/live/queries").param("endpoint", "GET /owners/{ownerId}")
+                        .with(asDeveloper()));
+        capture("getRunQueries", "200", "200-no-runs", "Nothing received yet",
+                get("/api/v1/projects/" + empty + "/live/queries").param("endpoint", "GET /owners")
+                        .with(asDeveloper()));
         capture("listEndpoints", "200", "200-endpoints", "Endpoints with recorded statements",
                 get("/api/v1/projects/" + petclinic + "/endpoints").with(asDeveloper()));
         capture("getLatestAnalysis", "200", "200-partial", "The latest run stopped planning at its time limit",

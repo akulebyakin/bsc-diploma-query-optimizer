@@ -1,8 +1,10 @@
+import type { AnalyticsPeriod, AnalyticsSource } from '@/entities/project';
 import type { EndpointAnalytics, EndpointTimes } from '@/shared/api';
 import { formatQueries } from '@/shared/lib/format';
 import { applicationOf, ms, totalTime } from './figures';
 import { FindingLists } from './Findings';
 import { ResponseChart } from './ResponseChart';
+import { RunQueries } from './RunQueries';
 import styles from './LivePage.module.css';
 
 function Figure({ label, value }: { label: string; value: number | null | undefined }) {
@@ -14,16 +16,20 @@ function Figure({ label, value }: { label: string; value: number | null | undefi
   );
 }
 
-/** Times of one endpoint, their course over the period, and its problems and suggestions. */
+/** Times of one endpoint, their course over the period, the queries of a run, and its problems and suggestions. */
 export function EndpointDetails({
   projectId,
   endpoint: e,
   analytics,
+  period,
+  source,
 }: {
   projectId: number;
   endpoint: EndpointTimes;
   /** The analytics of this endpoint alone; undefined while they load. */
   analytics: EndpointAnalytics | undefined;
+  period: AnalyticsPeriod;
+  source: AnalyticsSource;
 }) {
   const means = { response: e.meanResponseMs ?? null, database: e.meanDatabaseMs };
   const queries = formatQueries(e.queriesPerRequest);
@@ -66,6 +72,7 @@ export function EndpointDetails({
       ) : (
         <div className={styles.chartSpace} />
       )}
+      <RunQueries key={e.name} projectId={projectId} endpoint={e.name} period={period} source={source} />
       <FindingLists projectId={projectId} endpoint={e} />
     </>
   );

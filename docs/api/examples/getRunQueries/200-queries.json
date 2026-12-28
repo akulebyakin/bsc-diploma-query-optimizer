@@ -1,0 +1,141 @@
+{
+  "summary" : "Queries of one endpoint: on average, in the typical and in the slowest run",
+  "value" : {
+    "runs" : 30,
+    "average" : [ {
+      "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "shareOfRuns" : 0.667,
+      "executions" : 1.0,
+      "durationMs" : 0.14,
+      "rowsRead" : null
+    }, {
+      "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "shareOfRuns" : 1.0,
+      "executions" : 12.0,
+      "durationMs" : 2.638,
+      "rowsRead" : null
+    } ],
+    "omittedQueries" : 0,
+    "recorded" : [ {
+      "choice" : "TYPICAL",
+      "startedAt" : "2026-12-21T17:15:39.611459Z",
+      "durationMs" : 14.84,
+      "queries" : [ {
+        "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+        "placeInCode" : "OwnerController.showOwner:165",
+        "executions" : 1,
+        "durationMs" : 0.21,
+        "rowsRead" : null,
+        "bars" : [ {
+          "startMs" : 0.0,
+          "endMs" : 0.21
+        } ]
+      }, {
+        "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+        "placeInCode" : "OwnerController.showOwner:165",
+        "executions" : 12,
+        "durationMs" : 2.63,
+        "rowsRead" : null,
+        "bars" : [ {
+          "startMs" : 1.0,
+          "endMs" : 1.24
+        }, {
+          "startMs" : 2.0,
+          "endMs" : 2.25
+        }, {
+          "startMs" : 3.0,
+          "endMs" : 3.26
+        }, {
+          "startMs" : 4.0,
+          "endMs" : 4.27
+        }, {
+          "startMs" : 5.0,
+          "endMs" : 5.28
+        }, {
+          "startMs" : 6.0,
+          "endMs" : 6.16
+        }, {
+          "startMs" : 7.0,
+          "endMs" : 7.17
+        }, {
+          "startMs" : 8.0,
+          "endMs" : 8.18
+        }, {
+          "startMs" : 9.0,
+          "endMs" : 9.19
+        }, {
+          "startMs" : 10.0,
+          "endMs" : 10.2
+        }, {
+          "startMs" : 11.0,
+          "endMs" : 11.21
+        }, {
+          "startMs" : 12.0,
+          "endMs" : 12.22
+        } ]
+      } ],
+      "omittedQueries" : 0
+    }, {
+      "choice" : "SLOWEST",
+      "startedAt" : "2026-12-21T17:15:21.611459Z",
+      "durationMs" : 27.8,
+      "queries" : [ {
+        "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+        "placeInCode" : "OwnerController.showOwner:165",
+        "executions" : 1,
+        "durationMs" : 0.21,
+        "rowsRead" : null,
+        "bars" : [ {
+          "startMs" : 0.0,
+          "endMs" : 0.21
+        } ]
+      }, {
+        "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+        "placeInCode" : "OwnerController.showOwner:165",
+        "executions" : 12,
+        "durationMs" : 2.59,
+        "rowsRead" : null,
+        "bars" : [ {
+          "startMs" : 1.0,
+          "endMs" : 1.28
+        }, {
+          "startMs" : 2.0,
+          "endMs" : 2.16
+        }, {
+          "startMs" : 3.0,
+          "endMs" : 3.17
+        }, {
+          "startMs" : 4.0,
+          "endMs" : 4.18
+        }, {
+          "startMs" : 5.0,
+          "endMs" : 5.19
+        }, {
+          "startMs" : 6.0,
+          "endMs" : 6.2
+        }, {
+          "startMs" : 7.0,
+          "endMs" : 7.21
+        }, {
+          "startMs" : 8.0,
+          "endMs" : 8.22
+        }, {
+          "startMs" : 9.0,
+          "endMs" : 9.23
+        }, {
+          "startMs" : 10.0,
+          "endMs" : 10.24
+        }, {
+          "startMs" : 11.0,
+          "endMs" : 11.25
+        }, {
+          "startMs" : 12.0,
+          "endMs" : 12.26
+        } ]
+      } ],
+      "omittedQueries" : 0
+    } ]
+  }
+}

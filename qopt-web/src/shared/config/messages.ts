@@ -190,6 +190,9 @@ export const L = {
     'Share of the queries that belong to a request, a job, an activity, a listener or an async method. The rest is under "Other", by the code that started it.',
   NEW_HINT: 'Ran for the first time in the last 7 days.',
   GROWTH_HINT: 'Database time per run in the last 24 hours, against the 7 days before.',
+  QUERIES_HINT: (runs: string) =>
+    `Typical and Slowest are one recorded run each: a bar shows when the query ran, exact to a millisecond, and the gaps are the application. Average is over the last ${runs} runs of the period.`,
+  NO_QUERIES: 'No queries.',
   NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,

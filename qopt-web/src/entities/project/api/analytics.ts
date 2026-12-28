@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type EndpointAnalytics } from '@/shared/api';
+import { api, type EndpointAnalytics, type RunQueries } from '@/shared/api';
 import { projectKeys } from './projects';
 
 export const analyticsPeriods = ['5m', '1h', '24h', '7d', 'all'] as const;
@@ -59,6 +59,27 @@ export function useEndpointAnalytics(
     enabled: enabled && Number.isFinite(projectId),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+    meta: { inlineErrors: true },
+  });
+}
+
+/**
+ * Queries inside the runs of an endpoint (operation getRunQueries, ADR 0100). New batches do not refresh them: the runs
+ * on screen would change while they are read.
+ */
+export function useRunQueries(
+  projectId: number,
+  { period, source, endpoint }: { period: AnalyticsPeriod; source: AnalyticsSource; endpoint: string },
+) {
+  return useQuery({
+    queryKey: [...projectKeys.runQueries(projectId), period, source, endpoint],
+    queryFn: ({ signal }) =>
+      api.get<RunQueries>(
+        `/projects/${projectId}/live/queries?${new URLSearchParams({ period, source, endpoint })}`,
+        { signal },
+      ),
+    enabled: Number.isFinite(projectId),
+    staleTime: 60_000,
     meta: { inlineErrors: true },
   });
 }

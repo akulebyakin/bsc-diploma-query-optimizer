@@ -62,6 +62,8 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                         .accept(MediaType.TEXT_EVENT_STREAM)),
                 new Operation("getEndpointAnalytics", Action.VIEW,
                         () -> get("/api/v1/projects/" + UNKNOWN + "/live/analytics")),
+                new Operation("getRunQueries", Action.VIEW,
+                        () -> get("/api/v1/projects/" + UNKNOWN + "/live/queries?endpoint=x")),
                 new Operation("listVersions", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/versions")),
                 new Operation("compareVersions", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN
                         + "/version-comparison?before=1.4.0&after=1.5.0")),

@@ -132,6 +132,7 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getLiveIngest` | `GET /projects/{projectId}/live` | - | yes | yes | yes | yes |
 | `streamLiveIngest` | `GET /projects/{projectId}/live/stream` | - | yes | yes | yes | yes |
 | `getEndpointAnalytics` | `GET /projects/{projectId}/live/analytics` | - | yes | yes | yes | yes |
+| `getRunQueries` | `GET /projects/{projectId}/live/queries` | - | yes | yes | yes | yes |
 | `listVersions` | `GET /projects/{projectId}/versions` | - | yes | yes | yes | yes |
 | `compareVersions` | `GET /projects/{projectId}/version-comparison` | - | yes | yes | yes | yes |
 | `listVersionTests` | `GET /projects/{projectId}/version-tests` | - | yes | yes | yes | yes |
