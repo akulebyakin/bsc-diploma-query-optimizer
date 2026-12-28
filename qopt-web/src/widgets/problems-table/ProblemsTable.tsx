@@ -5,12 +5,14 @@ import {
   ProblemStatusChip,
   ProblemTypeChip,
   ShareBar,
+  groupOf,
+  partsOf,
   problemTypes,
   type ProblemFilters,
 } from '@/entities/problem';
 import type { ProblemSummary } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { Icon, SortHeader, Table, tableStyles } from '@/shared/ui';
+import { Icon, SortHeader, Table, tableStyles, toneColor } from '@/shared/ui';
 import styles from './ProblemsTable.module.css';
 
 interface Props {
@@ -28,6 +30,8 @@ interface Props {
   /** Short name of the period, e.g. "24 h", shown in the Calls header (ADR 0061). */
   periodLabel?: string;
   fixFor?: (p: ProblemSummary) => ReactNode;
+  /** How many problems of a group are in this list, e.g. "1 of 2 problems" (ADR 0110). */
+  groupNote?: (group: ProblemSummary) => string;
 }
 
 interface RowProps {
@@ -36,6 +40,10 @@ interface RowProps {
   fix?: ReactNode;
   /** Another finding of the query in the row above (ADR 0074). */
   follower: boolean;
+  /** "2 problems" on the heading of a group (ADR 0110). */
+  group?: string;
+  /** Stands under the heading of its group. */
+  part: boolean;
   selected: boolean;
   showStatus: boolean;
   href: string;
@@ -43,7 +51,18 @@ interface RowProps {
   onKey: (e: KeyboardEvent<HTMLTableRowElement>, id: number) => void;
 }
 
-const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen, onKey, fix }: RowProps) {
+const Row = memo(function Row({
+  p,
+  follower,
+  group,
+  part,
+  selected,
+  showStatus,
+  href,
+  onOpen,
+  onKey,
+  fix,
+}: RowProps) {
   return (
     <tr
       data-problem-id={p.id}
@@ -51,12 +70,13 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
         tableStyles.clickable,
         selected && tableStyles.selected,
         p.status === 'WONT_FIX' && styles.wontFix,
+        group && styles.group,
       )}
       aria-selected={selected}
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td className={cx(styles.problem, follower && styles.follower)}>
+      <td className={cx(styles.problem, part && styles.part, follower && styles.follower)}>
         <div className={styles.problemBody}>
           <span className={styles.titleLine}>
             <ProblemTypeChip type={p.type} />
@@ -69,10 +89,10 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
               {p.title}
             </Link>
           </span>
-          {follower || p.endpoint ? (
-            <span className={cx(tableStyles.code, styles.endpoint)}>
-              {follower ? 'Same cause as above' : p.endpoint}
-            </span>
+          {follower ? (
+            <span className={styles.note}>Same cause as above</span>
+          ) : p.endpoint && !part ? (
+            <span className={cx(tableStyles.code, styles.endpoint)}>{p.endpoint}</span>
           ) : null}
         </div>
       </td>
@@ -82,7 +102,7 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
       <td className={cx(tableStyles.num, styles.share)} data-label="Share of time">
         <ShareBar share={p.shareOfTime} type={p.type} />
       </td>
-      <td data-label="Fix">{fix}</td>
+      <td data-label="Fix">{group ?? fix}</td>
       {showStatus ? (
         <td data-label="Status">
           <ProblemStatusChip status={p.status} />
@@ -96,6 +116,8 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
 const ShortRow = memo(function ShortRow({
   p,
   follower,
+  group,
+  part,
   selected,
   showStatus,
   href,
@@ -104,7 +126,6 @@ const ShortRow = memo(function ShortRow({
 }: RowProps) {
   const type = problemTypes[p.type];
   const wontFix = p.status === 'WONT_FIX';
-  const color = wontFix ? 'var(--color-text-secondary)' : 'var(--color-text-primary)';
   return (
     <tr
       data-problem-id={p.id}
@@ -118,9 +139,13 @@ const ShortRow = memo(function ShortRow({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td className={cx(follower && styles.shortFollower)}>
+      <td className={cx(group && styles.group, part && styles.part, follower && styles.shortFollower)}>
         <span className={styles.shortBody}>
-          <span className={styles.shortIcon} style={{ color }} title={type.long}>
+          <span
+            className={styles.shortIcon}
+            style={{ color: wontFix ? undefined : toneColor(type.tone) }}
+            title={type.long}
+          >
             <Icon name={type.icon} />
           </span>
           <span className={styles.shortText}>
@@ -133,16 +158,17 @@ const ShortRow = memo(function ShortRow({
               {p.title}
             </Link>
             {follower ? (
-              <span className="visually-hidden">Same cause as above</span>
-            ) : p.endpoint ? (
+              <span className={styles.note}>Same cause as above</span>
+            ) : p.endpoint && !part ? (
               <span className={styles.shortEndpoint}>{p.endpoint}</span>
             ) : null}
+            {group ? <span className={styles.note}>{group}</span> : null}
             {showStatus && p.status !== 'OPEN' ? (
               <span className={styles.shortEndpoint}>{wontFix ? 'Rejected' : 'Fixed'}</span>
             ) : null}
           </span>
           {p.measure && !follower ? (
-            <span className={styles.shortValue} style={{ color }}>
+            <span className={styles.shortValue}>
               <MeasureValue measure={p.measure} />
             </span>
           ) : null}
@@ -164,6 +190,7 @@ export function ProblemsTable({
   onOpen,
   onSort,
   fixFor,
+  groupNote,
 }: Props) {
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLTableRowElement>, id: number) => {
@@ -180,16 +207,24 @@ export function ProblemsTable({
     [items, onOpen],
   );
 
-  const rows = items.map((p) => ({
-    p,
-    follower: p.leadProblemId !== p.id && items.some((other) => other.id === p.leadProblemId),
-    selected: p.id === selectedId,
-    showStatus,
-    href: hrefFor(p.id),
-    onOpen,
-    onKey,
-    fix: fixFor?.(p),
-  }));
+  const inGroup = (p: ProblemSummary) => groupOf(p, items) !== undefined;
+  const rows = items.map((p) => {
+    const parts = partsOf(p, items).length;
+    const lead = items.find((other) => other.id === p.leadProblemId && other.id !== p.id);
+    const follower = parts === 0 && lead !== undefined && partsOf(lead, items).length === 0;
+    return {
+      p,
+      follower,
+      group: parts > 0 ? (groupNote?.(p) ?? `${parts} ${parts === 1 ? 'problem' : 'problems'}`) : undefined,
+      part: inGroup(p) || (follower && inGroup(lead)),
+      selected: p.id === selectedId,
+      showStatus,
+      href: hrefFor(p.id),
+      onOpen,
+      onKey,
+      fix: fixFor?.(p),
+    };
+  });
 
   if (compact)
     return (

@@ -16,6 +16,7 @@ export {
   hasActiveFilters,
   type ProblemFilters,
 } from './model/filter';
+export { groupOf, isPartType, partsOf, withoutGroups } from './model/group';
 export { problemStatuses, problemTypes, problemTypeValues } from './model/labels';
 export { ProblemStatusChip, ProblemTypeChip } from './ui/chips';
 export { OpenInGitHub } from './ui/OpenInGitHub';

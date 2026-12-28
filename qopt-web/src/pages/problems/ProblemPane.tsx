@@ -151,12 +151,15 @@ export function ProblemFullPage({
   problemId,
   projectId,
   backTo,
+  backLabel,
   siblings,
   hrefFor,
 }: {
   problemId: number;
   projectId: number;
   backTo: string;
+  /** The page it was opened from. */
+  backLabel: string;
   /** The list the problem was opened from, in its order. */
   siblings: ProblemSummary[];
   hrefFor: (id: number) => string;
@@ -174,7 +177,7 @@ export function ProblemFullPage({
         <nav aria-label="Breadcrumb">
           <Link to={backHref} className={styles.back}>
             <Icon name="chevron-left" />
-            Problems
+            {backLabel}
           </Link>
         </nav>
         {next ? (

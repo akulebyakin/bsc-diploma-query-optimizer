@@ -29,9 +29,10 @@ public class GetFixPlanTool implements AgentTool {
     public ToolSpec spec() {
         return new ToolSpec("get_fix_plan",
                 "The fix plan: the fixes the team chose for the next change of the code. Apply those with step "
-                        + "CHANGE_CODE (tested on a database copy with a gain) or CANNOT_TEST (no test can show the "
-                        + "effect), run the project's tests, then call mark_code_changed with their fixIds. Fixes with "
-                        + "another step are not ready or already in the code.",
+                        + "CHANGE_CODE (tested on a database copy with a gain), CANNOT_TEST (no test can show the "
+                        + "effect) or TEST (not tested yet), run the project's tests, then call mark_code_changed with "
+                        + "their fixIds. Leave out NO_EFFECT (the test showed no gain) and TESTING unless the user asks "
+                        + "for them; the others are rejected or already in the code.",
                 """
                 {"type":"object","properties":{},"additionalProperties":false}""");
     }

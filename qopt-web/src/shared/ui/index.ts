@@ -23,4 +23,4 @@ export { InfoTip } from './InfoTip';
 export { AreaChart, Dumbbell, Meter, SegmentBar, Sparkline, StatTile, type Segment } from './charts';
 export { linePath } from './chart-path';
 export { toneColor } from './tone-color';
-export { NextStep, TurnTag, type Turn } from './NextStep';
+export { NextStep, type Turn } from './NextStep';

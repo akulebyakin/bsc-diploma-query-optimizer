@@ -4,15 +4,14 @@ import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import styles from './NextStep.module.css';
 
-/** Who acts now. The spinner is only for work of the site, so a person never waits for themselves. */
-export type Turn = 'you' | 'site' | 'done';
+/** The state of the step where it is not the user who acts; what the user does is the title and the button. */
+export type Turn = 'site' | 'done';
 const TURNS = {
-  you: { label: 'Your turn', icon: 'circle-alert' },
   site: { label: 'Query Optimizer is working', icon: 'loader-circle' },
   done: { label: 'Done', icon: 'circle-check' },
 } as const;
 
-export function TurnTag({ turn }: { turn: Turn }) {
+function TurnTag({ turn }: { turn: Turn }) {
   return (
     <span className={styles.turn} data-turn={turn}>
       <Icon name={TURNS[turn].icon} />

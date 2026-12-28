@@ -1,8 +1,8 @@
 import type { components } from './schema.gen';
 
 export type ProblemDetails = components['schemas']['Problem'];
-export type ErrorCode = ProblemDetails['code'] | 'NETWORK';
-/** Error body as received: every field optional, plus the client-side code NETWORK. */
+export type ErrorCode = ProblemDetails['code'] | 'NETWORK' | 'UPDATING';
+/** Error body as received: every field optional, plus the client-side codes NETWORK and UPDATING. */
 export type ProblemBody = Omit<Partial<ProblemDetails>, 'code'> & { code?: ErrorCode };
 
 /** Error of one API call: HTTP status (0 = no response) and the RFC 9457 body of the platform. */
@@ -41,6 +41,6 @@ export function isApiError(value: unknown): value is ApiError {
 
 /** Reference of a server error (5xx) to quote to the administrator; undefined for any other failure. */
 export function serverErrorReference(value: unknown): string | undefined {
-  if (!isApiError(value) || value.status < 500) return undefined;
+  if (!isApiError(value) || value.status < 500 || value.code === 'UPDATING') return undefined;
   return value.problem.reference ?? 'not available';
 }

@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
+  count,
+  FixChange,
   fixCount,
+  shortTitle,
   useAddPlannedFix,
   useCreatePullRequest,
   useMarkCodeChanged,
@@ -24,11 +28,9 @@ import {
   SegmentedControl,
   TextField,
   toast,
-  TurnTag,
-  type Turn,
 } from '@/shared/ui';
 import { FixRow } from './FixRow';
-import { instructionsFor, type PlanSteps } from './model';
+import { canGoIntoCode, instructionsFor, tickedAtFirst, untested, type PlanSteps } from './model';
 import styles from './FixPlanPage.module.css';
 
 const CHECKS = {
@@ -38,7 +40,7 @@ const CHECKS = {
   FAILED: { icon: 'circle-x', text: 'Checks failed. See why in GitHub.' },
 } as const;
 
-/** The fixes by what happens to them now: test, pull request, change of the code, live check (ADR 0107). */
+/** The fixes by what happens to them now: change of the code, pull request, live check (ADR 0107, ADR 0110). */
 export function PlanCards({
   projectId,
   plan,
@@ -82,26 +84,14 @@ export function PlanCards({
             </Button>
           }
         >
-          <b>{removed.title}</b> is out of the plan. Your code did not change.
+          <b>{shortTitle(removed.title)}</b> is out of the plan. Your code did not change.
         </Banner>
       ) : null}
       {pr && failed ? <PullRequestProblem projectId={projectId} pullRequest={pr} /> : null}
-      {steps.test.length ? (
-        <Group
-          id="test"
-          title="Test"
-          turn={steps.test.every((f) => f.step === 'TESTING') ? 'site' : 'you'}
-          info="Every fix is tested alone on a copy of the database, one after another. You can close this page."
-          projectId={projectId}
-          fixes={steps.test}
-          onRemoved={setRemoved}
-        />
-      ) : null}
       {pr && busy ? (
         <Group
           id="change"
           title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
-          turn={running ? 'site' : 'you'}
           info={`${by} ${formatTime(pr.startedAt)}. ${running ? 'Usually takes several minutes.' : 'Query Optimizer never merges.'}`}
           action={pr.url ? <OpenInGitHub url={pr.url} variant={running ? 'secondary' : 'primary'} /> : null}
           projectId={projectId}
@@ -121,7 +111,6 @@ export function PlanCards({
         <Group
           id={live.length ? undefined : 'live'}
           title="Merged, waiting for the new version"
-          turn="you"
           info="The check begins by itself after the application starts with the new code."
           projectId={projectId}
           fixes={deploying}
@@ -192,7 +181,6 @@ function PullRequestProblem({
 function Group({
   id,
   title,
-  turn,
   info,
   action,
   projectId,
@@ -204,7 +192,6 @@ function Group({
 }: {
   id?: string;
   title: string;
-  turn: Turn;
   info: string;
   waiting?: boolean;
   locked?: boolean;
@@ -220,7 +207,6 @@ function Group({
         <h2>
           {title}
           <InfoTip>{info}</InfoTip>
-          <TurnTag turn={turn} />
         </h2>
         {action}
       </div>
@@ -272,7 +258,6 @@ function LiveCard({
             The new requests of your application are compared with those before the change. The check begins
             by itself after the restart.
           </InfoTip>
-          <TurnTag turn="you" />
         </h2>
         {address && !changing ? (
           <span className={styles.address}>
@@ -291,12 +276,12 @@ function LiveCard({
           </span>
         ) : null}
       </div>
-      <p className={styles.live}>
-        <Icon name={restarted ? 'circle-check' : 'circle'} />
-        <span>
-          {restarted ? 'Your application runs the new code' : 'Restart your application with the new code'}
-        </span>
-      </p>
+      {restarted ? (
+        <p className={styles.live}>
+          <Icon name="circle-check" />
+          Your application runs the new code
+        </p>
+      ) : null}
       {mayChange && pages && (changing || !address) ? (
         <form
           className={styles.ask}
@@ -401,17 +386,22 @@ function ChangeCard({
   busy: boolean;
   onRemoved: (fix: PlannedFix) => void;
 }) {
-  // What is off, so that a fix that becomes ready is on.
-  const [off, setOff] = useState<number[]>([]);
+  // What the user ticked or unticked; the rest follows the state of the fix.
+  const [own, setOwn] = useState<Record<number, boolean>>({});
+  const may = ready.filter(canGoIntoCode);
   const [how, setHow] = useState<'pr' | 'agent' | 'hand'>(plan.repository && !busy ? 'pr' : 'agent');
   const [asking, setAsking] = useState(false);
-  const chosen = ready.filter((f) => !off.includes(f.id));
+  const chosen = may.filter((f) => own[f.id] ?? tickedAtFirst(f));
+  const notTested = chosen.filter(untested).length;
   const ids = chosen.map((f) => f.id);
   const create = useCreatePullRequest(projectId);
   const changed = useMarkCodeChanged(projectId);
   const none = chosen.length === 0;
   const mayChange = can(useCurrentUser(), 'verify');
-  const canManage = useProject(projectId).data?.canManage;
+  const project = useProject(projectId).data;
+  const canManage = project?.canManage;
+  const noCopy = project?.hasSnapshot === false;
+  const requests = [...new Set(ready.map((f) => f.endpoint ?? ''))];
   const text = instructionsFor(plan.instructions ?? '', ids);
   return (
     <section id="change" className={styles.group} aria-label="Change the code">
@@ -419,37 +409,53 @@ function ChangeCard({
         <h2>
           Change the code
           <InfoTip>
-            Only the ticked fixes go into the change, the others stay in the plan. For a pull request Claude
-            Code changes the code on a new branch{plan.repository ? <> of {plan.repository}</> : null}.
+            Only the ticked fixes go into the change, the others stay in the plan. Test a fix first where you
+            can: the test shows its effect before you change the code. For a pull request Claude Code changes
+            the code on a new branch{plan.repository ? <> of {plan.repository}</> : null}.
           </InfoTip>
-          {busy ? null : <TurnTag turn="you" />}
         </h2>
-        {ready.length > 1 ? (
+        {may.length > 1 ? (
           <label className={styles.all}>
             <input
               type="checkbox"
-              checked={chosen.length === ready.length}
+              checked={chosen.length === may.length}
               ref={(el) => {
-                if (el) el.indeterminate = !none && chosen.length < ready.length;
+                if (el) el.indeterminate = !none && chosen.length < may.length;
               }}
-              onChange={() => setOff(chosen.length === ready.length ? ready.map((f) => f.id) : [])}
+              onChange={() => setOwn(Object.fromEntries(may.map((f) => [f.id, chosen.length < may.length])))}
             />
-            {`${chosen.length} of ${ready.length} selected`}
+            {`${chosen.length} of ${may.length} selected`}
           </label>
         ) : null}
       </div>
-      <ul className={styles.rows}>
-        {ready.map((f) => (
-          <FixRow
-            key={f.id}
-            projectId={projectId}
-            fix={f}
-            onRemoved={onRemoved}
-            chosen={ids.includes(f.id)}
-            onChoose={() => setOff(off.includes(f.id) ? off.filter((x) => x !== f.id) : [...off, f.id])}
-          />
-        ))}
-      </ul>
+      {noCopy && ready.some((f) => f.step === 'TEST') ? (
+        <p className={styles.noCopy}>
+          <Icon name="circle-alert" />
+          <span>To test fixes, this project needs a database copy.</span>
+          <Link to={paths.snapshots(projectId)}>Add a database copy</Link>
+        </p>
+      ) : null}
+      {requests.map((endpoint) => (
+        <div key={endpoint} className={styles.request}>
+          {endpoint ? <code>{endpoint}</code> : null}
+          <ul className={styles.rows} aria-label={endpoint || 'Fixes'}>
+            {ready
+              .filter((f) => (f.endpoint ?? '') === endpoint)
+              .map((f) => (
+                <FixRow
+                  key={f.id}
+                  projectId={projectId}
+                  fix={f}
+                  onRemoved={onRemoved}
+                  chosen={ids.includes(f.id)}
+                  onChoose={
+                    canGoIntoCode(f) ? () => setOwn({ ...own, [f.id]: !ids.includes(f.id) }) : undefined
+                  }
+                />
+              ))}
+          </ul>
+        </div>
+      ))}
       <SegmentedControl
         legend="Who changes the code"
         hideLegend
@@ -498,13 +504,19 @@ function ChangeCard({
         chosen.map((f) => (
           <div key={f.id} className={styles.byHand}>
             <span>
-              {f.title}
+              {shortTitle(f.title)}
               {f.placeInCode ? <code>{f.placeInCode}</code> : null}
             </span>
-            <CodeLine code={f.change} />
+            <FixChange title={shortTitle(f.title)} change={f.change} kind={f.suggestion?.kind} />
           </div>
         ))
       )}
+      {notTested ? (
+        <p className={styles.live}>
+          <Icon name="triangle-alert" />
+          {`${count(notTested, 'fix is', 'fixes are')} not tested.${how === 'pr' ? ' The pull request will say so.' : ''}`}
+        </p>
+      ) : null}
       {how === 'hand' || (how === 'pr' && !plan.repository) ? null : (
         <div className={styles.actions}>
           {how === 'pr' ? (

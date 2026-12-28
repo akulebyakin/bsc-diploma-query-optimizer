@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { effect, useRemovePlannedFix, useUndoCodeChanged } from '@/entities/fix-plan';
+import { effect, FixChange, shortTitle, useRemovePlannedFix, useUndoCodeChanged } from '@/entities/fix-plan';
 import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { TestProgress } from '@/entities/verification';
@@ -8,7 +8,7 @@ import { useTestFix } from '@/features/plan-fix';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
-import { Button, ButtonLink, Chip, CodeLine, ConfirmDialog, IconButton } from '@/shared/ui';
+import { Button, ButtonLink, Chip, ConfirmDialog, IconButton } from '@/shared/ui';
 import styles from './FixPlanPage.module.css';
 
 /** One fix: what it changes, the number it is about, and where it stands. */
@@ -37,6 +37,7 @@ export function FixRow({
   children?: ReactNode;
 }) {
   const s = fix.suggestion;
+  const title = shortTitle(fix.title);
   const user = useCurrentUser();
   const remove = useRemovePlannedFix(projectId);
   const [asking, setAsking] = useState(false);
@@ -56,7 +57,7 @@ export function FixRow({
     >
       {onChoose ? (
         <label className={styles.tick}>
-          <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
+          <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${title}`} />
         </label>
       ) : null}
       <div className={styles.fixText}>
@@ -65,54 +66,57 @@ export function FixRow({
           title={fix.problemTitle}
           className={styles.fixTitle}
         >
-          {fix.title}
+          {title}
         </Link>
-        {checked ? <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} /> : null}
-      </div>
-      <div className={styles.fixState}>
-        {numbers ? (
-          <span className={styles.numbers}>
-            <b>{numbers.after == null ? numbers.before : `${numbers.before} → ${numbers.after}`}</b>{' '}
-            {numbers.unit}
-          </span>
-        ) : null}
-        {waiting ? (
-          <Chip label="Not running yet" tone="neutral" icon="circle" />
-        ) : test ? (
-          <Link to={paths.verification(projectId, test)} className={styles.testLink}>
+        <div className={styles.fixState}>
+          {waiting ? (
+            <Chip label="Not running yet" tone="neutral" icon="circle" />
+          ) : test ? (
+            <Link to={paths.verification(projectId, test)} className={styles.testLink}>
+              <FixChip fix={fix} />
+            </Link>
+          ) : (
             <FixChip fix={fix} />
-          </Link>
-        ) : (
-          <FixChip fix={fix} />
-        )}
-        {checked && mayChange ? (
-          <Button loading={undo.isPending} onClick={() => undo.mutate(fix.id)}>
-            Not in the code yet
-          </Button>
-        ) : null}
-        {fix.step === 'TEST' && mayChange ? <StartTest projectId={projectId} fix={fix} /> : null}
-        {fix.step === 'NO_EFFECT' ? (
-          <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
-        ) : null}
-        {mayChange && !locked ? (
-          <IconButton
-            icon="x"
-            label={`Remove from plan: ${fix.title}`}
-            disabled={remove.isPending}
-            onClick={() => (live ? setAsking(true) : drop())}
-          />
-        ) : null}
-        <ConfirmDialog
-          open={asking}
-          title="Stop checking this fix?"
-          text="It leaves the plan. Your code does not change."
-          confirmLabel="Remove from plan"
-          cancelLabel="Keep"
-          loading={remove.isPending}
-          onCancel={() => setAsking(false)}
-          onConfirm={drop}
-        />
+          )}
+          {checked && mayChange ? (
+            <Button loading={undo.isPending} onClick={() => undo.mutate(fix.id)}>
+              Not in the code yet
+            </Button>
+          ) : null}
+          {fix.step === 'TEST' && mayChange ? <StartTest projectId={projectId} fix={fix} /> : null}
+          {fix.step === 'NO_EFFECT' ? (
+            <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
+          ) : null}
+          {numbers ? (
+            <span className={styles.numbers}>
+              <b>{numbers.after == null ? numbers.before : `${numbers.before} → ${numbers.after}`}</b>{' '}
+              {numbers.unit}
+            </span>
+          ) : null}
+        </div>
+        <details className={styles.change}>
+          <summary>Show the change</summary>
+          <FixChange title={title} change={fix.change} kind={s?.kind} />
+        </details>
       </div>
+      {mayChange && !locked ? (
+        <IconButton
+          icon="x"
+          label={`Remove from plan: ${title}`}
+          disabled={remove.isPending}
+          onClick={() => (live ? setAsking(true) : drop())}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        title="Stop checking this fix?"
+        text="It leaves the plan. Your code does not change."
+        confirmLabel="Remove from plan"
+        cancelLabel="Keep"
+        loading={remove.isPending}
+        onCancel={() => setAsking(false)}
+        onConfirm={drop}
+      />
       {fix.step === 'TESTING' && fix.runningVerificationId ? (
         <TestProgress id={fix.runningVerificationId} />
       ) : null}
@@ -127,10 +131,11 @@ function StartTest({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
   const test = useTestFix();
   const noCopy = useProject(projectId).data?.hasSnapshot === false;
   if (!s) return null;
-  if (noCopy) return <ButtonLink to={paths.snapshots(projectId)}>Add a database copy</ButtonLink>;
+  // Said once above the list, not on every fix.
+  if (noCopy) return null;
   return (
     <Button loading={test.isPending} onClick={() => test.mutate(s.id)}>
-      {s.lastVerificationId ? 'Try again' : 'Test now'}
+      {s.lastVerificationId ? 'Test again' : 'Test first'}
     </Button>
   );
 }
@@ -151,6 +156,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
     ) : (
       <Chip label="Not tested" tone="neutral" icon="circle" />
     );
+  if (fix.step === 'REJECTED') return <Chip label="Rejected" tone="neutral" icon="minus" />;
   if (s?.verdict === 'IMPROVES')
     return <Chip label={`Test: ${s.speedup?.toFixed(1)}× faster`} tone="success" icon="circle-check" />;
   if (s?.verdict)
@@ -161,5 +167,5 @@ function FixChip({ fix }: { fix: PlannedFix }) {
         icon="circle-minus"
       />
     );
-  return <Chip label="No test" tone="neutral" icon="monitor" />;
+  return <Chip label="Can't be tested" tone="neutral" icon="monitor" />;
 }

@@ -60,8 +60,10 @@ describe('ProblemsTable (SCR-05)', () => {
         'href',
         `/projects/1/problems/${p.id}`,
       );
-      if (p.endpoint) expect(rows[i]).toHaveTextContent(p.endpoint);
-      expect(rows[i]).toHaveTextContent(`Fix of ${p.id}`);
+      // the problem of a group stands below it, which has the endpoint
+      if (p.endpoint && p.id !== 101) expect(rows[i]).toHaveTextContent(p.endpoint);
+      // the heading of a group has its problems below it instead of a fix (ADR 0110)
+      expect(rows[i]).toHaveTextContent(p.type === 'CHATTY_REQUEST' ? '1 problem' : `Fix of ${p.id}`);
     });
   });
 
@@ -115,7 +117,10 @@ describe('ProblemsTable (SCR-05)', () => {
   });
 
   it('puts the other findings of a query under the first one and shows no share that was not measured', () => {
-    const [lead, other] = items as [ProblemSummary, ProblemSummary];
+    const [lead, other] = items.filter((p) => p.id !== 101 && p.id !== 108) as [
+      ProblemSummary,
+      ProblemSummary,
+    ];
     setup({
       rows: [
         { ...lead, shareOfTime: null },

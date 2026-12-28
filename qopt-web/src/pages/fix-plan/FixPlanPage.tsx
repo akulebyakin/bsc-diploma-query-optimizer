@@ -1,48 +1,53 @@
-import { useMemo } from 'react';
-import { fixCount, FixPath, useFixPlan } from '@/entities/fix-plan';
+import { useEffect, useMemo, useRef } from 'react';
+import { FixPath, useFixPlan } from '@/entities/fix-plan';
 import { useProjectId } from '@/entities/project';
-import { E } from '@/shared/config/messages';
+import { can, useCurrentUser } from '@/entities/session';
+import { E, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
+import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { Banner, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
+import { ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows, toast } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
 import { planSteps } from './model';
 import { PlanCards } from './PlanCards';
 import styles from './FixPlanPage.module.css';
 
 /**
- * SCR-19 Fix plan (ADR 0091, ADR 0107): the fixes chosen for the next change of the code, the one thing to do next, and what the
+ * SCR-19 Fix plan (ADR 0091, ADR 0107, ADR 0110): the fixes chosen for the next change of the code, the one thing to do next, and what the
  * requests of the application show after it.
  */
 export function FixPlanPage() {
   const projectId = useProjectId();
   const plan = useFixPlan(projectId);
   const skeleton = useDelayedFlag(plan.isPending);
-  const all = useMemo(() => plan.data?.fixes ?? [], [plan.data]);
-  // A fix that works live has left the plan; its problem is in the Fixed tab of Problems.
-  const fixes = useMemo(() => all.filter((f) => f.step !== 'DONE'), [all]);
-  const works = all.length - fixes.length;
+  // A fix that works live has left the plan; it is on the page "Fixed".
+  const fixes = useMemo(() => (plan.data?.fixes ?? []).filter((f) => f.step !== 'DONE'), [plan.data]);
+  // An administrator's phone has no tab for "Fixed" (ADR 0110).
+  const admin = can(useCurrentUser(), 'administer');
+  const { navigation } = useDevice();
+  const noTab = admin && ['tab-bar', 'icon-row'].includes(navigation);
+  const checking = useRef<readonly number[]>([]);
+  useEffect(() => {
+    if (!plan.data) return;
+    // Its row goes away while the user looks at it, so say where it went.
+    if (plan.data.fixes.some((f) => f.step === 'DONE' && checking.current.includes(f.id)))
+      toast.success(S.S12);
+    checking.current = plan.data.fixes.filter((f) => f.step === 'CHECK_LIVE').map((f) => f.id);
+  }, [plan.data]);
   const steps = useMemo(() => planSteps(fixes), [fixes]);
 
   return (
     <>
       <PageHeader
         title="Fix plan"
-        actions={<ButtonLink to={paths.report(projectId)}>Report</ButtonLink>}
+        actions={
+          <>
+            {noTab ? <ButtonLink to={paths.fixed(projectId)}>Fixed</ButtonLink> : null}
+            <ButtonLink to={paths.report(projectId)}>Report</ButtonLink>
+          </>
+        }
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
-      {works ? (
-        <div className={styles.works}>
-          <Banner
-            tone="success"
-            action={
-              <ButtonLink to={`${paths.problems(projectId)}?status=NOT_DETECTED`}>Open Fixed</ButtonLink>
-            }
-          >
-            <b>{`${fixCount(works)} ${works === 1 ? 'works' : 'work'} live.`}</b>
-          </Banner>
-        </div>
-      ) : null}
       {plan.isError && !plan.data ? (
         <InlineError noun="plan" onRetry={() => void plan.refetch()} retrying={plan.isFetching} />
       ) : plan.isPending ? (
@@ -65,11 +70,11 @@ export function FixPlanPage() {
               now={0}
               to={[
                 paths.problems(projectId),
-                steps.test.length ? '#test' : undefined,
+                undefined,
                 steps.change.length ? '#change' : undefined,
                 steps.check.length ? '#live' : undefined,
               ]}
-              counts={[undefined, steps.test.length, steps.change.length, steps.check.length]}
+              counts={[undefined, undefined, steps.change.length, steps.check.length]}
             />
           </div>
           <div className={styles.columns}>

@@ -18,9 +18,9 @@ const LABELS: Record<Status, string> = {
   ALL: 'All',
 };
 
-/** SCR-05 status filter as one row of segments with counts, so the list needs no status column. */
+/** SCR-05 status filter as one row of segments with counts, so the list needs no status column. Fixed problems have a page. */
 export function StatusTabs({ value, counts, onChange }: Props) {
-  const options = (['OPEN', 'IN_PLAN', 'NOT_DETECTED', 'WONT_FIX'] as const).map((s) => ({
+  const options = (['OPEN', 'IN_PLAN', 'WONT_FIX'] as const).map((s) => ({
     value: s,
     label: counts ? `${LABELS[s]} ${counts[s]}` : LABELS[s],
   }));

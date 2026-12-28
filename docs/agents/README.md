@@ -65,7 +65,7 @@ Prompt in the project's folder: `Use qopt get_report and fix the problems in thi
 | `NONE` | reads `noSuggestionReason`; often caused by another problem at the same place |
 
 ## Fix plan
-Choose the fixes on the site ("Add to plan"), test and accept them there, then prompt in the project's folder:
+Choose the fixes on the site ("Add to plan") and test them there; an untested fix comes with `Tested: no`. Then prompt in the project's folder:
 `Use qopt get_fix_plan, make the changes, run the tests and call mark_code_changed.`
 
 Restart the application afterwards and open the endpoints: "Works live" needs new requests, for an index at least 5.

@@ -59,6 +59,11 @@
   color: var(--color-success-text);
 }
 
+/* Still to come: an empty, dashed mark. */
+.later .dot {
+  border-style: dashed;
+}
+
 .now {
   color: var(--color-text-primary);
 }

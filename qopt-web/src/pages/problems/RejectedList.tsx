@@ -5,7 +5,7 @@ import { errorText } from '@/features/wont-fix';
 import type { ProblemSummary } from '@/shared/api';
 import { formatDate } from '@/shared/lib/format';
 import { Button, Table, tableStyles, toast } from '@/shared/ui';
-import styles from './FixedList.module.css';
+import styles from './RejectedList.module.css';
 
 /** The "Rejected" tab: the reason and, for a tech lead, the way back (ADR 0099). */
 export function RejectedList({

@@ -44,3 +44,8 @@
   background: var(--color-type-fullscan-bg);
   color: var(--color-type-fullscan-text);
 }
+
+.connection {
+  background: var(--color-type-connection-bg);
+  color: var(--color-type-connection-text);
+}

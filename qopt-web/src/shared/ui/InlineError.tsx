@@ -1,6 +1,8 @@
+import { useConnectionStore } from '@/shared/api/connection-store';
 import { ERR } from '@/shared/config/messages';
 import { Banner } from './Banner';
 import { Button } from './Button';
+import { SkeletonBlock } from './Layout';
 
 /**
  * ERR-11 in place of a list or detail: plain reason and "Try again"; filters and input stay (section 7). With the
@@ -17,6 +19,9 @@ export function InlineError({
   retrying?: boolean;
   reference?: string;
 }) {
+  const waiting = useConnectionStore((s) => s.updating);
+  // The banner on top says why; this place fills by itself.
+  if (waiting) return <SkeletonBlock lines={4} label="Waiting for the update of the site" />;
   return (
     <Banner
       tone="error"

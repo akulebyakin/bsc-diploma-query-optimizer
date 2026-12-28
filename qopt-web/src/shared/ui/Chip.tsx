@@ -2,7 +2,8 @@ import { cx } from '@/shared/lib/cx';
 import styles from './Chip.module.css';
 import { Icon, type IconName } from './Icon';
 
-export type ChipTone = 'neutral' | 'success' | 'danger' | 'warning' | 'info' | 'nplusone' | 'fullscan';
+export type ChipTone =
+  'neutral' | 'success' | 'danger' | 'warning' | 'info' | 'nplusone' | 'fullscan' | 'connection';
 
 interface ChipProps {
   label: string;

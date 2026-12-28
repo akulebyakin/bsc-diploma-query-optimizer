@@ -20,18 +20,19 @@ interface Row {
 export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
   const index = fixes.filter((f) => f.suggestion?.kind === 'CREATE_INDEX');
   const others = fixes.filter((f) => !index.includes(f));
-  const queries = endpointQueries(others);
+  // Before the change there is nothing to compare; the row of the fix has its number.
+  const queries = endpointQueries(others).filter((r) => r.after != null);
   const maxQueries = Math.max(1, ...queries.flatMap((r) => [r.before, r.after ?? 0]));
   const rows: Row[] = [
     ...index.flatMap((f) =>
-      f.endpoint && f.before?.problemQueryMs != null
+      f.endpoint && f.before?.problemQueryMs != null && f.after?.problemQueryMs != null
         ? [
             {
               key: `time-${f.id}`,
               endpoint: f.endpoint,
               before: f.before.problemQueryMs,
-              after: f.after?.problemQueryMs ?? null,
-              max: Math.max(f.before.problemQueryMs, f.after?.problemQueryMs ?? 0),
+              after: f.after.problemQueryMs,
+              max: Math.max(f.before.problemQueryMs, f.after.problemQueryMs),
               unit: ' ms',
             },
           ]

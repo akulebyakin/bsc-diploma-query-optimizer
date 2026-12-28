@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   applyProblemFilters,
   hasActiveFilters,
+  partsOf,
   useEndpoints,
   useProblems,
+  withoutGroups,
   type ProblemFilters,
 } from '@/entities/problem';
 import { placeOf, useFixPlan } from '@/entities/fix-plan';
@@ -26,7 +28,6 @@ import {
   SkeletonRows,
 } from '@/shared/ui';
 import { ProblemsTable } from '@/widgets/problems-table';
-import { FixedList } from './FixedList';
 import { ListNext } from './ListNext';
 import { useFixCell } from './useFixCell';
 import { ProblemFullPage } from './ProblemPane';
@@ -57,7 +58,9 @@ export function ProblemsPage() {
   const fixFor = useFixCell(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
   const selectedId = problemId ? Number(problemId) : null;
-  const fullPage = selectedId !== null && (!wide || params.get('view') === 'full');
+  // A fixed problem is opened from the page "Fixed", so nothing stands beside it (ADR 0110).
+  const fromFixed = filters.status === 'NOT_DETECTED';
+  const fullPage = selectedId !== null && (!wide || fromFixed || params.get('view') === 'full');
 
   useEffect(() => {
     document.title = 'Problems - Query Optimizer';
@@ -77,6 +80,15 @@ export function ProblemsPage() {
     () => applyProblemFilters(problems.data?.items ?? [], filters, tabOf),
     [problems.data, filters, tabOf],
   );
+  const listed = useMemo(() => withoutGroups(visible), [visible]);
+  const groupNote = useCallback(
+    (group: ProblemSummary) => {
+      const all = partsOf(group, problems.data?.items ?? []).length;
+      const here = partsOf(group, visible).length;
+      return here === all ? `${all} ${all === 1 ? 'problem' : 'problems'}` : `${here} of ${all} problems`;
+    },
+    [problems.data, visible],
+  );
   // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
   // A filter change keeps focus on the filter (3.2.2); the new number of rows is announced instead (4.1.3).
   const filterKey = [filters.endpoint, filters.type, filters.status, filters.period, filters.q].join('|');
@@ -84,15 +96,15 @@ export function ProblemsPage() {
   useEffect(() => {
     if (!problems.data) return;
     if (announcedKey.current !== null && announcedKey.current !== filterKey)
-      announce(`${visible.length} ${visible.length === 1 ? 'problem' : 'problems'} shown.`);
+      announce(`${listed.length} ${listed.length === 1 ? 'problem' : 'problems'} shown.`);
     announcedKey.current = filterKey;
-  }, [filterKey, visible.length, problems.data]);
+  }, [filterKey, listed.length, problems.data]);
 
   const counts = useMemo(() => {
     const items = problems.data?.items;
     if (!items) return undefined;
     const count = (status: ProblemFilters['status']) =>
-      applyProblemFilters(items, { ...filters, status }, tabOf).length;
+      withoutGroups(applyProblemFilters(items, { ...filters, status }, tabOf)).length;
     return {
       OPEN: count('OPEN'),
       IN_PLAN: count('IN_PLAN'),
@@ -115,11 +127,15 @@ export function ProblemsPage() {
       <ProblemFullPage
         problemId={selectedId}
         projectId={projectId}
-        backTo={`${paths.problems(projectId)}${query}`}
-        siblings={visible}
+        backTo={fromFixed ? paths.fixed(projectId) : `${paths.problems(projectId)}${query}`}
+        backLabel={fromFixed ? 'Fixed' : 'Problems'}
+        siblings={listed}
         hrefFor={hrefFor}
       />
     );
+
+  // Links from before the page "Fixed".
+  if (fromFixed) return <Navigate to={paths.fixed(projectId)} replace />;
 
   const data = problems.data;
   let body;
@@ -154,8 +170,6 @@ export function ProblemsPage() {
         }
       />
     );
-  } else if (filters.status === 'NOT_DETECTED' && selectedId === null) {
-    body = <FixedList items={visible} fixes={fixes ?? []} hrefFor={hrefFor} />;
   } else if (filters.status === 'WONT_FIX' && selectedId === null) {
     body = <RejectedList items={visible} hrefFor={hrefFor} />;
   } else {
@@ -171,6 +185,7 @@ export function ProblemsPage() {
         onOpen={open}
         onSort={onSort}
         fixFor={fixFor}
+        groupNote={groupNote}
       />
     );
   }
@@ -205,7 +220,7 @@ export function ProblemsPage() {
       {data?.hasQueries && !paneOpen && (filters.status === 'OPEN' || filters.status === 'IN_PLAN') ? (
         <ListNext
           projectId={projectId}
-          items={visible}
+          items={listed}
           planned={filters.status === 'IN_PLAN'}
           hrefFor={hrefFor}
         />

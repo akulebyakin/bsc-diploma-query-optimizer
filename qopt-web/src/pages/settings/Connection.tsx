@@ -76,7 +76,7 @@ export function Connection() {
               now={1}
             />
             <NextStep
-              turn="you"
+              label="Next"
               title={`Do the 3 steps below in ${name}`}
               fact={<span className="tabular">{`Waiting ${formatElapsed(waited)}`}</span>}
               note="This page notices the first queries by itself."
@@ -183,7 +183,8 @@ function Contact({
   return (
     <>
       <NextStep
-        turn={works ? 'done' : 'you'}
+        turn={works ? 'done' : undefined}
+        label="Next"
         title={
           state === 'SILENT'
             ? `Start ${name} and open any page`

@@ -56,6 +56,7 @@ least 5 working days before the pre-defense.
 - [x] Each starter is one library instead of four (ADR 0095, 2026-12-27)
 - [x] One path from a problem to its fix (ADR 0107): problem, fix plan, live check, Fixed and Rejected (2026-12-28)
 - [x] New design of the settings, account, projects, Live, versions and problem types (ADR 0109) (2026-12-28)
+- [x] Groups of problems, page Fixed, fixes without a test, banner during an update (ADR 0110) (2026-12-28)
 - [ ] Overhead: CPU to 3% (connections, sending, stack walks); measure sampling again
 
 ### Owner

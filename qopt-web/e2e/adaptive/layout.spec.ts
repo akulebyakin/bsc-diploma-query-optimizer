@@ -23,7 +23,15 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     );
     // On phones and watches the catalogue opens from Problems instead of the bar (ADR 0084).
     const catalogue = navigation === 'sidebar' || navigation === 'rail' ? ['Problem types'] : [];
-    expect(names).toEqual(['Problems', 'Fix plan', 'Live', 'Versions', 'Project settings', ...catalogue]);
+    expect(names).toEqual([
+      'Problems',
+      'Fix plan',
+      'Fixed',
+      'Live',
+      'Versions',
+      'Project settings',
+      ...catalogue,
+    ]);
     await expect(page.locator(`[data-navigation="${navigation}"]`)).toHaveCount(1);
   });
 

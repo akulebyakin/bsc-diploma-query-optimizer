@@ -111,8 +111,7 @@ public class FixPlanController {
 
     @Operation(operationId = "markCodeChanged", summary = "Record that fixes are in the code",
             description = "The platform then compares the requests that come after it with the earlier ones. A fix "
-                    + "must be in the plan and tested with a gain, or impossible to test: its query changes data, or it is "
-                    + "advice. Otherwise 422, and none is recorded.")
+                    + "must be in the plan and not rejected, tested or not. Otherwise 422, and none is recorded.")
     @ApiResponse(responseCode = "200", description = "The plan; the fixes are checked live", content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
     @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(

@@ -69,6 +69,10 @@ export const routes: RouteObject[] = [
             element: <Navigate to="../problems" relative="path" replace />,
           },
           {
+            path: 'fixed',
+            lazy: () => import('@/pages/fixed').then((m) => ({ Component: m.FixedPage })),
+          },
+          {
             path: 'fix-plan',
             lazy: () => import('@/pages/fix-plan').then((m) => ({ Component: m.FixPlanPage })),
           },

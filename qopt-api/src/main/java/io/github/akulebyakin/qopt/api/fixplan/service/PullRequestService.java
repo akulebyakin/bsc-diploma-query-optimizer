@@ -14,6 +14,7 @@ import io.github.akulebyakin.qopt.api.fixplan.persistence.PullRequestRows;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.RepositoryConnection;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -189,7 +190,11 @@ public class PullRequestService {
     }
 
     private static String tested(PlannedFix fix) {
-        return fix.suggestion() == null || fix.suggestion().summary().speedup() == null ? "no"
-                : String.format(java.util.Locale.ROOT, "%.1f× faster", fix.suggestion().summary().speedup());
+        if (fix.suggestion() == null || fix.suggestion().summary().verdict() == null) {
+            return "**Not tested**";
+        }
+        Double speedup = fix.suggestion().summary().speedup();
+        return fix.suggestion().summary().verdict() != VerdictCode.IMPROVES || speedup == null ? "no clear gain"
+                : String.format(java.util.Locale.ROOT, "%.1f× faster", speedup);
     }
 }

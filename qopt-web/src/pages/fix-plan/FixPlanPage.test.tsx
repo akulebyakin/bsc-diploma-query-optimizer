@@ -77,19 +77,19 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
     );
     plan(202);
     renderApp('/projects/1/fix-plan', { as: DEVELOPER });
-    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Test again' }));
     expect(await screen.findByText(ERR.ERR07, { exact: false })).toBeInTheDocument();
   });
 
-  it('leads to the database copies while there is none to test on', async () => {
+  it('says once that there is no database copy to test on', async () => {
     db.projects.find((p) => p.id === 1)!.hasSnapshot = false;
-    plan(202);
+    plan(202, 206);
     renderApp('/projects/1/fix-plan', { as: DEVELOPER });
     expect(await screen.findByRole('link', { name: 'Add a database copy' })).toHaveAttribute(
       'href',
       '/projects/1/settings/database-copies',
     );
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Test again' })).not.toBeInTheDocument();
   });
 
   it('gives the text for Claude Code or the change, and asks before the live check', async () => {
@@ -103,7 +103,8 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
     await user.click(within(code).getByRole('button', { name: 'Copy 1 fix for Claude Code' }));
     expect(await navigator.clipboard.readText()).toContain('Fix 1201');
     await user.click(within(code).getByRole('radio', { name: 'By hand' }));
-    expect(within(code).getByText('@BatchSize(size = 20) on Pet.visits')).toBeInTheDocument();
+    // closed in the row, open in "By hand"
+    expect(within(code).getAllByText('@BatchSize(size = 20) on Pet.visits')).toHaveLength(2);
 
     await user.click(within(code).getByRole('button', { name: 'Check live' }));
     const dialog = screen.getByRole('dialog', { name: 'Is the new code running with this fix?' });
@@ -144,16 +145,25 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
     );
   });
 
-  it('says that a fix works live and leads to it in Fixed', async () => {
-    const user = userEvent.setup();
+  it('moves a fix that works live to the page Fixed, which the menu counts', async () => {
     plan(204);
     fixOf(204)!.codeChangedAt = new Date(Date.now() - 60_000).toISOString();
     renderApp('/projects/1/fix-plan', { as: DEVELOPER });
-    expect(await screen.findByText('1 fix works live.')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Open Fixed' }));
+    expect(await screen.findByText(E.E10)).toBeInTheDocument();
+    const user = userEvent.setup();
+    const gone = db.problems.filter((p) => p.projectId === 1 && p.status === 'NOT_DETECTED').length;
+    const menu = screen.getByRole('navigation', { name: 'Sections' });
+    await waitFor(() =>
+      expect(within(menu).getByRole('link', { name: 'Fixed' })).toHaveTextContent(`Fixed${gone + 1}`),
+    );
+    await user.click(within(menu).getByRole('link', { name: 'Fixed' }));
     const table = await screen.findByRole('table', { name: 'Fixed problems, newest first' });
     const title = db.suggestions.find((s) => s.id === 204)!.title;
+    expect(within(table).getAllByRole('row')).toHaveLength(gone + 2);
     expect(table).toHaveTextContent(title);
+    // the problem opens alone and leads back
+    await user.click(within(table).getAllByRole('link')[0]!);
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: 'Fixed' })).toBeInTheDocument();
   });
 
   it('takes a problem that has only advice straight to the code', async () => {
@@ -164,7 +174,7 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
     const pane = screen.getByRole('complementary', { name: /^Details/ });
     await user.click(await within(pane).findByRole('link', { name: 'Open Fix plan' }));
     const code = await block('Change the code');
-    expect(within(code).getByText('No test')).toBeInTheDocument();
+    expect(within(code).getByText("Can't be tested")).toBeInTheDocument();
   });
 
   it('removes a fix and brings it back', async () => {
@@ -229,6 +239,20 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       const running = await block('Claude Code is changing the code');
       expect(within(running).getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
       expect(db.pullRequests[1]!.pullRequest.fixIds).toEqual([1204]);
+    });
+
+    it('takes an untested fix into the code and says that it is not tested (ADR 0110)', async () => {
+      const user = userEvent.setup();
+      connected();
+      plan(201, 206);
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      const code = await block('Change the code');
+      expect(within(code).getByRole('button', { name: 'Test first' })).toBeInTheDocument();
+      expect(within(code).getByText('Not tested')).toBeInTheDocument();
+      expect(code).toHaveTextContent('1 fix is not tested. The pull request will say so.');
+      await user.click(within(code).getByRole('button', { name: 'Create pull request with 2 fixes' }));
+      await block('Claude Code is changing the code');
+      expect(db.pullRequests[1]!.pullRequest.fixIds).toEqual([1201, 1206]);
     });
 
     it('leaves the connection to the owner while no repository is connected', async () => {

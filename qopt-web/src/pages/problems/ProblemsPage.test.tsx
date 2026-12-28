@@ -44,7 +44,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
   });
 
-  it('has a tab for every place a problem can be in, with its count', async () => {
+  it('has a tab for what to do, what is planned and what is rejected, with its count', async () => {
     const user = userEvent.setup();
     db.fixPlan.push({
       id: 1,
@@ -56,12 +56,14 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     });
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     const status = await screen.findByRole('group', { name: 'Status' });
-    const open = expectedTitles((p) => p.status === 'OPEN' && p.id !== 101);
+    // The only problem of the group 108 is in the plan, so the group has nothing to do here (ADR 0110).
+    const open = expectedTitles((p) => p.status === 'OPEN' && p.id !== 101 && p.id !== 108);
     expect(await within(status).findByRole('radio', { name: `To do ${open.length}` })).toBeChecked();
     expect(await listedTitles()).toEqual(open);
     await user.click(within(status).getByRole('radio', { name: 'In plan 1' }));
-    expect(await listedTitles()).toEqual(['Same query repeated: visits']);
-    expect(within(status).getByRole('radio', { name: 'Fixed 1' })).toBeInTheDocument();
+    expect(await listedTitles()).toEqual(['Too many queries per request', 'Same query repeated: visits']);
+    // fixed problems have a page of their own
+    expect(within(status).queryByRole('radio', { name: /^Fixed/ })).not.toBeInTheDocument();
     expect(within(status).getByRole('radio', { name: /^Rejected \d/ })).toBeInTheDocument();
   });
 
@@ -121,7 +123,30 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     await listedTitles();
     await user.click(screen.getByRole('button', { name: /Share of time/ }));
     expect(new URLSearchParams(window.location.search).get('order')).toBe('asc');
-    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'shareOfTime', 1));
+    const single = (titles: string[]) => titles.filter((t) => t !== 'Too many queries per request');
+    const listed = await listedTitles();
+    expect(single(listed)).toEqual(single(expectedTitles((p) => p.status === 'OPEN', 'shareOfTime', 1)));
+    // the group stays above its problem in either direction
+    expect(listed[listed.indexOf('Same query repeated: visits') - 1]).toBe('Too many queries per request');
+  });
+
+  it('counts the problems of a group and not the group (ADR 0110)', async () => {
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    const listed = await listedTitles();
+    const status = await screen.findByRole('group', { name: 'Status' });
+    expect(within(status).getByRole('radio', { name: `To do ${listed.length - 1}` })).toBeChecked();
+    expect(screen.getByRole('row', { name: /Too many queries per request/ })).toHaveTextContent('1 problem');
+  });
+
+  it('keeps rejected problems, which the platform sends only when asked for every status', async () => {
+    const user = userEvent.setup();
+    const p = db.problems.find((x) => x.id === 105)!;
+    p.status = 'WONT_FIX';
+    p.wontFix = { reason: 'Small table', markedAt: new Date().toISOString(), markedBy: 'L. L.' };
+    renderApp('/projects/1/problems', { as: 'tech.lead@example.org' });
+    const status = await screen.findByRole('group', { name: 'Status' });
+    await user.click(await within(status).findByRole('radio', { name: /^Rejected [1-9]/ }));
+    expect(await screen.findByRole('table', { name: 'Rejected problems' })).toHaveTextContent('Small table');
   });
 
   it('shows E-04 with "Clear filters" when nothing matches, and clearing restores the list', async () => {
@@ -311,7 +336,10 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     );
   });
 
-  it('leads from a chatty request to the problems that make it up (ADR 0081, ADR 0107)', async () => {
+  it('shows a chatty request as a group and plans its problems from there (ADR 0110)', async () => {
+    const user = userEvent.setup();
+    const part = db.problems.find((p) => p.id === 101)!;
+    db.problems.push({ ...part, id: 190, type: 'SEQUENCE_PER_ROW', title: 'Sequence call per new row' });
     renderApp('/projects/1/problems/108', { as: 'developer@example.org' });
     const pane = await screen.findByRole('complementary', { name: 'Details: Too many queries per request' });
     expect(
@@ -323,13 +351,23 @@ describe('Problem details (SCR-06, SC2.2)', () => {
       }),
     ).toBeInTheDocument();
     expect(
-      within(pane).getByRole('heading', { level: 3, name: 'Fixed through these problems' }),
+      within(pane).getByRole('heading', { level: 3, name: 'To fix this, fix 2 problems' }),
     ).toBeInTheDocument();
-    expect(within(pane).getByRole('link', { name: 'Open the first one' })).toHaveAttribute(
-      'href',
-      '/projects/1/problems/101',
+    const own = db.suggestions.filter((s) => s.problemId === 101).length;
+    expect(own).toBeGreaterThan(0);
+    const row = (title: string) => within(pane).getByRole('link', { name: title }).closest('li')!;
+    expect(row('Sequence call per new row')).toHaveTextContent('Not in the plan');
+    await user.click(
+      await within(pane).findByRole('button', { name: 'Add to plan: Sequence call per new row' }),
     );
-    expect(within(pane).queryByRole('button', { name: 'Add to plan' })).toBeNull();
+    await within(row('Sequence call per new row')).findByText('In the plan');
+    expect(within(pane).getByRole('link', { name: 'Open Fix plan' })).toHaveAttribute(
+      'href',
+      '/projects/1/fix-plan',
+    );
+    expect(db.fixPlan).toHaveLength(1);
+    // its own problem has several fixes, so one is chosen on its page
+    expect(row('Same query repeated: visits')).toHaveTextContent('Not in the plan');
     // Always 100% for this type, so it is not shown.
     expect(within(pane).queryByText(/of the database time/)).toBeNull();
   });
@@ -357,9 +395,11 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     ).toBeInTheDocument();
   });
 
-  it('says that a fix which changes data is checked live', async () => {
+  it('says that a fix which changes data is still to be checked, and where', async () => {
     renderApp('/projects/1/problems/106?view=full', { as: 'developer@example.org' });
-    expect(await screen.findByText('No test, checked live')).toBeInTheDocument();
+    expect(
+      await screen.findByText("Can't be tested on a copy. After the change, check it in the running app."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Test now' })).not.toBeInTheDocument();
   });
 

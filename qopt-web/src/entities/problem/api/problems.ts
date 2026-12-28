@@ -18,14 +18,14 @@ export const problemKeys = {
   endpoints: (projectId: number) => ['endpoints', projectId] as const,
 };
 
-/** The latest analysis of a project for a period; other filters are applied on the client (see contract). */
+/** The problems of a project, rejected and fixed ones too; the period is for open ones. Other filters are applied on the client (see contract). */
 export function useProblems(projectId: number, period: PeriodFilter, enabled = true) {
   return useQuery({
     enabled,
     queryKey: problemKeys.list(projectId, period),
     queryFn: ({ signal }) =>
       api.get<ProblemList>(`/projects/${projectId}/problems`, {
-        query: { period, size: MAX_PAGE_SIZE },
+        query: { period, status: 'ALL', size: MAX_PAGE_SIZE },
         signal,
       }),
     placeholderData: keepPreviousData,

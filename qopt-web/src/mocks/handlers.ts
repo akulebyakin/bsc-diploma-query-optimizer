@@ -348,7 +348,7 @@ function toFixPlan(projectId: number): FixPlan {
       const p = db.problems.find((x) => x.id === item.problemId);
       if (!p || (item.suggestionId !== null && !s)) return [];
       const step = stepOf(s, item.codeChangedAt);
-      const calls = p.nPlusOne?.repeated ?? 1;
+      const calls = p.nPlusOne?.repeated ?? (p.measure?.unit === 'TIMES' ? p.measure.value : 1);
       const before = { requests: 40, queriesPerRequest: calls + 3, problemQueriesPerRequest: calls };
       const age = item.codeChangedAt ? Date.now() - Date.parse(item.codeChangedAt) : 0;
       const needed = s?.kind === 'CREATE_INDEX' ? 5 : 1;
@@ -391,13 +391,16 @@ function toFixPlan(projectId: number): FixPlan {
         },
       ];
     });
-  const ready = fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST');
+  const ready = fixes.filter((f) => !f.codeChangedAt && f.step !== 'REJECTED');
   return {
     fixes,
     instructions: ready.length
       ? [
           'Apply these Query Optimizer (qopt) fixes to this project and run its tests.',
-          ...ready.map((f) => `\n## Fix ${f.id}: ${f.title}\n- Change: ${f.change}`),
+          ...ready.map(
+            (f) =>
+              `\n## Fix ${f.id}: ${f.title}\n- Change: ${f.change}\n- Tested: ${f.suggestion?.verdict ? 'yes' : 'no'}`,
+          ),
         ].join('\n')
       : null,
     repository: db.repositories[projectId]?.repository ?? null,
@@ -1092,10 +1095,13 @@ export const handlers = [
     const raw = url.searchParams.get('period') ?? '24h';
     const period: keyof typeof periodMinutes = raw === '7d' || raw === '30d' ? raw : '24h';
     const since = Date.now() - periodMinutes[period] * 60_000;
+    // The same default as the platform: without a status only open problems come.
+    const status = url.searchParams.get('status') ?? 'OPEN';
     const items: ProblemSummary[] = db.problems
       .filter(
         (x) =>
           x.projectId === projectId &&
+          (status === 'ALL' || x.status === status) &&
           (x.status !== 'OPEN' ||
             db.fixPlan.some((f) => f.problemId === x.id) ||
             new Date(x.lastDetectedAt).getTime() >= since),
@@ -1367,7 +1373,7 @@ export const handlers = [
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const { fixIds } = (await request.json()) as CodeChangedRequest;
     const ready = toFixPlan(Number(params.projectId))
-      .fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST')
+      .fixes.filter((f) => f.step !== 'REJECTED' && f.step !== 'CHECK_LIVE' && f.step !== 'DONE')
       .map((f) => f.id);
     if (!fixIds.length || fixIds.some((id) => !ready.includes(id)))
       return problem(422, { code: 'VALIDATION_FAILED' });
@@ -1385,7 +1391,7 @@ export const handlers = [
     const repository = db.repositories[projectId]?.repository;
     const { fixIds } = (await request.json()) as CreatePullRequestRequest;
     const ready = toFixPlan(projectId)
-      .fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST')
+      .fixes.filter((f) => f.step !== 'REJECTED' && f.step !== 'CHECK_LIVE' && f.step !== 'DONE')
       .map((f) => f.id);
     if (!repository || !fixIds.length || fixIds.some((id) => !ready.includes(id)))
       return problem(422, { code: 'VALIDATION_FAILED' });

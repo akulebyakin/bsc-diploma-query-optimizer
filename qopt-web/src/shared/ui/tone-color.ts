@@ -7,6 +7,8 @@ export function toneColor(tone: ChipTone): string {
       return 'var(--color-type-nplusone-text)';
     case 'fullscan':
       return 'var(--color-type-fullscan-text)';
+    case 'connection':
+      return 'var(--color-type-connection-text)';
     case 'success':
       return 'var(--color-success-strong)';
     case 'danger':

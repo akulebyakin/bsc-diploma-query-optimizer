@@ -45,7 +45,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--spacing-12) var(--spacing-24);
   min-height: 2.75rem;
 }
@@ -125,7 +124,8 @@
   display: flex;
   flex: 1 1 16rem;
   flex-direction: column;
-  gap: 0.125rem;
+  align-items: flex-start;
+  gap: var(--spacing-8);
   min-width: 0;
 }
 
@@ -257,6 +257,7 @@
 
 .rows .fix {
   flex-wrap: nowrap;
+  align-items: flex-start;
   gap: var(--spacing-8) var(--spacing-16);
   border-top: 1px solid var(--color-border-default);
 }
@@ -267,7 +268,7 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin: 0 -0.75rem;
+  margin: -0.75rem;
   cursor: pointer;
 }
 
@@ -279,8 +280,9 @@
   accent-color: var(--color-action-primary);
 }
 
-.off .fixText,
-.off .fixState > :not(button) {
+.off .fixTitle,
+.off .fixState > :not(button),
+.off .change {
   opacity: 0.55;
 }
 
@@ -303,7 +305,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--spacing-12);
   padding-top: var(--spacing-12);
   border-top: 1px solid var(--color-border-default);
@@ -395,14 +396,6 @@
     padding: var(--spacing-16);
   }
 
-  .rows .fix {
-    flex-wrap: wrap;
-  }
-
-  .rows .fixText {
-    flex: 1 1 12rem;
-  }
-
   .actions > button,
   .group .nextHead > button {
     width: 100%;
@@ -433,14 +426,6 @@
   .agent > button {
     width: 100%;
   }
-
-  .fixState {
-    width: 100%;
-  }
-
-  .fixState > button {
-    margin-left: auto;
-  }
 }
 
 .works {
@@ -455,7 +440,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--spacing-16);
   padding: var(--spacing-16);
   border-radius: var(--radius-card);
@@ -487,9 +471,48 @@
 /* 44 px targets on touch screens (ADR 0014) */
 @media (--touch) {
   .fixTitle,
-  .testLink {
+  .testLink,
+  .noCopy a,
+  .change summary {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
   }
+}
+
+.noCopy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+.request > code {
+  color: var(--color-text-secondary);
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.change {
+  max-width: 100%;
+}
+
+.change[open] {
+  width: 100%;
+}
+
+.change summary {
+  width: fit-content;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.change[open] summary {
+  margin-bottom: var(--spacing-8);
 }
