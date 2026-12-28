@@ -25,7 +25,8 @@
 
 .facts dd {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--spacing-4);
   margin: 0;
   overflow-wrap: anywhere;

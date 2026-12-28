@@ -109,7 +109,7 @@
   list-style: none;
 }
 
-.rows li {
+.rows > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -117,13 +117,13 @@
   padding: var(--spacing-16) 1.25rem;
 }
 
-.rows li + li {
+.rows > li + li {
   border-top: 1px solid var(--color-border-default);
 }
 
 .rowText {
   display: flex;
-  flex: 1 1 14rem;
+  flex: 1 1 7rem;
   align-items: center;
   gap: var(--spacing-8);
 }
@@ -135,4 +135,23 @@
 
 .setup[data-bare] > summary {
   display: none;
+}
+
+.inside {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  min-width: 0;
+  padding-bottom: var(--spacing-8);
+}
+
+@media (--mobile-only) {
+  .rowText {
+    flex-basis: 100%;
+  }
+
+  .rowText ~ a {
+    margin-left: auto;
+  }
 }

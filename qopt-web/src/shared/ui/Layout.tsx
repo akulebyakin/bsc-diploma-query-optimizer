@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cx } from '@/shared/lib/cx';
 import { InfoTip } from './InfoTip';
@@ -21,8 +21,12 @@ interface PageHeaderProps {
   meta?: ReactNode;
 }
 
+/** PROTOTYPE: a page shown inside a row of another page has no title of its own, only its action. */
+export const Embedded = createContext(false);
+
 /** Breadcrumbs, the one h1 of the page and the main action on the right (5.1). */
 export function PageHeader({ title, subtitle, info, breadcrumbs, actions, meta }: PageHeaderProps) {
+  if (useContext(Embedded)) return actions ? <div className={styles.actions}>{actions}</div> : null;
   return (
     <header className={styles.header}>
       <div className={styles.headerText}>

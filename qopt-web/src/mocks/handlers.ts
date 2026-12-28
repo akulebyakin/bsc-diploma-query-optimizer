@@ -1355,7 +1355,10 @@ export const handlers = [
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const mock = localStorage.getItem('mockup.repo'); // prototype
-    return HttpResponse.json({ ...(db.repositories[Number(params.projectId)] ?? NOT_CONNECTED), ...(mock ? JSON.parse(mock) : {}) });
+    return HttpResponse.json({
+      ...(db.repositories[Number(params.projectId)] ?? NOT_CONNECTED),
+      ...(mock ? JSON.parse(mock) : {}),
+    });
   }),
   http.put(api('/projects/:projectId/repository'), async ({ params, request }) => {
     await latency();

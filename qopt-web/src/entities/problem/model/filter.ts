@@ -34,7 +34,11 @@ export function filtersFromParams(params: URLSearchParams): ProblemFilters {
   return {
     endpoint: params.get('endpoint') ?? '',
     type: pick<ProblemType | 'ALL'>(params.get('type'), ['ALL', ...problemTypeValues], 'ALL'),
-    status: pick(params.get('status'), ['OPEN', 'IN_PLAN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const, 'OPEN'),
+    status: pick(
+      params.get('status'),
+      ['OPEN', 'IN_PLAN', 'NOT_DETECTED', 'WONT_FIX', 'ALL'] as const,
+      'OPEN',
+    ),
     period: pick(params.get('period'), ['24h', '7d', '30d'] as const, '24h'),
     q: params.get('q') ?? '',
     sort: pick(params.get('sort'), ['share', 'calls'] as const, 'share'),

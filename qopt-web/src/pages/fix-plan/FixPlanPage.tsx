@@ -7,6 +7,7 @@ import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Banner, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
 import { fixCount, planSteps } from './model';
+import { ReportButton } from './ReportButton';
 import { PlanCards } from './PlanCards';
 import styles from './FixPlanPage.module.css';
 
@@ -29,7 +30,7 @@ export function FixPlanPage() {
     <>
       <PageHeader
         title="Fix plan"
-        actions={<ButtonLink to={paths.verifications(projectId)}>All tests</ButtonLink>}
+        actions={<ReportButton projectId={projectId} />}
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
       {works ? (

@@ -33,7 +33,9 @@ export function FixPath({
         const skipped = noTest === true && i === 1;
         const body = (
           <>
-            <span className={styles.dot}>{skipped ? <Icon name="minus" /> : done ? <Icon name="check" /> : step}</span>
+            <span className={styles.dot}>
+              {skipped ? <Icon name="minus" /> : done ? <Icon name="check" /> : step}
+            </span>
             <span className={styles.name}>{skipped ? 'No test' : name}</span>
             {counts?.[i] ? <b className={styles.count}>{counts[i]}</b> : null}
           </>
