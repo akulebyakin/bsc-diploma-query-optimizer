@@ -2644,6 +2644,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: score today's session after Andrei describes its course.
 - Open questions: none.
 
+## 2026-12-28 - UX research role (tester guide: pull request from the site)
+- Done: optional task 8 in the tester guide: a pull request from the Fix plan on the site (project `petclinic-live`).
+- Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-6-pull-request.png`.
+- Next: redo the Fix plan screenshots after its redesign.
+- Open questions: none.
+
 ## 2026-12-28 - coding role (code in code blocks)
 - Done: SQL, plans and fixes that stood as plain monospace text are in a block with "Copy": problem card, Plans tab,
   Live, Versions, Problem types, Fix plan (principle 4 of the UX specification). Endpoints, file names and places in
