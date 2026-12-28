@@ -84,7 +84,8 @@ one request without tools and shows whether the model answered.
   empty, from the client secret of qopt-api (`QOPT_API_CLIENT_SECRET`), which production already has. The API never
   returns a key; it shows the last four characters of a key saved in the web interface. The read-only database role
   `app_read` cannot select the key columns. Changing the secret makes stored keys unreadable: the page says so and
-  the key has to be entered again. Timeouts and output limits stay those of the environment.
+  the key has to be entered again. The GitHub connection needs one of the two secrets as well (ADR 0102): without them
+  its page says "Pull requests are not set up on this server". Timeouts and output limits stay those of the environment.
 - **Who can call what:** "Test connection" lets an administrator make qopt-api call any address they type. That is
   accepted because only the platform administrator has the role.
 

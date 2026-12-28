@@ -14,6 +14,7 @@ import {
 import { useCurrentUser } from '@/entities/session';
 import { isApiError, type ProjectRepository } from '@/shared/api';
 import { C, ERR, PR, S, V } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import {
   Banner,
@@ -83,14 +84,16 @@ export function RepositoryPage() {
           ) : null
         ) : data.repository ? (
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
+        ) : !data.canBeConnected ? (
+          <Banner tone="info" action={<ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>}>
+            {PR.NO_SECRET}
+          </Banner>
         ) : !canManage ? (
           <Card title={TITLE}>
             <p>{PR.ASK_OWNER}</p>
           </Card>
-        ) : data.canBeConnected ? (
-          <Connect projectId={projectId} appRegistered={data.appRegistered} />
         ) : (
-          <Banner tone="info">{PR.NO_SECRET}</Banner>
+          <Connect projectId={projectId} appRegistered={data.appRegistered} />
         )}
       </div>
     </>

@@ -173,10 +173,14 @@ describe('RepositoryPage (SCR-20, ADR 0092, ADR 0102)', () => {
     await waitFor(() => expect(screen.queryByLabelText('Token')).not.toBeInTheDocument());
   });
 
-  it('says what the platform is missing', async () => {
+  it('names the other ways when the server has no secret', async () => {
     noApp();
     Object.assign(db.repositories[1]!, { canBeConnected: false });
     renderApp(PATH, { as: ADMIN });
     expect(await screen.findByText(PR.NO_SECRET)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Fix plan' })).toHaveAttribute(
+      'href',
+      '/projects/1/fix-plan',
+    );
   });
 });
