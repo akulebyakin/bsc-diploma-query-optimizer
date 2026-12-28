@@ -354,3 +354,8 @@
 .notTested li > :last-child {
   flex: none;
 }
+
+.group h2 {
+  margin-bottom: var(--spacing-8);
+  font: var(--type-title);
+}

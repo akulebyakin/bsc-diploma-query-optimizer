@@ -2742,3 +2742,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api` (`fixplan`, `problem`), `qopt-web`, `docs/api`, `docs/database`, `docs/ux/ux-specification.md` (D28).
 - Next: settings on one page, the remaining pages of the new design, new Figma frames and SC3 diagram.
 - Open questions: none.
+
+## 2026-12-28 - UX and coding role (settings and account on one page)
+- Done: project settings are one page with four rows that show their state; GitHub has a path of three steps; profile and
+  display settings are one Account page; Projects, Live and Versions show what to do next; texts behind "i". ADR 0109.
+- Files: `qopt-web` (`pages/settings`, `live`, `versions`, `problem-types`, `profile`, `projects-list`), `docs/ux` (D29).
+- Next: new Figma frames, SC3 diagram, visual snapshots.
+- Open questions: none.

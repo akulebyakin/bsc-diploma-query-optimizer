@@ -1,22 +1,8 @@
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 21.25rem;
-  gap: var(--spacing-16);
-  align-items: start;
-}
-
-.steps,
-.side {
+.steps {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
   min-width: 0;
-}
-
-.waiting {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
 }
 
 .dangerText {
@@ -36,51 +22,89 @@
   min-height: 1.5rem;
 }
 
-/* Two columns only when the content area is wide enough (container "content" is <main>, ADR 0014). */
-@container content (width < 52rem) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (--touch) {
   .segment {
     min-height: var(--size-target-min);
   }
 }
 
-.statusRow {
+.rowText h2 {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.setup {
+  padding: 0 var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+.setup[open]:not([data-bare]) {
+  padding-bottom: var(--spacing-12);
+}
+
+.setup > summary {
+  padding-block: var(--spacing-12);
+  font: var(--type-body-strong);
+  cursor: pointer;
+}
+
+.setup > :not(summary) {
+  margin-top: var(--spacing-12);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.rows > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--spacing-12) var(--spacing-16);
+  padding: var(--spacing-16) 1.25rem;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.rowText {
+  display: flex;
+  flex: 1 1 7rem;
+  align-items: center;
   gap: var(--spacing-8);
 }
 
-.statusBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-4);
+.setup[data-bare] {
+  padding: 0;
+  border: 0;
 }
 
-.statusBadge > span:first-child {
-  font: var(--type-body-strong);
-  color: var(--color-text-primary);
+.setup[data-bare] > summary {
+  display: none;
 }
 
-.contact {
+.inside {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 100%;
+  flex-direction: column;
   gap: var(--spacing-16);
-  margin: 0;
+  min-width: 0;
+  padding-bottom: var(--spacing-8);
 }
 
-.contact dt {
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
-}
+@media (--mobile-only) {
+  .rowText {
+    flex-basis: 100%;
+  }
 
-.contact dd {
-  margin: 0;
-  font: var(--type-body-strong);
+  .rowText ~ a {
+    margin-left: auto;
+  }
 }

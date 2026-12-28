@@ -23,15 +23,14 @@ export function DropZone({ maxBytes, onFile }: { maxBytes: number; onFile: (file
       }}
     >
       <Icon name="upload" size={28} className={styles.dropIcon} />
-      <h2 className={styles.lead}>Drop a database copy here</h2>
-      <ChooseFile onFile={onFile}>Choose file</ChooseFile>
-      <div className={styles.limit}>
-        pg_dump file, up to {formatFileSize(maxBytes)}
+      <div className={styles.leadRow}>
+        <h2 className={styles.lead}>Drop a database copy here</h2>
         <InfoTip align="end">
-          Made with pg_dump -Fc, PostgreSQL 9.2 to 18. Only this project uses the copy. You can delete it at
-          any time.
+          A file up to {formatFileSize(maxBytes)}, made with pg_dump -Fc, PostgreSQL 9.2 to 18. Only this
+          project uses the copy. You can delete it at any time.
         </InfoTip>
       </div>
+      <ChooseFile onFile={onFile}>Choose file</ChooseFile>
     </div>
   );
 }

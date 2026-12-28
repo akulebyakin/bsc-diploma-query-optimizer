@@ -3,10 +3,20 @@ import { Link, useNavigate } from 'react-router';
 import { ConnectionBadge, useProjects } from '@/entities/project';
 import { RegisterProjectDialog } from '@/features/register-project';
 import { E } from '@/shared/config/messages';
+import type { ProjectSummary } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { formatAgo, formatCount, formatDate } from '@/shared/lib/format';
+import { formatCount } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { Button, EmptyState, InlineError, PageHeader, SkeletonRows, Table, tableStyles } from '@/shared/ui';
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  InlineError,
+  PageHeader,
+  SkeletonRows,
+  Table,
+  tableStyles,
+} from '@/shared/ui';
 
 /** SCR-02 Projects: connected applications and "Register project" (SC1.2, ADR 0073). */
 export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode }) {
@@ -33,19 +43,15 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
       ) : projects.data.length === 0 ? (
         <EmptyState message={E.E01} action={registerButton} />
       ) : (
-        <Table caption="Projects">
+        <Table caption="Projects" stack>
           <thead>
             <tr>
               <th scope="col">Name</th>
-              <th scope="col">Connection</th>
-              <th scope="col">Last data</th>
-              <th scope="col" className={tableStyles.num}>
-                Queries in the last 24 hours
-              </th>
+              <th scope="col">Application</th>
               <th scope="col" className={tableStyles.num}>
                 Open problems
               </th>
-              <th scope="col">Registered</th>
+              <th scope="col">Next</th>
             </tr>
           </thead>
           <tbody>
@@ -67,10 +73,12 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
                 <td>
                   <ConnectionBadge state={p.connection} />
                 </td>
-                <td>{p.lastDataAt ? formatAgo(p.lastDataAt) : '-'}</td>
-                <td className={tableStyles.num}>{formatCount(p.queriesLast24h)}</td>
-                <td className={tableStyles.num}>{formatCount(p.openProblems)}</td>
-                <td>{formatDate(p.registeredAt)}</td>
+                <td className={tableStyles.num} data-label="Open problems">
+                  {formatCount(p.openProblems)}
+                </td>
+                <td data-label="Next" onClick={(e) => e.stopPropagation()}>
+                  <Next project={p} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -78,5 +86,18 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
       )}
       <RegisterProjectDialog open={registering} onClose={() => setRegistering(false)} />
     </>
+  );
+}
+
+/** The one thing to do next in this project. */
+function Next({ project: p }: { project: ProjectSummary }) {
+  if (p.connection === 'WAITING')
+    return <ButtonLink to={paths.connection(p.id)}>Connect the application</ButtonLink>;
+  if (p.connection !== 'LIVE' && p.connection !== 'IDLE')
+    return <ButtonLink to={paths.connection(p.id)}>Check the connection</ButtonLink>;
+  return p.openProblems ? (
+    <ButtonLink to={paths.problems(p.id)}>Choose fixes</ButtonLink>
+  ) : (
+    <ButtonLink to={paths.live(p.id)}>Open Live</ButtonLink>
   );
 }

@@ -6,20 +6,17 @@ import { ChooseFile, DropZone, MakeFile, ServerFolder, UploadCard, useUpload } f
 import type { SnapshotList } from '@/shared/api';
 import { E, I, S } from '@/shared/config/messages';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { announce, Banner, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
-import styles from './SnapshotsPage.module.css';
+import { announce, Banner, InlineError, SkeletonRows } from '@/shared/ui';
+import styles from './Snapshots.module.css';
 import { SnapshotsTable } from './SnapshotsTable';
 
-/** SCR-12 Project settings > Database copies: upload a pg_dump file, or add one from the server folder (ADR 0078). */
-export function SnapshotsPage() {
+/** Database copies (SCR-12): upload a pg_dump file, or add one from the server folder (ADR 0078). */
+export function Snapshots() {
   const projectId = useProjectId();
   const snapshots = useSnapshots(projectId);
   const skeleton = useDelayedFlag(snapshots.isPending);
   return (
     <>
-      <PageHeader title="Project settings" />
-      <SettingsTabs projectId={projectId} />
       {snapshots.isError ? (
         <InlineError
           noun="database copies"

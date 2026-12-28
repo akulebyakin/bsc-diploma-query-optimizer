@@ -176,7 +176,17 @@ export function VersionsPage() {
             </>
           ) : (
             <>
-              <WorkTable rows={view.rows} pair={view.pair} />
+              {[
+                { title: 'Look at these first', rows: view.rows.filter(needsLook) },
+                { title: 'Nothing to do', rows: view.rows.filter((r) => !needsLook(r)) },
+              ].map((g) =>
+                g.rows.length ? (
+                  <section key={g.title} className={styles.group}>
+                    <h2>{`${g.title}: ${g.rows.length}`}</h2>
+                    <WorkTable rows={g.rows} pair={view.pair} />
+                  </section>
+                ) : null,
+              )}
               <Legend rows={view.rows} />
             </>
           )}
@@ -186,6 +196,8 @@ export function VersionsPage() {
     </>
   );
 }
+
+const needsLook = ({ outcome }: Row) => outcome.tone === 'danger' || outcome.tone === 'warning';
 
 const EVIDENCE = {
   VERIFIED_IN_A_TEST: { label: 'Verified in a test', tone: 'success', icon: 'check' },

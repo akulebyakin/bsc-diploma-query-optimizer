@@ -90,7 +90,7 @@ export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {
     id: 'account',
     target: 'account',
     title: 'Your account',
-    text: 'Profile, theme, display settings and sign out. You can take this tour again from here.',
+    text: 'Your account, theme and sign out. You can take this tour again from here.',
   });
   return steps;
 }

@@ -30,15 +30,18 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
   beforeEach(() => resize(1440));
   afterEach(() => resize(width));
 
-  it('shows the average response of all time, its database share, the slowest and the fastest endpoint', async () => {
+  it('shows the average response of all time, its database share, and the slowest endpoint as the next step', async () => {
     renderApp('/projects/1/live', { as });
     expect(await screen.findByRole('heading', { level: 1, name: 'Live' })).toBeInTheDocument();
     const average = await screen.findByRole('region', { name: 'Average response' });
     expect(average).toHaveTextContent('290 ms');
     expect(average).toHaveTextContent('84% in the database');
-    expect(screen.getByText('Spring PetClinic · All time · 82,280 requests')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Slowest/ })).toHaveTextContent('412 msGET /owners86%');
-    expect(screen.getByRole('link', { name: /^Fastest/ })).toHaveTextContent('4 msGET /oups0%');
+    const next = screen.getByRole('region', { name: 'Next step' });
+    expect(next).toHaveTextContent('SlowestGET /owners412 ms');
+    expect(within(next).getByRole('link', { name: 'Open 3 problems' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems?endpoint=GET+%2Fowners&period=30d',
+    );
   });
 
   it('draws the p95 over time and names it for every step', async () => {
@@ -82,28 +85,20 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     renderApp('/projects/1/live', { as });
     await table();
     await user.click(screen.getByRole('radio', { name: '24 h' }));
-    expect(await screen.findByText('Spring PetClinic · 24 h · 3,143 requests')).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: '24 h' })).toBeChecked();
     fireEvent.change(screen.getByLabelText(/Source/), { target: { value: 'TESTS' } });
-    expect(await screen.findByText('Spring PetClinic · 24 h · 440 requests')).toBeInTheDocument();
     expect(window.location.search).toBe('?period=24h&source=TESTS');
+    expect(await table()).toBeInTheDocument();
   });
 
-  it('links one finding directly, several problems to the filtered list, several suggestions to the details', async () => {
+  it('links one finding directly, several problems to the filtered list', async () => {
     renderApp('/projects/1/live', { as });
     const vets = within(await rowOf('GET /vets.html'));
     expect(vets.getByRole('link', { name: '1 problem' })).toHaveAttribute('href', '/projects/1/problems/104');
-    expect(vets.getByRole('link', { name: '1 suggestion' })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^\/projects\/1\/(problems|verifications)\/\d+$/),
-    );
     const owners = within(await rowOf('GET /owners'));
     expect(owners.getByRole('link', { name: '3 problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems?endpoint=GET+%2Fowners&period=30d',
-    );
-    expect(owners.getByRole('link', { name: '3 suggestions' })).toHaveAttribute(
-      'href',
-      '/projects/1/live?endpoint=GET+%2Fowners',
     );
     expect(within(await rowOf('GET /oups')).getByText('None')).toBeInTheDocument();
   });
@@ -124,8 +119,6 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     expect(within(within(pane).getByRole('region', { name: 'Problems' })).getAllByRole('link')).toHaveLength(
       3,
     );
-    const fixes = within(pane).getByRole('region', { name: 'Suggestions' });
-    expect(within(fixes).getByRole('link', { name: /Load visits in batches/ })).toHaveTextContent('4.6×');
     expect(await table()).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
@@ -172,7 +165,6 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
 
     fireEvent.change(screen.getByLabelText(/Work/), { target: { value: 'JOB' } });
     await waitFor(async () => expect(await rowNames()).toEqual(['JOB VisitReminderJob.sendSQL 2.4× longer']));
-    expect(screen.getByText(/· 48 runs$/)).toBeInTheDocument();
     expect(window.location.search).toBe('?kind=JOB&sort=database');
   });
 

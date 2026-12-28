@@ -5,13 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { C, E, ERR } from '@/shared/config/messages';
-import { formatCount } from '@/shared/lib/format';
 import { renderApp } from '@/test/render';
 
 const projectsUrl = '*/api/v1/projects';
 
 describe('ProjectsList (SCR-02, SC1.2)', () => {
-  it('lists the projects with their queries and open problems', async () => {
+  it('lists the projects with their open problems and the next thing to do', async () => {
     renderApp('/projects', { as: 'developer@example.org' });
     const table = await screen.findByRole('table', { name: 'Projects' });
     const rows = within(table).getAllByRole('row').slice(1);
@@ -21,8 +20,12 @@ describe('ProjectsList (SCR-02, SC1.2)', () => {
         'href',
         `/projects/${p.id}/problems`,
       );
-      expect(rows[i]).toHaveTextContent(formatCount(p.queriesLast24h));
     });
+    const next = (name: string) =>
+      within(within(table).getByRole('link', { name }).closest('tr')!).getAllByRole('link')[1];
+    expect(next('Spring PetClinic')).toHaveTextContent('Choose fixes');
+    expect(next('Visits Service')).toHaveTextContent('Check the connection');
+    expect(next('Billing API')).toHaveTextContent('Connect the application');
   });
 
   it('opens the problems of a project when its row is clicked', async () => {
@@ -41,8 +44,9 @@ describe('ProjectsList (SCR-02, SC1.2)', () => {
     const table = await screen.findByRole('table', { name: 'Projects' });
     expect(
       within(table)
-        .getAllByRole('link')
-        .map((a) => a.textContent),
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('link')[0]!.textContent),
     ).toEqual(['Spring PetClinic', 'Billing API']);
   });
 

@@ -334,7 +334,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-01 | Sign in | - | Guest | SC1.1 | US7.2, NFR5 | yes |
 | SCR-02 | Projects | Project switcher > All projects | All | SC1.2 | US7.1 | - |
 | SCR-03 | Register project (dialog, two states: form, access key) | SCR-02 | Administrator | SC1.3, SC1.4 | US7.1 | yes |
-| SCR-04 | Project settings > Connection | Project settings | All; new key: Administrator | SC1.5-SC1.7 | US1.1, US1.4 | yes |
+| SCR-04 | Project settings, row "Application" (ADR 0109) | Project settings | All; new key: Administrator | SC1.5-SC1.7 | US1.1, US1.4 | yes |
 | SCR-05 | Problems | Problems | Signed in | SC2.1 | US5.1, US2.4 | yes |
 | SCR-06 | Problem details | Problems | Signed in | SC2.2 | US1.2, US2.1, US2.2, US3.1, US3.2 | yes |
 | SCR-07 | Verify suggestion | Problems | Developer, Tech lead, DBA | SC2.3 | US4.1 | yes |
@@ -342,15 +342,15 @@ all states; the others are drawn in their filled and empty states.
 | SCR-09 | Test result | Problems; "Details" on SCR-06 and SCR-19 | Signed in; add to the plan: Developer, Tech lead, DBA; reject: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
 | SCR-10 | Suggestions: removed (D28), the address leads to SCR-05 | - | - | - | - | - |
 | SCR-11 | Verifications: removed (D28), the address leads to SCR-19 | - | - | - | - | - |
-| SCR-12 | Project settings > Database copies | Project settings | All; add and delete: DBA, Administrator | SC2-E1 | ADR 0005 | - |
+| SCR-12 | Project settings, row "Database copy" (ADR 0109) | Project settings | All; add and delete: DBA, Administrator | SC2-E1 | ADR 0005 | - |
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
 | SCR-15 | Live: response times per endpoint | Connection state in the project switcher; pill on Problems | Signed in | - | US6.1, ADR 0076 | - |
-| SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
-| SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
+| SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account (`/profile`), card "Display" | Signed in | - | NFR7 (D23) | - |
+| SCR-17 | Project settings, row "Members" (ADR 0109) | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 | SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
 | SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA | - | US5.5, ADR 0091, ADR 0107 | - |
-| SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092, ADR 0102 | - |
+| SCR-20 | Project settings, row "GitHub" (ADR 0109) | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092, ADR 0102 | - |
 | SCR-21 | Versions: two versions of the application compared | Versions | Signed in | - | ADR 0090 | - |
 
 Common to every signed-in screen: the main navigation (sidebar of 200 px on desktop, side rail on
@@ -424,12 +424,12 @@ qopt.app-packages=org.springframework.samples.petclinic
 
 | Block | Content | Result of interaction |
 |---|---|---|
-| Steps 1-3 (numbered) | 1 Add the dependency (Maven and Gradle tabs, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
-| Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (polling the connection state); "Open problems" appears on success |
-| Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
-| Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
+| Steps 1-3 (numbered) | 1 Add the dependency (Maven, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
+| Next step | Waiting: "Your turn", "Do the 3 steps below in Spring PetClinic" and "Waiting 0:42"; after 60 s: I-04; then "Spring PetClinic is connected" with S-03 and "Open problems"; stopped: "Start … and open any page"; old key: "Put the new access key in …" with the number of refused requests | Checked every 5 seconds (polling the connection state) |
+| Access key (closed row) | Last 4 characters; owner: "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
+| "i" of the row | "Sends its queries, so problems can be found. Values inside them, such as e-mail addresses, are replaced by ? first." | - |
 
-**Figma frames**
+**Figma frames** (before D29)
 
 ![SCR-04 Project settings > Connection, waiting for the first queries](figma/screens/SCR-04%20Connection%20-%20Waiting%20%28Developer%29.png)
 
@@ -652,17 +652,17 @@ Dialog **Reject:** "Reject this problem?"; field "Reason" (required, 10-500 char
 ### 5.10 Other screens (short)
 | Screen | Content | Empty |
 |---|---|---|
-| SCR-02 Projects | Name, Queries in the last 24 hours, Open problems, Registered; row → SCR-05 | E-01 |
+| SCR-02 Projects | Name, Application (state), Open problems, Next: "Connect the application", "Check the connection", "Choose fixes" or "Open Live"; row → SCR-05 | E-01 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
 | SCR-12 Database copies (ADR 0078, [mockup](mockups/database-copies/README.md)) | File, PostgreSQL, Size, Added; DBA and Administrator: "Choose file" or a drop (progress, "Upload interrupted." and continue, "Cancel"), "Add" for a file of the server folder, whose path is shown, the `pg_dump` command, "Delete" (asks once, in the row); V-12, V-16, ERR-14, ERR-15, ERR-20 to ERR-22, S-08, S-09; neither upload nor folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
-| SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); with background work also Work (Requests, Activities, Jobs, Listeners, Async, Other) and the share of named queries (ADR 0086); tiles Average response with its database share and p95 (dashed line) over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, total SQL time, marks "New" and "SQL 2.4× longer", links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place, with the queries of a typical and of the slowest run on a time axis and their average (ADR 0101, mockup: [`run-queries`](mockups/run-queries/README.md)). Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
+| SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); with background work also Work (Requests, Activities, Jobs, Listeners, Async, Other) and the share of named queries (ADR 0086); tiles Average response with its database share and p95 (dashed line) over time, Requests per second; the slowest endpoint is the next step ("Open N problems") (D29); endpoints with requests, average as a database and application bar, p95, total SQL time, marks "New" and "SQL 2.4× longer", links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place, with the queries of a typical and of the slowest run on a time axis and their average (ADR 0101, mockup: [`run-queries`](mockups/run-queries/README.md)). Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
-| SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
+| SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, typical fix; behind "i": found when, how the fix is checked, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-19 Fix plan (first [mockup](mockups/fix-plan/README.md), before D28) | The path with the number of fixes per step; a card per step: "Test", "Change the code" (Pull request, Claude Code, By hand) for the ticked fixes, the pull request with its checks, "Merged, waiting for the new version", "Check live" with the page to open and how many requests came. "Check live" asks "Is the new code running with this fix?"; "Not in the code yet" takes it back; "Remove from plan" has "Undo". A fix that works live moves to the tab "Fixed" | E-10 |
-| SCR-20 GitHub | Not connected: "Connect GitHub", then Repository from the list (V-19, V-24), "Connect" (S-10), "Add repositories"; without a GitHub App of the platform: token form (V-18 to V-21). Connected: repository, base branch, "Disconnect" (C-07). Workflow: Runner "GitHub" or "Own runner" with Labels (V-22), "Create pull request", then "Add secret" and "Merge pull request"; later "Change runner" | - |
-| SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
+| SCR-20 GitHub (path: Choose the repository, Merge the setup pull request, Ready) | Not connected: "Connect GitHub", then Repository from the list (V-19, V-24), "Connect" (S-10), "Add repositories"; without a GitHub App of the platform: token form (V-18 to V-21). Connected: repository, base branch, "Disconnect" (C-07). Workflow: Runner "GitHub" or "Own runner" with Labels (V-22), "Create pull request", then "1. Add Claude key" and "2. Merge pull request"; later "Change runner" | - |
+| SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, in two groups, "Look at these first" and "Nothing to do": queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
@@ -1191,6 +1191,7 @@ Problems found and changes made:
 | D26 | A selected problem fills the window beside a short list; the headline says in words what happens; one number per problem; SQL and totals closed; the assistant opens with "Ask AI" (owner's choice of two mockups, 25 Dec 2026; ADR 0081) | The owner could not read the 368 px pane: "446 calls", "100% of time" and "48 max" had no meaning on their own | Separate page per problem: no list beside it |
 | D27 | Everything above the problems in one row; Endpoint, Type and Period behind "Filters" beside the search (owner's request, 28 Dec 2026; ADR 0100) | Title, status and filters took three rows before the data, and "Filters" stood alone in the far corner | Filters always visible in a row of their own |
 | D28 | One path: a problem has fixes, a fix has tests, the plan holds the chosen fixes; one pair "Add to plan" and "Reject" under the fix; tabs To do, In plan, Fixed, Rejected; Suggestions and Verifications left the menu (owner's request after two usability sessions, 28 Dec 2026; ADR 0107) | Testers did not know what to press next: a fix was tested, accepted, planned and checked on five pages | Keep Accept as a step of the tech lead (a second yes to the same question) |
+| D29 | Project settings as one page with four rows that show their state and open in place; one Account page; the next thing to do on Projects, Live and Versions (owner's request, 28 Dec 2026; ADR 0109) | Settings did not say what was missing; six pages for what two can hold | Tabs with states |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |

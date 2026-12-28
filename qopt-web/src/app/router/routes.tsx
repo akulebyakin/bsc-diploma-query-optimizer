@@ -99,23 +99,16 @@ export const routes: RouteObject[] = [
             path: 'verifications/:verificationId',
             lazy: () => import('@/pages/verification').then((m) => ({ Component: m.VerificationPage })),
           },
-          { path: 'settings', element: <Navigate to="connection" replace /> },
-          {
-            path: 'settings/connection',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.ConnectionPage })),
-          },
-          {
-            path: 'settings/database-copies',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SnapshotsPage })),
-          },
-          {
-            path: 'settings/members',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.MembersPage })),
-          },
-          {
-            path: 'settings/repository',
-            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.RepositoryPage })),
-          },
+          ...[
+            'settings',
+            'settings/connection',
+            'settings/database-copies',
+            'settings/members',
+            'settings/repository',
+          ].map((path) => ({
+            path,
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+          })),
         ],
       },
       {
@@ -128,7 +121,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: 'settings/display',
-        lazy: () => import('@/pages/display-settings').then((m) => ({ Component: m.DisplaySettingsPage })),
+        element: <Navigate to="/profile" replace />,
       },
       {
         path: 'admin',

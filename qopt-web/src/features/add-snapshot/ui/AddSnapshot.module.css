@@ -265,3 +265,15 @@
   font: var(--type-code);
   overflow-wrap: anywhere;
 }
+
+.leadRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.folder > summary {
+  padding-block: var(--spacing-12);
+  font-weight: 600;
+  cursor: pointer;
+}

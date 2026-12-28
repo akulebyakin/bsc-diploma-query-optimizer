@@ -7,7 +7,7 @@ describe('ProfilePage (ADR 0056)', () => {
   it('shows the own name, e-mail and roles in clear', async () => {
     renderApp('/profile', { as: 'tech.lead@example.org' });
     expect(await screen.findByLabelText('Full name')).toHaveValue('Alex Petrov');
-    const account = screen.getByRole('region', { name: 'Account' });
+    const account = screen.getByRole('region', { name: 'Sign-in' });
     expect(within(account).getByText('tech.lead@example.org')).toBeInTheDocument();
     expect(within(account).getByText(/Tech lead/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save name' })).toBeDisabled();
@@ -35,11 +35,18 @@ describe('ProfilePage (ADR 0056)', () => {
     expect(await screen.findByText('Enter your full name.')).toBeInTheDocument();
   });
 
+  it('holds the display settings; their old address leads here', async () => {
+    renderApp('/settings/display', { as: 'dba@example.org' });
+    const display = await screen.findByRole('region', { name: 'Display' });
+    expect(within(display).getByRole('slider', { name: 'Text size' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/profile');
+  });
+
   it('is reached from the account menu', async () => {
     const user = userEvent.setup();
     renderApp('/projects', { as: 'dba@example.org' });
     await user.click(await screen.findByRole('button', { name: /Account menu/ }));
-    expect(screen.getAllByRole('link', { name: 'Profile' })[0]).toHaveAttribute('href', '/profile');
+    expect(screen.getAllByRole('link', { name: 'Account' })[0]).toHaveAttribute('href', '/profile');
   });
 
   it('creates an agent key, shows it once with the Claude Code command, and revokes it (ADR 0063)', async () => {

@@ -10,16 +10,14 @@ import {
   ConfirmDialog,
   EmptyState,
   InlineError,
-  PageHeader,
   SkeletonRows,
   Table,
   tableStyles,
   toast,
 } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
 
-/** SCR-17 Project settings > Members: who may open the project; its owner changes the list (ADR 0073). */
-export function MembersPage() {
+/** Members (SCR-17): who may open the project; its owner changes the list (ADR 0073). */
+export function Members() {
   const projectId = useProjectId();
   const project = useProject(projectId);
   const members = useMembers(projectId);
@@ -36,12 +34,7 @@ export function MembersPage() {
 
   return (
     <>
-      <PageHeader
-        title="Project settings"
-        info="Only members and administrators see this project."
-        actions={addButton}
-      />
-      <SettingsTabs projectId={projectId} />
+      {members.data?.length ? addButton : null}
       {members.isError ? (
         <InlineError noun="members" onRetry={() => void members.refetch()} retrying={members.isFetching} />
       ) : members.isPending ? (

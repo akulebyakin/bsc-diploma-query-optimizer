@@ -29,6 +29,9 @@ describe('Problem types (ADR 0084)', () => {
     ).toEqual([...new Set(catalogue.map((t) => t.group))]);
     const card = screen.getByRole('article', { name: 'Repeated queries (N+1)' });
     expect(card).toHaveTextContent(catalogue[0]!.description);
+    await userEvent
+      .setup()
+      .click(within(card).getByRole('button', { name: 'When it is found and how the fix is checked' }));
     expect(card).toHaveTextContent(catalogue[0]!.foundWhen);
   });
 
