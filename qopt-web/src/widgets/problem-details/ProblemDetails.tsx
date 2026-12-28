@@ -111,7 +111,7 @@ export function ProblemDetails({
           ) : null}
           {split || fixed ? null : fixes}
           <div className={styles.more}>
-            {p.callPath.length > 0 ? <CodePlace problemId={p.id} frames={p.callPath} /> : null}
+            {p.callPath.length > 0 ? <CodePlace problemId={p.id} frames={p.callPath} level={level} /> : null}
             {p.trace ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />
           </div>

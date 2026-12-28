@@ -315,6 +315,8 @@
 
 .placeTitle {
   flex: 1 0 100%;
+  margin: 0;
+  font: 400 0.875rem/1.25rem var(--font-sans);
 }
 
 .place > .path {
