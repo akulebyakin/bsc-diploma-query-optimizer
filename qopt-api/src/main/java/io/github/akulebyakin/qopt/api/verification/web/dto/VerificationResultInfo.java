@@ -27,11 +27,13 @@ public record VerificationResultInfo(
         @Schema(types = {"string", "null"}, deprecated = true) String planBefore,
         @Schema(types = {"string", "null"}, deprecated = true) String planAfter,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<PlanPairInfo> plans,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<QueryChangeInfo> queries,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ConditionsInfo conditions,
         @Schema(ref = "#/components/schemas/NullableRunSaving") RunSavingInfo saving) {
 
     public VerificationResultInfo {
         measurements = List.copyOf(measurements);
         plans = List.copyOf(plans);
+        queries = List.copyOf(queries);
     }
 }

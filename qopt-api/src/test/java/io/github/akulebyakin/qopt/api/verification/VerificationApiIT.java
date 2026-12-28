@@ -515,6 +515,11 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.saving").isEmpty()) // no recorded request times
                 .andExpect(jsonPath("$.planBefore").value("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]"))
                 .andExpect(jsonPath("$.planAfter").value("[{\"Plan\":{\"Node Type\":\"Index Scan\"}}]"))
+                .andExpect(jsonPath("$.queries[0].label").value("child"))
+                .andExpect(jsonPath("$.queries[0].before.runs").value(2.0))
+                .andExpect(jsonPath("$.queries[0].before.ms").value(100.0))
+                .andExpect(jsonPath("$.queries[0].after").isEmpty())
+                .andExpect(jsonPath("$.queries[1].after.ms").value(10.0))
                 .andExpect(jsonPath("$.conditions.warmupRuns").value(3))
                 .andExpect(jsonPath("$.conditions.memoryLimitMb").value(1024))
                 .andExpect(jsonPath("$.conditions.latencyMs").value(0.5))

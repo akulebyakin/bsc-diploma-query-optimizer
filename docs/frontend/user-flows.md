@@ -41,7 +41,7 @@ ADR 0107. Actor: Tech lead; a developer can do everything but "Reject". Tests: `
 |---|---|---|
 | SC3.1 | `/projects/:id/problems`, tabs To do, In plan, Fixed, Rejected | "Start here" names the problem with the best tested fix |
 | SC3.2 | "Details" beside a test: `/projects/:id/verifications/:vid` | Verdict and speedup first, then the next step and the evidence |
-| SC3.3 | Tabs "Numbers", "Plans", "Conditions", "History" (sections on a phone) | Change in place, `?show=` in the URL |
+| SC3.3 | Tabs "Numbers", "What changed", "Conditions", "History" (sections on a phone) | Change in place, `?show=` in the URL |
 | SC3.4 | "Add to plan" or "Reject" | The plan starts a missing test; Reject asks for the reason (10-500, V-23, V-11, S-11) |
 | SC3.5 | `/projects/:id/fix-plan` | Change the code, "Check live" (asks first, can be taken back), then the tab "Fixed" |
 

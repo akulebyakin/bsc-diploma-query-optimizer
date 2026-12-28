@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementRunner;
+import io.github.akulebyakin.qopt.replay.measure.QueryTime;
 import io.github.akulebyakin.qopt.replay.measure.RunRecord;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
 import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
@@ -39,6 +40,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.withinPercentage;
 
 /**
  * End-to-end replay on Docker. A PetClinic-shaped database is generated in a throwaway container and dumped with
@@ -265,6 +267,17 @@ class ReplayIT {
             assertThat(r.evidence().afterPlans()).extracting(Workload.Plan::label).containsExactly("parent", "batch");
             assertThat(r.evidence().afterPlans().get(1).sql()).contains("= any (?)");
             assertThat(r.evidence().beforePlans()).extracting(Workload.Plan::label).containsExactly("parent", "child");
+            // ADR 0108: the same statements per query, and times that add up to nearly the whole run
+            assertThat(r.evidence().beforeQueries()).extracting(QueryTime::label).containsExactly("parent", "child");
+            assertThat(r.evidence().beforeQueries()).extracting(QueryTime::statements)
+                    .containsExactly(1L, (long) before.childStatements());
+            assertThat(r.evidence().afterQueries()).extracting(QueryTime::label).containsExactly("parent", "batch");
+            for (Variant v : Variant.values()) {
+                for (RunRecord run : r.measured(v)) {
+                    assertThat(run.sample().queries().stream().mapToLong(QueryTime::nanos).sum())
+                            .isCloseTo(run.sample().wallNanos(), withinPercentage(5));
+                }
+            }
 
             // the IN (...) form reads the same ids with the same statement counts
             VerificationResult in = new Verifier(snapshot, config, synthesis, VerdictConfig.defaults())

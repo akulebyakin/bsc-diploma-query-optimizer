@@ -265,11 +265,15 @@ public class VerificationService {
                 verdictSetting(facts.evidence(), "neutralUpper", VerificationRules.NEUTRAL_UPPER),
                 value(facts.baselineCv()), verdictSetting(facts.evidence(), "cvLimit", VerificationRules.CV_LIMIT),
                 stats(facts.beforeMedianNs(), facts.beforeP95Ns(),
-                        statementsPerRequest(facts.evidence(), "beforeWorkload", facts.beforeAvgStatements())),
+                        statementsPerRequest(facts.evidence(), "beforeWorkload",
+                                perRequest(facts.beforeAvgStatements(), facts.requestsPerRun()))),
                 stats(facts.afterMedianNs(), facts.afterP95Ns(),
-                        statementsPerRequest(facts.evidence(), "afterWorkload", facts.afterAvgStatements())),
+                        statementsPerRequest(facts.evidence(), "afterWorkload",
+                                perRequest(facts.afterAvgStatements(), facts.requestsPerRun()))),
                 measurements, Plans.first(facts.evidence(), "beforePlans"),
                 Plans.first(facts.evidence(), "afterPlans"), Plans.pairs(facts.evidence()),
+                QueryChanges.of(facts.evidence(), value(facts.beforeMedianNs()) / NANOS_PER_MILLI,
+                        value(facts.afterMedianNs()) / NANOS_PER_MILLI),
                 new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
                         facts.latencyMs().doubleValue(), facts.orderSeed(), facts.synthesisSeed(),
                         facts.imageDigest(), facts.scenarioVersionId(), facts.requestsPerRun(),
@@ -370,13 +374,18 @@ public class VerificationService {
                 m.getStatementCount());
     }
 
+    /** A measured run repeats the request, so its statements are a multiple too. */
+    private static Number perRequest(Number perRun, int requestsPerRun) {
+        return perRun == null ? null : perRun.doubleValue() / requestsPerRun;
+    }
+
     /**
      * Statements one replayed request sends: the statements of one execution of the variant's workload divided by
      * its parameter sets (one parameter set of the replayed, or for an N+1 the parent, statement stands for one
      * request). A measured run repeats the workload, so its own count is a multiple of this (ADR 0035). Falls back to
-     * the average statements per measured run when the evidence lacks these keys.
+     * {@code average} (of the measured runs) when the evidence lacks these keys, as for a batch write.
      */
-    static Number statementsPerRequest(Map<String, Object> evidence, String workloadKey, Number perRun) {
+    static Number statementsPerRequest(Map<String, Object> evidence, String workloadKey, Number average) {
         if (evidence != null && evidence.get(workloadKey) instanceof Map<?, ?> workload
                 && workload.get("statements") instanceof Number statements
                 && evidence.get("statements") instanceof List<?> replayed && !replayed.isEmpty()
@@ -384,7 +393,7 @@ public class VerificationService {
                 && first.get("parameterSets") instanceof Number sets && sets.intValue() > 0) {
             return statements.doubleValue() / sets.intValue();
         }
-        return perRun;
+        return average;
     }
 
     /**

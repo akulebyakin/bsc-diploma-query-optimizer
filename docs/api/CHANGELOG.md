@@ -3,7 +3,7 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
-## 0.21.0 - 2026-12-28
+## 0.23.0 - 2026-12-28
 ### Added
 - `undoCodeChanged` (`DELETE /projects/{projectId}/fix-plan/fixes/{fixId}/code-changed`) and `setApplicationUrl`
   (`PUT /projects/{projectId}/fix-plan/application-url`); schemas `ApplicationUrlRequest`, `MergedPullRequest`;
@@ -14,6 +14,13 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   a fix that works live keeps its result; `markWontFix` takes the problem's fixes out of the plan, and `addPlannedFix`
   answers 422 for a problem with that mark (ADR 0107).
 - `listProblems`: `period` applies to open problems only.
+
+## 0.22.0 - 2026-12-28
+### Added
+- `VerificationResult.queries`: every query of one replayed request before and after the change, with its executions and
+  time (ADR 0108); schemas `QueryChange` and `QueryLoad`. Additive; empty for older results.
+### Fixed
+- `queriesPerRequest` of a batch write counted the statements of a whole measured run.
 
 ## 0.20.0 - 2026-12-28
 ### Added

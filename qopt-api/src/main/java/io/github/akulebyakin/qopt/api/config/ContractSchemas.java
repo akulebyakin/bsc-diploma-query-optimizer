@@ -7,6 +7,7 @@ import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestFailure;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.PullRequest;
 import io.github.akulebyakin.qopt.api.project.service.ConnectionState;
+import io.github.akulebyakin.qopt.api.verification.web.dto.QueryLoadInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
@@ -68,6 +69,7 @@ public class ContractSchemas {
         addIfAbsent(components, "Problem", problem());
         // referenced as "or null" only, which springdoc does not follow
         addIfAbsent(components, "RunSaving", ModelConverters.getInstance(true).read(RunSavingInfo.class).get("RunSaving"));
+        addIfAbsent(components, "QueryLoad", ModelConverters.getInstance(true).read(QueryLoadInfo.class).get("QueryLoad"));
         ModelConverters.getInstance(true).readAll(PullRequest.class)
                 .forEach((name, schema) -> addIfAbsent(components, name, schema));
         addIfAbsent(components, "PullRequestFailure", codes(PullRequestFailure.values()));

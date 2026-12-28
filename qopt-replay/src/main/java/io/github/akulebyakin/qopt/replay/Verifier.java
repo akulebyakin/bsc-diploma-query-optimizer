@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.replay;
 import io.github.akulebyakin.qopt.replay.measure.Measurement;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementRunner;
+import io.github.akulebyakin.qopt.replay.measure.QueryTime;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
 import io.github.akulebyakin.qopt.replay.params.InsertShape;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
@@ -390,7 +391,8 @@ public final class Verifier {
         allNotes.addAll(planNotes);
         Evidence evidence = new Evidence(snapshot.evidence(), measurement, synthesis, m.repetitions(),
                 m.calibrationNanos(), emptyQuery, m.order(), names[0], names[1], change, statements, beforeStats, afterStats,
-                beforePlans, afterPlans, allNotes, started, Instant.now());
+                beforePlans, afterPlans, QueryTime.perExecution(m.runs(), Variant.BEFORE),
+                QueryTime.perExecution(m.runs(), Variant.AFTER), allNotes, started, Instant.now());
         return new VerificationResult(kind, m.runs(), result, evidence);
     }
 

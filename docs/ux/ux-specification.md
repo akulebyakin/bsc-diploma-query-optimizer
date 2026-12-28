@@ -300,7 +300,7 @@ Alternative and error flows:
 |---|---|---|---|---|
 | SC3.1 | Opens a problem of the tab "To do" | Fixes with the result of their tests | SCR-06 | The list says which problem to start with |
 | SC3.2 | Opens "Details" of a test | Verdict first, then numbers and runs | SCR-09 | Persona 2 looks for the verdict and its certainty first |
-| SC3.3 | Opens "Plans", "Conditions" or "Numbers" | Tabs on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
+| SC3.3 | Opens "What changed", "Conditions" or "Numbers" | Tabs on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
 | SC3.4a | "Add to plan" | The fix is in the plan; the same place now leads to it | SCR-06 or SCR-09 | One decision instead of Accept and Add (D28) |
 | SC3.4b | "Reject", required reason, confirm | The problem moves to the tab "Rejected", its fixes leave the plan | dialog | The team sees why it is not fixed |
 
@@ -596,12 +596,12 @@ evidence is one click below them.
 | Answer | Verdict chip "Faster" (icon + text); "4.6x faster", the inverse of the ratio of geometric means; two bars to the medians, 14.2 ms and 3.1 ms, with one dot per run | "i" opens the 95% range, the verdict sentence and how the speedup is measured |
 | Next step, on the left under the answer | The same pair as on SCR-06, see below | - |
 | Numbers | Time of one request: Typical request (median), Slow request (95th percentile); Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
-| Plans | Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
+| What changed | One request before and after (ADR 0108): each replayed query with how often it runs, its time and a bar, and the total. PostgreSQL plans (closed): execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
 | Conditions | Copy, workload (the replayed period), runs, requests per run, seeds, CPU, memory, PostgreSQL version of the copy and of the test, time of an empty query | - |
 | History | "Tested by D. K., 23 Nov 2026, 10:12", newest first | - |
 | Safety note | "Tested on a copy. The production database was not touched." | - |
 
-Numbers, Plans, Conditions and History are tabs; on a phone they are sections that open in place. The open one is in
+Numbers, What changed, Conditions and History are tabs; on a phone they are sections that open in place. The open one is in
 the URL (`?show=plans`).
 
 | Verdict | Large line | Line under it |

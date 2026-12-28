@@ -565,7 +565,8 @@ export interface paths {
          * List problems
          * @description Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
          *     search, sorting and paging are done by the server. `period` applies to open problems: one last detected more
-         *     than 30 days ago is not listed. Fixed and rejected problems are listed whatever their age.
+         *     than 30 days ago is not listed. Fixed and rejected problems, and those with a fix in the plan, are listed
+         *     whatever their age.
          */
         get: operations["listProblems"];
         put?: never;
@@ -3416,6 +3417,24 @@ export interface components {
             /** @description EXPLAIN (FORMAT JSON) after the change; null when not recorded */
             after?: string | null;
         };
+        /** @description One query of a replayed request before and after the change (ADR 0108) */
+        QueryChange: {
+            /** @description Its part in the replay: `statement 1`, ... for an index change; `parent`, `child` and `batch` for an N+1 fix; `insert` and `insert batch` for a batch write */
+            label: string;
+            /** @description The statement with placeholders */
+            sql: string;
+            /** @description Null when the query runs only after the change */
+            before?: components["schemas"]["QueryLoad"] | null;
+            /** @description Null when the query runs only before the change */
+            after?: components["schemas"]["QueryLoad"] | null;
+        };
+        /** @description How often one replayed request sends a query and the time it takes */
+        QueryLoad: {
+            /** @description Mean number of executions per request */
+            runs: number;
+            /** @description Time of all of them in milliseconds, as a share of the median request */
+            ms: number;
+        };
         /** @description Verdict and evidence of a finished verification */
         VerificationResult: {
             /** @description The verification */
@@ -3469,6 +3488,8 @@ export interface components {
             planAfter?: string | null;
             /** @description Every recorded plan before the change with the one at the same position after (ADR 0043); empty when none was recorded. Plans are those of the first parameter set */
             plans: components["schemas"]["PlanPair"][];
+            /** @description Every query of one replayed request before and after the change, in the order they ran (ADR 0108); empty for results stored before 0.22.0. The `ms` of a variant add up to its `medianMs` */
+            queries: components["schemas"]["QueryChange"][];
             /** @description Conditions of the replay, for reproducibility */
             conditions: {
                 /** @description Discarded runs per variant */
@@ -4912,7 +4933,7 @@ export interface operations {
                 type?: components["schemas"]["ProblemType"];
                 /** @description Only problems with this status; ALL turns the filter off */
                 status?: "OPEN" | "NOT_DETECTED" | "WONT_FIX" | "ALL";
-                /** @description Of the open problems, only those detected within this period before the request */
+                /** @description Of the open problems without a fix in the plan, only those detected within this period before the request */
                 period?: components["schemas"]["Period"];
                 /**
                  * @description Case-insensitive substring search in the normalized SQL, the endpoint name, the class name and the method

@@ -2728,6 +2728,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the full check of the PetClinic demo with the new library.
 - Open questions: none.
 
+## 2026-12-28 - backend and frontend role (test result: the whole request)
+- Done: a verification measures the time of each query in its runs; the result page compares one request before and
+  after, query by query with a total, plans closed below (ADR 0108, API 0.22.0). Queries per request of a batch write fixed.
+- Files: `qopt-replay`, `qopt-worker`, `qopt-api`, `qopt-web`, `docs/api`, `docs/ux`, `docs/database/design.md`.
+- Next: none.
+- Open questions: none.
+
 ## 2026-12-28 - UX and coding role (one path from a problem to its fix)
 - Done: a problem has fixes, a fix has tests, the plan holds the chosen fixes; one pair "Add to plan" (green) and "Reject"
   (red) under the fix; tabs To do, In plan, Fixed, Rejected; "Check live" asks first and can be taken back; the address

@@ -32,7 +32,7 @@ export class VerificationPage {
     return this.answer.getByText(text, { exact: true }).first();
   }
 
-  async showEvidence(name: 'Numbers' | 'Plans' | 'Conditions' | 'History'): Promise<void> {
+  async showEvidence(name: 'Numbers' | 'What changed' | 'Conditions' | 'History'): Promise<void> {
     await this.page.getByRole('tab', { name }).click();
   }
 

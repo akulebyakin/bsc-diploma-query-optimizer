@@ -12,9 +12,9 @@ import { formatCount, formatDuration, formatMs, formatQueries, formatShare } fro
 import { Banner, Button, ButtonLink, CodeLine, Icon, InfoTip, Table, tableStyles } from '@/shared/ui';
 import { EvidenceSections } from './EvidenceSections';
 import { runsForVerdict } from './next-step';
-import { PlanComparison } from './PlanComparison';
 import { ResultHero } from './ResultHero';
 import styles from './VerificationResult.module.css';
+import { WholeRequest } from './WholeRequest';
 
 /** One value of the "Numbers" section with what it is compared to. */
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -166,7 +166,7 @@ export function VerificationResultView({
       <EvidenceSections
         sections={[
           { id: 'numbers', title: 'Numbers', content: <Numbers result={r} /> },
-          { id: 'plans', title: 'Plans', content: <PlanComparison pairs={r.plans} /> },
+          { id: 'plans', title: 'What changed', content: <WholeRequest result={r} /> },
           { id: 'conditions', title: 'Conditions', content: <Conditions result={r} /> },
           {
             id: 'history',

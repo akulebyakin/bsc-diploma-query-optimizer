@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.replay.workload;
 
+import io.github.akulebyakin.qopt.replay.measure.ReplayedQuery;
 import io.github.akulebyakin.qopt.replay.measure.RoundTripMeter;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 import io.github.akulebyakin.qopt.replay.params.SynthesizedStatement;
@@ -29,11 +30,13 @@ public final class FocusedWorkload implements Workload {
     public WorkloadStats execute(Connection connection, RoundTripMeter meter) throws SQLException {
         int count = 0;
         long rows = 0;
-        for (SynthesizedStatement st : statements) {
+        for (int i = 0; i < statements.size(); i++) {
+            SynthesizedStatement st = statements.get(i);
+            ReplayedQuery query = new ReplayedQuery(label(i), st.sql());
             try (PreparedStatement ps = connection.prepareStatement(st.sql())) {
                 for (Object[] set : st.parameterSets()) {
                     bindAll(ps, set);
-                    meter.beforeStatement();
+                    meter.beforeStatement(query);
                     count++;
                     try (ResultSet rs = ps.executeQuery()) {
                         rows += drain(rs);
@@ -49,9 +52,13 @@ public final class FocusedWorkload implements Workload {
         List<Plan> plans = new ArrayList<>();
         for (int i = 0; i < statements.size(); i++) {
             SynthesizedStatement st = statements.get(i);
-            plans.add(new Plan("statement " + (i + 1), st.sql(), explain(connection, st.sql(), st.parameterSets().get(0))));
+            plans.add(new Plan(label(i), st.sql(), explain(connection, st.sql(), st.parameterSets().get(0))));
         }
         return plans;
+    }
+
+    private static String label(int index) {
+        return "statement " + (index + 1);
     }
 
     static void bindAll(PreparedStatement ps, Object[] values) throws SQLException {
