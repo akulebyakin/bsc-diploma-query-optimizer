@@ -23,7 +23,7 @@
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
     <swagger-ui.version>5.36.0</swagger-ui.version>
     <!-- contract test (ADR 0021): openapi-diff, Apache-2.0 -->
-    <openapi-diff.version>2.1.7</openapi-diff.version>
+    <openapi-diff.version>2.1.8</openapi-diff.version>
     <!-- architecture rules (architecture.md section 4), Apache-2.0 -->
     <archunit.version>1.5.1</archunit.version>
     <!-- Keycloak Admin API client (ADR 0019, SCR-13 and the first administrator), Apache-2.0; 26.0.13 is the client
