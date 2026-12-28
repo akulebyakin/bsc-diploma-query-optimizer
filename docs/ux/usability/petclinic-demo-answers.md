@@ -36,9 +36,10 @@ Tasks: the participant's report (Google Form) and [`tester-guide.md`](tester-gui
 |---|---|
 | 1 Connection | Opens Project settings, Connection; names the dependency and the settings of SCR-04 |
 | 2 Slow code | Names the N+1 on `GET /owners`: the UI shows `OwnerController.findPaginatedForOwnersLastName():146` (called from `processFindForm`) and `pets -> visits.pet_id` (`Pet.visits`). Sorted by share of time, Page count and Full scan (36 %) rank above the N+1 (28 %): naming either of those is a partial answer |
-| 3 Verification | Verification of "Load visits in batches" started with 20 runs per variant (the form offers 10) |
+| 3 Test | "Test now" pressed at "Load visits in batches" on the problem (20 runs by default since the one-path design, ADR 0107) |
 | 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive or "No meaningful effect", no gain (the verdict differs per computer: read the screen) |
-| 5 Decision | Accepts the `owners.telephone` index; does not accept `visits.visit_date` and explains why |
+| 5 Decision | "Add to plan" for the `owners.telephone` index; "Reject" for `visits.visit_date` with a reason (a fix without gain cannot be added) |
+| 7 Fix | The fix ticked in the Fix plan, migration V8 applied, "Check live" pressed after it, the page opened until the counter is full; the problem moves to Fixed |
 | 6 Free look | Finds the problems of Find Owners, Veterinarians and Reports in the list; any choice with a reason |
 
 ## State after the start
