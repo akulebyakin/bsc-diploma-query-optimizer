@@ -401,18 +401,24 @@ the hand-made copies in `/data/coolify/applications/{docker,docs}`; automatic ro
 Coolify stays pinned to `2d52e57`: a later change in `deploy/` needs a new commit there. Way back: commit `b49f7d8`
 with the same `IMAGE_TAG`; uploads of database copies are off then.
 
-### 11.9 Live demonstration traffic (2026-12-27)
-Spring PetClinic with the collector, its own PostgreSQL and a small client feed the project `petclinic-live`
-([`docs/realtime/`](../realtime/README.md) §7): [`deploy/live-demo/compose.yml`](../../deploy/live-demo/compose.yml), at most 832 MB,
-no published port, no domain. The platform does not depend on it.
+### 11.9 PetClinic on the server (2026-12-28)
+Spring PetClinic from [`petclinic-qopt-demo`](https://github.com/akulebyakin/petclinic-qopt-demo) with the collector, its own
+PostgreSQL and a small client feed the project `petclinic-live` ([`docs/realtime/`](../realtime/README.md) §7). At most 832 MB,
+256 MB more while the migrations run. The platform does not depend on it.
 
 | | |
 |---|---|
-| Coolify | application `qopt-live-demo` beside `qopt-platform`: public repository, build pack Docker Compose, base directory `/deploy/live-demo`, file `/compose.yml`; automatic deployment off |
-| Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of the project), `LIVE_DEMO_DB_PASSWORD` (random), `QOPT_SOURCE` (`https://github.com/akulebyakin/bsc-diploma-query-optimizer.git#<commit>`) |
-| Update | set the new commit in the application and in `QOPT_SOURCE`, deploy |
+| Address | <https://petclinic.kulebiakin.com>, name `andrei`; Traefik asks for the password (basic authentication). DNS: `A` record, DNS only |
+| Coolify | application `qopt-live-demo` beside `qopt-platform`: build pack Docker Compose, base directory `/`, file `/compose.server.yml`, pinned commit; automatic deployment off |
+| Setting | "Escape special characters in labels" off; with it the address answers `503` |
+| Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of the project), `LIVE_DEMO_DB_PASSWORD` (random), `PETCLINIC_DOMAIN`, `PETCLINIC_PASSWORD` (to look it up; nothing reads it), `PETCLINIC_BASIC_AUTH` (`name:{SHA}hash` of it) |
+| New password | change `PETCLINIC_PASSWORD` and `PETCLINIC_BASIC_AUTH`, deploy |
+| Update | set the new commit, deploy; a changed table is a new Flyway file in `demo/migrations` |
 | New key | create it on the project's Connection page, change the variable, deploy; without a valid key the collector logs refused batches |
 | Undo | stop that application |
+
+Until 2026-12-28 it was the unchanged PetClinic of `deploy/live-demo/` (last in commit `860b756`); its volume
+`petclinic-data` is still on the server.
 
 The generator of synthetic batches (container `qopt-live-demo`, 2026-12-08) was stopped and its folder
 `/srv/qopt/live-demo` deleted on 2026-12-27. `scripts/demo/live-demo-server.sh` can start it again; its data are random.
