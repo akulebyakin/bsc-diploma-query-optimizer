@@ -19,6 +19,7 @@ export function FixRow({
   showCode,
   locked,
   onRemoved,
+  waiting,
   children,
 }: {
   projectId: number;
@@ -29,6 +30,8 @@ export function FixRow({
   /** In an open pull request: the fix leaves the plan only with it. */
   locked?: boolean;
   onRemoved?: (fix: PlannedFix) => void;
+  /** Merged, but the application has not started again. */
+  waiting?: boolean;
   children?: ReactNode;
 }) {
   const s = fix.suggestion;
@@ -66,7 +69,7 @@ export function FixRow({
             {numbers.unit}
           </span>
         ) : null}
-        <FixChip fix={fix} />
+        {waiting ? <Chip label="Not running yet" tone="neutral" icon="circle" /> : <FixChip fix={fix} />}
         {showCode ? <Button>Not in the code yet</Button> : null}
         {can(user, 'verify') && !locked ? (
           <IconButton

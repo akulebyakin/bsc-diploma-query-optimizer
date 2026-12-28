@@ -118,6 +118,7 @@ export function PlanCards({
       ) : null}
       {steps.check.length ? (
         <LiveCard
+          merged={pr?.status === 'MERGED' ? (pr.number ?? null) : null}
           projectId={projectId}
           fixes={steps.check}
           onRemoved={setRemoved}
@@ -190,23 +191,27 @@ function LiveCard({
   fixes,
   onRemoved,
   lead,
+  merged,
 }: {
   projectId: number;
   fixes: PlannedFix[];
   onRemoved: (fix: PlannedFix) => void;
   lead: boolean;
+  /** Number of the merged pull request. */
+  merged: number | null;
 }) {
   const [address, setAddress] = useState(localStorage.getItem('mockup.address') ?? '');
   const [draft, setDraft] = useState('');
   const restarted = fixes.some((f) => f.after);
+  const waiting = merged !== null && !restarted;
   return (
     <section className={styles.group} aria-label="Check live">
       <div className={styles.nextHead}>
         <h2>
-          Check live
+          {waiting ? 'Merged, waiting for the new version' : 'Check live'}
           <InfoTip>The new requests of your application are compared with those before the change.</InfoTip>
         </h2>
-        {address ? (
+        {address && !waiting ? (
           <span className={styles.address}>
             Your application: <code>{address}</code>
             <Button variant="ghost" onClick={() => setAddress('')}>
@@ -218,10 +223,14 @@ function LiveCard({
       <p className={styles.live}>
         <Icon name={restarted ? 'circle-check' : 'loader-circle'} />
         <span>
-          {restarted ? 'Your application has restarted.' : 'Restart your application with the new code.'}
+          {restarted
+            ? 'Your application has restarted.'
+            : waiting
+              ? `Pull request #${merged} is merged, but your application has not started again since. Deploy it, then the check begins by itself.`
+              : 'Restart your application with the new code.'}
         </span>
       </p>
-      {address ? null : (
+      {address || waiting ? null : (
         <form
           className={styles.ask}
           onSubmit={(e) => {
@@ -241,8 +250,15 @@ function LiveCard({
       )}
       <ul className={styles.rows}>
         {fixes.map((f) => (
-          <FixRow key={f.id} projectId={projectId} fix={f} showCode onRemoved={onRemoved}>
-            <ToDo fix={f} address={address} lead={lead} />
+          <FixRow
+            key={f.id}
+            projectId={projectId}
+            fix={f}
+            showCode={!waiting}
+            waiting={waiting}
+            onRemoved={onRemoved}
+          >
+            {waiting ? null : <ToDo fix={f} address={address} lead={lead} />}
           </FixRow>
         ))}
       </ul>
