@@ -2614,4 +2614,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `deploy/live-demo/` removed, `docs/backend/deployment.md` 11.9, `docs/realtime/README.md` section 7.
 - Next: database copy for `petclinic-live`, then check all 15 types in production; access of Coolify to the
   repository before it becomes private.
+## 2026-12-28 - UX research role (current screenshots in the docs)
+- Done: screenshots of the adaptive layout (SCR-05, SCR-06 on 8 devices) and of the verification result in the
+  frontend README retaken from the current demo build (one-row Problems header, wide problem panel). Pictures that
+  record a past result (test reports, experiments, CI runs, realtime checks, mockups, Figma frames) stay as they are.
+- Files: `docs/adaptive-ui/screenshots/`, `docs/frontend/demo-verification-result.png`.
+- Next: none.
 - Open questions: none.
