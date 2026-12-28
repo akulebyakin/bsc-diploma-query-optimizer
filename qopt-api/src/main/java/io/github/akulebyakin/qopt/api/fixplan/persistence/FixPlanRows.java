@@ -32,17 +32,34 @@ public class FixPlanRows {
              WHERE e.endpoint_id = {endpoint} AND e.request_id IS NOT NULL
             """;
 
+    /** Time a connection was kept by the runs of {endpoint}; a run without a value kept it for less than 0.1 s. */
+    private static final String HELD = """
+            SELECT count(*) AS runs, count(*) FILTER (WHERE r.connection_ns >= 1000000000) AS long_holds,
+                   coalesce(percentile_cont(0.5) WITHIN GROUP (ORDER BY coalesce(r.connection_ns, 0)), 0)::bigint
+                       AS median_ns,
+                   coalesce(max(r.connection_ns), 0) AS max_ns
+              FROM request_event r
+             WHERE r.endpoint_id = {endpoint}
+            """;
+
     /** Of the problem, and of the suggestion when there is one. */
     private static final String ADD = """
             INSERT INTO fix_plan_item (project_id, problem_id, recommendation_id, added_by_user_id,
-                                       before_requests, before_statements, before_executions, before_duration_ns)
+                                       before_requests, before_statements, before_executions, before_duration_ns,
+                                       before_runs, before_long_holds, before_held_median_ns, before_held_max_ns)
             SELECT p.project_id, p.id, CAST(:suggestion AS bigint), CAST(:user AS bigint),
-                   l.requests, l.statements, l.executions, l.duration_ns
+                   l.requests, l.statements, l.executions, l.duration_ns,
+                   h.runs, h.long_holds, h.median_ns, h.max_ns
               FROM problem p
               CROSS JOIN LATERAL (
             """ + load("p.fingerprint_id", "p.endpoint_id") + """
                  AND e.started_at >= (SELECT max(n.started_at) FROM statement_event n
                                        WHERE n.endpoint_id = p.endpoint_id) - interval '24 hours') l
+              LEFT JOIN LATERAL (
+            """ + HELD.replace("{endpoint}", "p.endpoint_id") + """
+                 AND r.started_at >= (SELECT max(n.started_at) FROM request_event n
+                                       WHERE n.endpoint_id = p.endpoint_id) - interval '24 hours') h
+                     ON p.type = 'HELD_CONNECTION' AND h.runs > 0
              WHERE p.id = :problem AND p.project_id = :project
             ON CONFLICT DO NOTHING
             """;
@@ -66,6 +83,12 @@ public class FixPlanRows {
     private static final String AFTER = load(":fingerprint", ":endpoint") + """
                AND e.started_at >= greatest(CAST(:since AS timestamptz),
                                             (SELECT max(n.started_at) FROM statement_event n
+                                              WHERE n.endpoint_id = :endpoint) - interval '24 hours')
+            """;
+
+    private static final String HELD_AFTER = HELD.replace("{endpoint}", ":endpoint") + """
+               AND r.started_at >= greatest(CAST(:since AS timestamptz),
+                                            (SELECT max(n.started_at) FROM request_event n
                                               WHERE n.endpoint_id = :endpoint) - interval '24 hours')
             """;
 
@@ -118,6 +141,13 @@ public class FixPlanRows {
                 rs.getLong("statements"), rs.getLong("executions"), rs.getLong("duration_ns")));
     }
 
+    /** How long the endpoint kept a connection since a time, over at most its newest 24 hours of traffic. */
+    public HeldTime heldSince(long endpointId, Instant since) {
+        return jdbc.queryForObject(HELD_AFTER, Map.of("endpoint", endpointId, "since", Timestamp.from(since)),
+                (rs, n) -> new HeldTime(rs.getLong("runs"), rs.getLong("long_holds"), rs.getLong("median_ns"),
+                        rs.getLong("max_ns")));
+    }
+
     private static String load(String fingerprint, String endpoint) {
         return LOAD.replace("{fingerprint}", fingerprint).replace("{endpoint}", endpoint);
     }
@@ -131,7 +161,10 @@ public class FixPlanRows {
                 rs.getString("method_name"), number(rs, "line_number") == null ? null : rs.getInt("line_number"),
                 rs.getString("statement_sql"), rs.getString("advice"),
                 new EndpointLoad(rs.getLong("before_requests"), rs.getLong("before_statements"),
-                        rs.getLong("before_executions"), rs.getLong("before_duration_ns")));
+                        rs.getLong("before_executions"), rs.getLong("before_duration_ns")),
+                number(rs, "before_runs") == null ? null : new HeldTime(rs.getLong("before_runs"),
+                        rs.getLong("before_long_holds"), rs.getLong("before_held_median_ns"),
+                        rs.getLong("before_held_max_ns")));
     }
 
     private static Long number(ResultSet rs, String column) throws SQLException {

@@ -8,12 +8,14 @@ Add `io.github.akulebyakin.qopt:qopt-temporal` next to a collector starter, in t
 
 | Worker is created by | What to do |
 |---|---|
-| Temporal Spring Boot starter | nothing |
+| Temporal Spring Boot starter | nothing; own `TemporalOptionsCustomizer` beans keep working (ADR 0098) |
 | the application | `WorkerFactory.newInstance(client, qoptTemporalInterceptor.addTo(options))` |
 
 `addTo` keeps the interceptors that are already in the options; `setWorkerInterceptors` would replace them.
+A worker factory without the interceptor gives a warning at the start.
 
 ## Limitations
+- SQL in workflow code is `OTHER Workflow <type>`.
 - The workflow id is never sent: it often holds a business number.
 - An activity completed from another thread (`doNotCompleteOnReturn`) is measured until its method returns.
-- Tested with Temporal SDK 1.42.0; the SDK of the application is used.
+- Tested with the starter 1.22.3 (`-alpha`) and 1.42.0; the SDK of the application is used.

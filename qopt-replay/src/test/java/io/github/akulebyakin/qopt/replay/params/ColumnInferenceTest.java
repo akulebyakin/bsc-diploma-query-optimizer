@@ -37,6 +37,27 @@ class ColumnInferenceTest {
         assertThat(s.notes()).isEmpty();
     }
 
+    /** A replay reads in a read-only transaction, which refuses a row lock (ADR 0098). */
+    @ParameterizedTest
+    @ValueSource(strings = {"for update", "FOR NO KEY UPDATE", "for share", "for key share nowait",
+        "for update of o, p skip locked", "for update of public.o nowait"})
+    void rowLockIsLeftOut(String lock) {
+        String sql = "select o.id from owners o where o.city = ? limit ?";
+        InferredStatement s = ColumnInference.infer(sql + " " + lock);
+
+        assertThat(s.executableSql()).isEqualTo(sql);
+        assertThat(s.bindings()).isEqualTo(ColumnInference.infer(sql).bindings());
+        assertThat(s.notes()).singleElement().asString().contains("row lock left out");
+        assertThat(ColumnInference.locksRows(sql + " " + lock)).isTrue();
+    }
+
+    @Test
+    void forThatIsNoLockStays() {
+        String sql = "select substring(o.city from 1 for 2) from owners o where o.id = ?";
+        assertThat(ColumnInference.infer(sql).executableSql()).isEqualTo(sql);
+        assertThat(ColumnInference.locksRows(sql)).isFalse();
+    }
+
     /** Defect E2E-2: Hibernate's batch form on PostgreSQL, one array parameter compared with {@code = any}. */
     @Test
     void petClinicVisitsBatchStatementWithAnyArray() {

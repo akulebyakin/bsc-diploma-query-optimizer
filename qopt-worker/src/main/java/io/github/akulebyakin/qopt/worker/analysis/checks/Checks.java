@@ -43,6 +43,6 @@ public final class Checks {
 
     /** Checks over the catalog of the analysis copy. */
     public static List<CatalogCheck> catalogChecks(CheckProperties properties) {
-        return properties.enabled() ? List.of(new DuplicateIndexCheck()) : List.of();
+        return properties.enabled() ? List.of(new DuplicateIndexCheck(), new ForeignKeyIndexCheck()) : List.of();
     }
 }

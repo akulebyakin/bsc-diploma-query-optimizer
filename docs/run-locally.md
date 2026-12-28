@@ -144,7 +144,7 @@ networks:
 
 | Setting (`.env` of qopt) | Default | Use |
 |---|---|---|
-| `QOPT_LOCAL_PROJECT_NAME` | `local` | project the key belongs to |
+| `QOPT_LOCAL_PROJECT_NAME` | `local` | project the key belongs to; after a change run `up`: the key moves to the new project, then `mcp` prints its agent key |
 | `QOPT_LOCAL_PROJECT_KEY` | random, written by `up` | key in `QOPT_TOKEN` |
 | `QOPT_LOCAL_AGENT_KEY` | random, written by `mcp` | MCP key of the user "Local agent" (Developer), read and verify, 90 days |
 | `QOPT_COLLECT_NETWORK` | `qopt-collect` | network name |

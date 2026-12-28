@@ -2003,6 +2003,10 @@ export interface components {
             databaseMs: number;
             /** @description Median time of a whole run; null when none was measured */
             responseMs?: number | null;
+            /** @description Median time a run kept a connection, 0 below 0.1 s; null when no run kept it that long */
+            heldMedianMs?: number | null;
+            /** @description Longest of these times */
+            heldMaxMs?: number | null;
         };
         /** @description Time after / before with its 95 % interval; below 1 means faster (ADR 0074) */
         TimeRatio: {
@@ -2193,10 +2197,10 @@ export interface components {
          */
         ConnectionState: "WAITING" | "LIVE" | "IDLE" | "SILENT" | "REJECTED";
         /**
-         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render. ADR 0087: HELD_CONNECTION = requests keep a connection for long with little SQL; ROWS_READ_AGAIN = every run of a job reads the rows of its previous run and writes nothing
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render. ADR 0087: HELD_CONNECTION = requests keep a connection for long with little SQL; ROWS_READ_AGAIN = every run of a job reads the rows of its previous run and writes nothing. ADR 0098: FK_WITHOUT_INDEX = the application uses a foreign key whose columns no index starts with
          * @enum {string}
          */
-        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW" | "HELD_CONNECTION" | "ROWS_READ_AGAIN";
+        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW" | "HELD_CONNECTION" | "ROWS_READ_AGAIN" | "FK_WITHOUT_INDEX";
         /** @description One kind of problem the platform can find, described without a project */
         ProblemTypeInfo: {
             /** @description Code of the kind, as in `ProblemSummary.type` */
@@ -2682,7 +2686,8 @@ export interface components {
         FixStep: "TEST" | "TESTING" | "CANNOT_TEST" | "NO_EFFECT" | "ACCEPT" | "REJECTED" | "CHANGE_CODE" | "CHECK_LIVE" | "DONE";
         /**
          * @description WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
-         *     least 20% less time per execution over 5 or more; NO_CHANGE = neither
+         *     least 20% less time per execution over 5 or more, or for a held connection a median 20% shorter where most runs
+         *     kept it long and else half as many such runs; NO_CHANGE = neither
          * @enum {string}
          */
         LiveResult: "WAITING" | "WORKS" | "NO_CHANGE";
@@ -2699,6 +2704,10 @@ export interface components {
             problemQueriesPerRequest: number;
             /** @description Database time of one execution of that query, ms; null when it did not run */
             problemQueryMs?: number | null;
+            /** @description Median time a run kept a connection, ms, 0 below 0.1 s; null unless the problem is a held connection */
+            heldMedianMs?: number | null;
+            /** @description Longest of these times, ms */
+            heldMaxMs?: number | null;
         };
         /** @description A suggestion, or a problem that has only advice; exactly one of the two */
         AddPlannedFixRequest: {

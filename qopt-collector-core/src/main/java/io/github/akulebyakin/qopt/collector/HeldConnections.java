@@ -15,40 +15,83 @@ final class HeldConnections {
     static final long MIN_HELD_NANOS = 100_000_000L;
 
     private final Set<String> held = new HashSet<>(4);
+    /** Held connections without auto-commit: their next statement begins a transaction. */
+    private final Set<String> manual = new HashSet<>(4);
+    /** Held connections with an open transaction. */
+    private final Set<String> open = new HashSet<>(4);
     private long heldSince;
     private long databaseNanos;
     private long workedUntil;
     private long workedUntilMillis;
+    private boolean waitsInTransaction;
     private long idleNanos;
     private long idleSinceMillis;
+    private boolean idleInTransaction;
     private ConnectionUse mostIdle;
 
-    /** The connection {@code id} was handed out. */
-    synchronized void opened(String id) {
-        if (held.add(id) && held.size() == 1) {
+    /**
+     * The connection {@code id} was handed out.
+     *
+     * @param manualCommit whether the pool has switched auto-commit off
+     */
+    synchronized void opened(String id, boolean manualCommit) {
+        if (!held.add(id)) {
+            return;
+        }
+        if (manualCommit) {
+            manual.add(id);
+        }
+        if (held.size() == 1) {
             heldSince = System.nanoTime();
-            workedUntil = heldSince;
-            workedUntilMillis = System.currentTimeMillis();
+            waitFrom(heldSince);
             databaseNanos = 0;
             idleNanos = 0;
             idleSinceMillis = workedUntilMillis;
+            idleInTransaction = false;
+        }
+    }
+
+    /**
+     * Auto-commit of the connection {@code id} was switched. Off begins a transaction and on ends it, so the wait
+     * before the switch and the one after it are two.
+     */
+    synchronized void autoCommit(String id, boolean on) {
+        if (!held.contains(id)) {
+            return;
+        }
+        if (on) {
+            manual.remove(id);
+            open.remove(id);
+        } else if (manual.add(id)) {
+            open.add(id);
+        }
+        if (waitsInTransaction == open.isEmpty()) {
+            long now = System.nanoTime();
+            idleUntil(now);
+            waitFrom(now);
         }
     }
 
     /** The database has just worked for {@code nanos}. */
     synchronized void worked(long nanos) {
-        if (held.isEmpty()) {
-            return;
+        if (!held.isEmpty()) {
+            open.addAll(manual);
+            work(nanos);
         }
-        long now = System.nanoTime();
-        idleUntil(now - nanos);
-        databaseNanos += nanos;
-        workedUntil = now;
-        workedUntilMillis = System.currentTimeMillis();
+    }
+
+    /** The transaction of the connection {@code id} was committed or rolled back, which took {@code nanos}. */
+    synchronized void ended(String id, long nanos) {
+        if (!held.isEmpty()) {
+            open.remove(id);
+            work(nanos);
+        }
     }
 
     /** The connection {@code id} was given back. */
     synchronized void closed(String id) {
+        manual.remove(id);
+        open.remove(id);
         if (!held.remove(id) || !held.isEmpty()) {
             return;
         }
@@ -56,7 +99,7 @@ final class HeldConnections {
         idleUntil(now);
         long heldNanos = now - heldSince;
         ConnectionUse use = new ConnectionUse(heldNanos, Math.min(heldNanos, databaseNanos), idleNanos,
-                idleSinceMillis);
+                idleSinceMillis, idleInTransaction);
         if (heldNanos >= MIN_HELD_NANOS && (mostIdle == null || withoutSql(use) > withoutSql(mostIdle))) {
             mostIdle = use;
         }
@@ -67,10 +110,24 @@ final class HeldConnections {
         return mostIdle;
     }
 
+    private void work(long nanos) {
+        long now = System.nanoTime();
+        idleUntil(now - nanos);
+        databaseNanos += nanos;
+        waitFrom(now);
+    }
+
+    private void waitFrom(long nanoTime) {
+        workedUntil = nanoTime;
+        workedUntilMillis = System.currentTimeMillis();
+        waitsInTransaction = !open.isEmpty();
+    }
+
     private void idleUntil(long nanoTime) {
         if (nanoTime - workedUntil > idleNanos) {
             idleNanos = nanoTime - workedUntil;
             idleSinceMillis = workedUntilMillis;
+            idleInTransaction = waitsInTransaction;
         }
     }
 

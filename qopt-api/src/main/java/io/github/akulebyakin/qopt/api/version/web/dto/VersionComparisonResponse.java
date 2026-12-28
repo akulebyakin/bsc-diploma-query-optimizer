@@ -46,7 +46,9 @@ public record VersionComparisonResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long runs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double statementsPerRun,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double databaseMs,
-            @Schema(types = {"number", "null"}) Double responseMs) {
+            @Schema(types = {"number", "null"}) Double responseMs,
+            @Schema(types = {"number", "null"}) Double heldMedianMs,
+            @Schema(types = {"number", "null"}) Double heldMaxMs) {
     }
 
     /** Schema {@code TimeRatio}: time after / before with its interval. */

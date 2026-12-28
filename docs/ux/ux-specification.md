@@ -709,7 +709,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-04 | SCR-03 | Clipboard blocked | "Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac)." |
 | ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask an administrator or a DBA to add one in Project settings > Database copies." (who may add one sees the button "Add database copy") |
 | ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
-| ERR-07 | SCR-07, under Workload | No recorded executions in the period | "This query was not recorded in the selected period. Choose a longer period." |
+| ERR-07 | SCR-07, under Workload | No recorded execution in the period that can be replayed | "No recorded execution of this query in the selected period can be replayed. Choose a longer period." |
 | ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
 | ERR-09 | SCR-09 | Decision made by someone else | "This suggestion was already accepted by A. P. at 10:41. Reload the page to see the current decision." (or "rejected") |
 | ERR-10 | SCR-08 | Failed | "The verification stopped: {reason}. The production database was not touched." Example reason: "the database copy could not be started because the platform has less than 2,048 MB of free memory." |

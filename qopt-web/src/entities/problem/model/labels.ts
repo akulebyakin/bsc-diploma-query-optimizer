@@ -59,6 +59,12 @@ export const problemTypes: Record<
     tone: 'fullscan',
     icon: 'repeat',
   },
+  FK_WITHOUT_INDEX: {
+    label: 'Foreign key, no index',
+    long: 'Foreign key without index',
+    tone: 'info',
+    icon: 'database',
+  },
 };
 
 /** Every problem type, in the order the filter lists them. */

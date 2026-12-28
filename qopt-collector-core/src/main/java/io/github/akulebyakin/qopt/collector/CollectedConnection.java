@@ -43,7 +43,15 @@ final class CollectedConnection implements Connection, ProxyJdbcObject {
         this.connectionId = connectionId;
         this.proxyConfig = proxyConfig;
         this.listener = listener;
-        tell(connections -> connections.opened(connectionId));
+        tell(connections -> connections.opened(connectionId, manualCommit(target)));
+    }
+
+    private static boolean manualCommit(Connection connection) {
+        try {
+            return !connection.getAutoCommit();
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     private static RequestContext.Info sampledRun() {
@@ -67,6 +75,10 @@ final class CollectedConnection implements Connection, ProxyJdbcObject {
 
     private static void worked(long startNanos) {
         tell(connections -> connections.worked(System.nanoTime() - startNanos));
+    }
+
+    private void ended(long startNanos) {
+        tell(connections -> connections.ended(connectionId, System.nanoTime() - startNanos));
     }
 
     private void givenBack() {
@@ -99,7 +111,7 @@ final class CollectedConnection implements Connection, ProxyJdbcObject {
         try {
             target.commit();
         } finally {
-            worked(start);
+            ended(start);
         }
     }
 
@@ -109,7 +121,7 @@ final class CollectedConnection implements Connection, ProxyJdbcObject {
         try {
             target.rollback();
         } finally {
-            worked(start);
+            ended(start);
         }
     }
 
@@ -364,6 +376,7 @@ final class CollectedConnection implements Connection, ProxyJdbcObject {
     @Override
     public void setAutoCommit(boolean value) throws SQLException {
         target.setAutoCommit(value);
+        tell(connections -> connections.autoCommit(connectionId, value));
     }
 
     @Override

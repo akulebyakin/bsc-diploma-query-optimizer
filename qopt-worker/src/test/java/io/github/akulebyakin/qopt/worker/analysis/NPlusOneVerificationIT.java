@@ -147,4 +147,36 @@ class NPlusOneVerificationIT extends AbstractWorkerIT {
                 WHERE verification_run_id = ? AND variant = 'AFTER' AND NOT is_warmup""", Integer.class, v.id()))
                 .containsExactly(repetitions * requests * 2);
     }
+
+    /** Rows loaded by their own id have no association to fetch: one query for all ids, and it can be verified. */
+    @Test
+    void rowsLoadedByIdInALoopAreReadWithOneQuery() throws Exception {
+        long project = fixtures.project("petclinic");
+        SpikeBatches s = SpikeBatches.start();
+        fixtures.batch(project, SpikeBatches.petsById(s, "req-1", 12));
+        fixtures.batch(project, SpikeBatches.petsById(s, "req-2", 12));
+        analysis.analyze(project).orElseThrow();
+        List<Recommendation> fixes = readModelAsOwner().recommendations(project, null, Recommendation.N_PLUS_ONE_FIX,
+                null);
+        assertThat(fixes).singleElement().satisfies(f -> {
+            assertThat(f.summary()).startsWith("pets is loaded by id up to 12 times per request")
+                    .contains("findAllById(ids)").doesNotContain("JOIN FETCH", "@BatchSize");
+            assertThat(f.ormChanges()).singleElement().satisfies(c -> assertThat(c.type()).isEqualTo("FIND_ALL_BY_ID"));
+            assertThat(f.parentSql()).isNull();
+            assertThat(f.batchSize()).isNull();
+        });
+        long verification = fixtures.queueVerification(project, fixes.getFirst().id(),
+                fixtures.snapshot(project, "petclinic.dump"));
+
+        assertThat(worker.run(verification)).contains(VerificationStatus.DONE);
+
+        JsonNode evidence = json.readTree(jdbc.queryForObject(
+                "SELECT evidence::text FROM verification_run WHERE id = ?", String.class, verification));
+        JsonNode n = evidence.path("nPlusOne").path("statementsPerRequest");
+        // the read of the ids and 12 statements before, the read and one statement after
+        assertThat(n.path("before").asDouble()).isBetween(2.0, 13.0);
+        assertThat(n.path("after").asDouble()).isEqualTo(2.0);
+        assertThat(evidence.path("beforeWorkload").path("rows").asLong()).isPositive()
+                .isEqualTo(evidence.path("afterWorkload").path("rows").asLong());
+    }
 }

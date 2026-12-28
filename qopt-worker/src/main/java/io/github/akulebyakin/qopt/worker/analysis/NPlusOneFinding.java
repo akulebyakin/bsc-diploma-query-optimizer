@@ -47,4 +47,10 @@ public record NPlusOneFinding(
                 parent.sql(), calls, repeatMax, repeatMedian, affectedRequests, durationNanos, shareOfEndpointTime,
                 location, parentsByTable);
     }
+
+    /** The finding without a parent statement: the rows are read by their own id, not for a parent (ADR 0098). */
+    public NPlusOneFinding withoutParent() {
+        return new NPlusOneFinding(endpoint, fingerprint, sql, null, null, calls, repeatMax, repeatMedian,
+                affectedRequests, durationNanos, shareOfEndpointTime, location, parentsByTable);
+    }
 }

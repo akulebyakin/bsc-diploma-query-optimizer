@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.PlatformFixtures;
+import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
 import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
 import io.github.akulebyakin.qopt.api.testsupport.TestAccounts;
@@ -90,7 +91,7 @@ class AgentMcpIT extends AbstractApiIT {
 
         assertThat(toolNames(rpc(read, "tools/list", "{}"))).containsExactly("get_connection_status",
                 "get_report", "list_problems", "get_problem", "list_suggestions", "get_suggestion", "get_verification",
-                "get_verification_result", "summarize_plan_change", "get_fix_plan");
+                "get_verification_result", "summarize_plan_change", "get_fix_plan", "compare_versions");
         String verify = createKey(developer, petclinic, "VERIFY", PlatformRole.DEVELOPER).get("agentKey").asText();
         assertThat(toolNames(rpc(verify, "tools/list", "{}"))).contains("request_verification",
                 "cancel_verification", "mark_code_changed");
@@ -161,6 +162,45 @@ class AgentMcpIT extends AbstractApiIT {
                 assertThat(problem.at("/fix/suggestions/0/change").asText()).isNotBlank();
             }
         }
+    }
+
+    /** A finding about a setting is stored with a query only because it needs one, so the report leaves it out. */
+    @Test
+    void openSessionInViewIsReportedWithoutAQuery() throws Exception {
+        ProblemFixtures fixtures = new ProblemFixtures();
+        ProblemFixtures.Project project = fixtures.project("DONE");
+        long setting = fixtures.problem(project, "OPEN_SESSION_IN_VIEW", "select o.id from owners o", 1, 0.1);
+        fixtures.fact(project, setting, 1, "service", "petclinic");
+        String key = createKey(developer, project.id(), "READ", PlatformRole.DEVELOPER).get("agentKey").asText();
+
+        JsonNode reported = call(key, "get_report", "{}").at("/result/structuredContent/data/problems/0");
+        assertThat(reported.get("title").asText()).isEqualTo("Open Session in View in petclinic");
+        assertThat(reported.get("statement").isNull()).isTrue();
+        assertThat(call(key, "get_problem", "{\"problemId\":" + setting + "}")
+                .at("/result/structuredContent/data/statementWithPlaceholders").isNull()).isTrue();
+    }
+
+    @Test
+    void twoVersionsAreComparedAndListed() throws Exception {
+        long project = new PlatformFixtures().project();
+        long endpoint = db.queryForObject("INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /owners') RETURNING id",
+                Long.class, project);
+        for (String version : List.of("1.4.0", "1.5.0")) {
+            db.update("""
+                    INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                               database_ns, statement_count, app_version)
+                    SELECT ?, ? || g, ?, 'APPLICATION', now(), 20000000 + g, 10000000 + g, 3, ?
+                      FROM generate_series(1, 25) g""", project, version, endpoint, version);
+        }
+        String key = createKey(developer, project, "READ", PlatformRole.DEVELOPER).get("agentKey").asText();
+
+        assertThat(call(key, "compare_versions", "{}").at("/result/structuredContent/data/versions")).hasSize(2);
+        JsonNode work = call(key, "compare_versions", "{\"before\":\"1.4.0\",\"after\":\"1.5.0\"}")
+                .at("/result/structuredContent/data/works/0");
+        assertThat(work.get("name").asText()).isEqualTo("GET /owners");
+        assertThat(work.get("verdict").asText()).isEqualTo("NEUTRAL");
+        assertThat(work.at("/after/queriesPerRun").asDouble()).isEqualTo(3);
+        assertThat(call(key, "compare_versions", "{\"before\":\"1.4.0\"}").at("/result/isError").asBoolean()).isTrue();
     }
 
     @Test

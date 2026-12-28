@@ -1,4 +1,5 @@
 import type { FixStep, PlannedFix } from '@/shared/api';
+import { formatHeld } from '@/shared/lib/format';
 
 /** The four steps of the plan and which fixes wait in each. */
 export interface PlanSteps {
@@ -29,10 +30,20 @@ export function planSteps(fixes: readonly PlannedFix[]): PlanSteps {
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const fixCount = (n: number) => count(n, 'fix', 'fixes');
 
-/** "22 → 1" queries per request, or the time of the query for an index; null without recorded requests. */
+/** "22 → 1" queries per request, the time of the query for an index, or the time with a connection; null without recorded requests. */
 export function effect(fix: PlannedFix): { before: string; after: string | null; unit: string } | null {
   const { before, after } = fix;
   if (!before) return null;
+  if (before.heldMedianMs != null && before.heldMaxMs != null) {
+    // where only some requests keep the connection, the usual time says nothing
+    const usual = before.heldMedianMs >= 100;
+    const held = usual ? after?.heldMedianMs : after?.heldMaxMs;
+    return {
+      before: formatHeld(usual ? before.heldMedianMs : before.heldMaxMs),
+      after: held == null ? null : formatHeld(held),
+      unit: usual ? 'with a connection' : 'with a connection at most',
+    };
+  }
   if (fix.suggestion?.kind === 'CREATE_INDEX') {
     if (before.problemQueryMs == null) return null;
     return {

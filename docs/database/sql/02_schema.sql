@@ -796,6 +796,8 @@ CREATE TABLE request_event (
         num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) IN (0, 4)
         AND connection_database_ns >= 0 AND idle_ns >= 0
         AND connection_database_ns <= connection_ns AND idle_ns <= connection_ns),
+    idle_in_transaction    boolean,  -- V46, ADR 0098
+    CONSTRAINT request_event_idle_ck CHECK (idle_in_transaction IS NULL OR idle_ns IS NOT NULL),
     app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V43, ADR 0090)
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
@@ -816,6 +818,8 @@ COMMENT ON COLUMN request_event.connection_database_ns IS
     'Time in SQL, commit and rollback during connection_ns (ADR 0087)';
 COMMENT ON COLUMN request_event.idle_ns IS 'Longest time without SQL in a row during connection_ns (ADR 0087)';
 COMMENT ON COLUMN request_event.idle_since IS 'When idle_ns began, application clock (ADR 0087)';
+COMMENT ON COLUMN request_event.idle_in_transaction IS
+    'Whether idle_ns was inside a transaction; NULL without idle_ns or from an older collector (ADR 0098)';
 COMMENT ON COLUMN request_event.app_version IS
     'Version of the application that served the request; NULL when the collector did not send one (ADR 0090)';
 
@@ -855,7 +859,16 @@ CREATE TABLE fix_plan_item (
     before_duration_ns      bigint      NOT NULL DEFAULT 0 CHECK (before_duration_ns >= 0),
     code_changed_at         timestamptz,
     code_changed_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
-    CONSTRAINT fix_plan_item_code_changed_ck CHECK (code_changed_at IS NOT NULL OR code_changed_by_user_id IS NULL)
+    -- time a connection was kept, only for a held connection (V45, ADR 0098)
+    before_runs             bigint,
+    before_long_holds       bigint,
+    before_held_median_ns   bigint,
+    before_held_max_ns      bigint,
+    CONSTRAINT fix_plan_item_code_changed_ck CHECK (code_changed_at IS NOT NULL OR code_changed_by_user_id IS NULL),
+    CONSTRAINT fix_plan_item_held_ck CHECK (
+        num_nonnulls(before_runs, before_long_holds, before_held_median_ns, before_held_max_ns) IN (0, 4)
+        AND before_long_holds BETWEEN 0 AND before_runs
+        AND before_held_median_ns BETWEEN 0 AND before_held_max_ns)
 );
 CREATE UNIQUE INDEX fix_plan_item_advice_uq ON fix_plan_item (problem_id) WHERE recommendation_id IS NULL;
 CREATE INDEX fix_plan_item_problem_idx ON fix_plan_item (problem_id);
@@ -870,6 +883,11 @@ COMMENT ON COLUMN fix_plan_item.before_statements IS 'All statements of these re
 COMMENT ON COLUMN fix_plan_item.before_executions IS 'Executions of the problem''s statement in these requests';
 COMMENT ON COLUMN fix_plan_item.before_duration_ns IS 'Database time of the problem''s statement in these requests';
 COMMENT ON COLUMN fix_plan_item.code_changed_at IS 'When a person or an agent said that the code was changed';
+COMMENT ON COLUMN fix_plan_item.before_runs IS
+    'Only for a held connection (ADR 0098): runs of the endpoint in the 24 hours before the fix was added';
+COMMENT ON COLUMN fix_plan_item.before_long_holds IS 'Runs among them that kept a connection for 1 s or longer';
+COMMENT ON COLUMN fix_plan_item.before_held_median_ns IS 'Median time these runs kept a connection; 0 = below 0.1 s';
+COMMENT ON COLUMN fix_plan_item.before_held_max_ns IS 'Longest time one of these runs kept a connection';
 -- "Create pull request" of the fix plan (V42, ADR 0092)
 CREATE TABLE repository_connection (
     project_id           bigint       PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,

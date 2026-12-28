@@ -2,6 +2,7 @@
 
 - Status: accepted (owner approved the mockup and the name, project thread 2026-12-26)
 - Date: 2026-12-26
+- Amended by: ADR 0098
 - Extends ADR 0063 (agents), ADR 0076 (response times)
 
 ## Context

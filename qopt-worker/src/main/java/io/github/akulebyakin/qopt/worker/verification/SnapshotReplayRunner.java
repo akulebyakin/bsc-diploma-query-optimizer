@@ -14,6 +14,8 @@ import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.replay.Verifier;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
+import io.github.akulebyakin.qopt.replay.params.ColumnInference;
+import io.github.akulebyakin.qopt.replay.params.ParameterBinding;
 import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
 import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
@@ -126,7 +128,7 @@ class SnapshotReplayRunner implements ReplayRunner {
             throw new ReplayRefusedException(fix.afterSqlNote() == null ? "the N+1 suggestion has no batch statement"
                     : fix.afterSqlNote());
         }
-        if (fix.parentSql() == null || fix.parentShapes() == null) {
+        if (fix.idsPerRun() == null && (fix.parentSql() == null || fix.parentShapes() == null)) {
             throw new ReplayRefusedException("no recorded parent statement of the repeated statement: the N+1 replay"
                     + " runs the parent statement to read the ids");
         }
@@ -137,9 +139,32 @@ class SnapshotReplayRunner implements ReplayRunner {
         }
         String batch = fix.afterSqlTemplate().substring(0, at) + " = any (?)"
                 + fix.afterSqlTemplate().substring(at + marker.length());
+        if (fix.idsPerRun() != null) {
+            return byId(spec, batch);
+        }
         return new NPlusOneChange(new FocusedStatement(fix.parentSql(), fix.parentShapes()),
                 NPlusOneChange.ParentKey.foreignKey(fix.childTable(), fix.fkColumn(), fix.parentTable()),
                 spec.beforeSql(), batch, N_PLUS_ONE_BATCH_FORM, fix.batchSize() == null ? 0 : fix.batchSize());
+    }
+
+    /**
+     * Rows loaded by their own id (ADR 0098) have no parent statement. The ids come from a short read of the primary
+     * key, from an id that the copy holds on; both variants run it, so it does not favour one of them.
+     */
+    private static NPlusOneChange byId(ReplaySpec spec, String batch) {
+        ReplaySpec.NPlusOne fix = spec.nPlusOne();
+        if (spec.shapes() == null) {
+            throw new ReplayRefusedException("no recorded execution of the suggestion's statement");
+        }
+        if (!(ColumnInference.infer(spec.beforeSql()).bindings().getFirst() instanceof ParameterBinding.Column id)) {
+            throw new ReplayRefusedException("the id of the suggestion's statement is not compared with a column");
+        }
+        String key = id.column().quotedColumn();
+        String table = id.column().quotedTable();
+        String ids = "select " + key + " from " + table + " where " + key + " >= ? order by " + key + " limit "
+                + fix.idsPerRun();
+        return new NPlusOneChange(new FocusedStatement(ids, spec.shapes()),
+                NPlusOneChange.ParentKey.label(fix.fkColumn()), spec.beforeSql(), batch, N_PLUS_ONE_BATCH_FORM, 0);
     }
 
     private VerificationResult runScenario(ReplaySpec spec, Path snapshotFile) throws Exception {

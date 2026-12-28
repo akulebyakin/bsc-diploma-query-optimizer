@@ -64,7 +64,7 @@ public class GetProblemTool implements AssistantTool {
         data.put("title", p.summary().title());
         data.put("endpoint", p.summary().endpoint());
         data.put("callPath", p.callPath());
-        data.put("statementWithPlaceholders", p.query());
+        data.put("statementWithPlaceholders", p.ownQuery());
         data.put("readQuery", p.readQuery());
         data.put("calls", p.summary().calls());
         data.put("shareOfEndpointTime", ListProblemsTool.share(p.summary().shareOfTime()));

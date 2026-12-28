@@ -238,5 +238,22 @@
     "fix" : "Move the call out of the transaction.",
     "fixCode" : "var order = orders.load(id);\nvar rate = rates.fetch(order);\norders.saveRate(id, rate);",
     "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "FK_WITHOUT_INDEX",
+    "name" : "Foreign key without index",
+    "group" : "Database and settings",
+    "description" : "The database has no index to find the rows that point to one parent row.",
+    "now" : {
+      "label" : "40,000 rows read",
+      "bars" : [ 300 ]
+    },
+    "afterFix" : {
+      "label" : "12 rows read",
+      "bars" : [ 6 ]
+    },
+    "foundWhen" : "No index starts with the foreign key, and the application joins or filters by it or deletes parent rows.",
+    "fix" : "Add an index on the foreign key.",
+    "fixCode" : "CREATE INDEX ON pets (owner_id);",
+    "fixCheck" : "Next analysis no longer finds it"
   } ]
 }

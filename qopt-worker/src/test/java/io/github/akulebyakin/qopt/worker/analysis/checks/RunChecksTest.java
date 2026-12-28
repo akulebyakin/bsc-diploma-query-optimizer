@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.protocol.ConnectionUse;
@@ -33,7 +35,7 @@ class RunChecksTest {
             uses.put("r" + i, new ConnectionUse(1510 * MILLIS, sqlMillis * MILLIS, 1500 * MILLIS, 1005));
         }
         trace.add("quick", "POST /orders", LOAD, 1000, null, null);
-        return trace.run(new HeldConnectionCheck(uses)).stream().findFirst().orElse(null);
+        return trace.run(new HeldConnectionCheck(uses, Set.of(), false)).stream().findFirst().orElse(null);
     }
 
     @Test
@@ -64,8 +66,42 @@ class RunChecksTest {
             trace.add(r, JOB, LOAD, 3000, null, null);
             uses.put(r, new ConnectionUse(2000 * MILLIS, MILLIS, 1990 * MILLIS, 1000));
         }
-        assertThat(trace.run(new HeldConnectionCheck(uses))).singleElement()
+        assertThat(trace.run(new HeldConnectionCheck(uses, Set.of(), false))).singleElement()
                 .satisfies(f -> assertThat(f.fingerprint()).isEqualTo(StatementFingerprint.of(LOAD)));
+    }
+
+    /** Three requests of the service {@code shop} that waited, the first {@code outside} of them after the commit. */
+    private static CheckFinding waited(String endpoint, int outside, Set<String> openInView, boolean several) {
+        Trace trace = new Trace();
+        Map<String, ConnectionUse> uses = new HashMap<>();
+        for (int i = 0; i < 3; i++) {
+            trace.addOf("shop", "r" + i, endpoint, LOAD, 1000);
+            uses.put("r" + i, new ConnectionUse(1510 * MILLIS, 10 * MILLIS, 1500 * MILLIS, 1005, i >= outside));
+        }
+        return trace.run(new HeldConnectionCheck(uses, openInView, several)).get(0);
+    }
+
+    @Test
+    void aWaitAfterTheTransactionIsPutDownToOpenSessionInView() {
+        CheckFinding finding = waited("GET /owners", 2, Set.of("shop"), true);
+
+        assertThat(Trace.fact(finding, "cause_type")).isEqualTo("OPEN_SESSION_IN_VIEW");
+        assertThat(Trace.fact(finding, "service")).isEqualTo("shop");
+        assertThat(Trace.fact(finding, "cause")).startsWith("Open Session in View");
+        assertThat(Trace.fact(finding, "advice")).contains("spring.jpa.open-in-view=false")
+                .contains("LazyInitializationException");
+        assertThat(waited("GET /owners", 2, Set.of("shop"), false).facts()).noneMatch(f -> f.name().equals("service"));
+    }
+
+    @Test
+    void anyOtherWaitKeepsTheGeneralAdvice() {
+        for (CheckFinding finding : List.of(
+                waited("GET /owners", 1, Set.of("shop"), true),
+                waited("GET /owners", 3, Set.of("billing"), true),
+                waited(JOB, 3, Set.of("shop"), true))) {
+            assertThat(finding.facts()).noneMatch(f -> f.name().equals("cause_type"));
+            assertThat(Trace.fact(finding, "cause")).startsWith("Not recorded");
+        }
     }
 
     // C20

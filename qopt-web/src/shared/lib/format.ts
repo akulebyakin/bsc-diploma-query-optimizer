@@ -42,6 +42,10 @@ export const formatDuration = (ms: number): string => ms.toFixed(ms < 1 ? 3 : ms
 export const formatWholeMs = (value: number): string =>
   `${value >= 9.95 ? formatCount(Math.round(value)) : Number(value.toFixed(value > 0 && value < 0.1 ? 2 : 1))} ms`;
 
+/** 6138 -> "6.1 s": the time of a held connection. */
+export const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+/** Time a connection was kept: the collector does not report less than 0.1 s. */
+export const formatHeld = (ms: number): string => (ms < 100 ? 'under 0.1 s' : formatSeconds(ms));
 export const formatMs = (ms: number): string => `${formatDuration(ms)} ms`;
 /** 4.58 -> "4.6x"; near 1 two decimals, so that a small change does not read as none: 1.04 -> "1.04x" */
 const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1)}x`;

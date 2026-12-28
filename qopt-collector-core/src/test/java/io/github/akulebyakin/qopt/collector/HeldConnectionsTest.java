@@ -11,6 +11,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,8 +77,8 @@ class HeldConnectionsTest {
     @Test
     void sqlOfAnInnerTransactionIsWork() throws Exception {
         HeldConnections held = new HeldConnections();
-        held.opened("outer");
-        held.opened("inner");
+        held.opened("outer", false);
+        held.opened("inner", false);
         Thread.sleep(120);
         held.worked(118 * MILLIS);
         held.closed("inner");
@@ -106,6 +107,34 @@ class HeldConnectionsTest {
         }
         assertThat(RequestContext.finish().connection().idleNanos()).isGreaterThanOrEqualTo(110 * MILLIS);
         assertThat(collector.stats().internalErrors()).isEqualTo(errors);
+    }
+
+    private static boolean waitedInTransaction(boolean pooledManualCommit, Consumer<HeldConnections> work)
+            throws Exception {
+        HeldConnections held = new HeldConnections();
+        held.opened("c", pooledManualCommit);
+        work.accept(held);
+        Thread.sleep(110);
+        held.closed("c");
+        return held.mostIdle().idleInTransaction();
+    }
+
+    /** Whether the longest wait was inside a transaction tells a long transaction from Open Session in View. */
+    @Test
+    void tellsAWaitInsideATransactionFromOneAfterIt() throws Exception {
+        assertThat(waitedInTransaction(false, h -> h.worked(1))).as("auto-commit").isFalse();
+        assertThat(waitedInTransaction(false, h -> h.autoCommit("c", false))).as("begun").isTrue();
+        assertThat(waitedInTransaction(false, h -> {
+            h.autoCommit("c", false);
+            h.worked(1);
+            h.ended("c", 1);
+            h.autoCommit("c", true);
+        })).as("committed").isFalse();
+        assertThat(waitedInTransaction(true, h -> h.worked(1))).as("a pool without auto-commit").isTrue();
+        assertThat(waitedInTransaction(true, h -> {
+            h.worked(1);
+            h.ended("c", 1);
+        })).as("a pool without auto-commit, committed").isFalse();
     }
 
     private void readThreeRows() throws Exception {

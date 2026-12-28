@@ -16,6 +16,7 @@
     <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
     <maven.compiler.release>17</maven.compiler.release>
     <temporal.version>1.42.0</temporal.version>
+    <old-temporal.version>1.22.3</old-temporal.version>
   </properties>
 
   <dependencyManagement>
@@ -67,7 +68,7 @@
       <groupId>io.temporal</groupId>
       <artifactId>temporal-spring-boot-autoconfigure</artifactId>
       <version>${temporal.version}</version>
-      <scope>test</scope>
+      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
@@ -91,4 +92,40 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- the same tests with the first starter that people still use: it ignores WorkerInterceptor beans (ADR 0098) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>old-temporal</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <reportsDirectory>${project.build.directory}/surefire-reports-old-temporal</reportsDirectory>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>io.temporal:*</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <additionalClasspathDependencies>
+                <additionalClasspathDependency>
+                  <groupId>io.temporal</groupId>
+                  <artifactId>temporal-testing</artifactId>
+                  <version>${old-temporal.version}</version>
+                </additionalClasspathDependency>
+                <additionalClasspathDependency>
+                  <groupId>io.temporal</groupId>
+                  <artifactId>temporal-spring-boot-autoconfigure-alpha</artifactId>
+                  <version>${old-temporal.version}</version>
+                </additionalClasspathDependency>
+              </additionalClasspathDependencies>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

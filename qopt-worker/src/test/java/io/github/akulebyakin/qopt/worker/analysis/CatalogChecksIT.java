@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
@@ -19,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class CatalogChecksIT extends AbstractWorkerIT {
 
     static final String ANALYSIS_URL = createDatabase("petclinic_checks_copy",
-            "/petclinic/schema.sql", "/petclinic/scale-data.sql");
+            "/petclinic/schema.sql", "/petclinic/scale-data.sql", "/checks/foreign-keys.sql");
 
     @DynamicPropertySource
     static void analysisDatabase(DynamicPropertyRegistry registry) {
@@ -61,6 +62,26 @@ class CatalogChecksIT extends AbstractWorkerIT {
                 .isEqualTo(names.size());
     }
 
+    /** Check C21 (ADR 0098): the pets are joined to their type, but looked up by owner, whose key has an index. */
+    @Test
+    void foreignKeysWithoutAUsableIndexAreReadFromTheCatalog() {
+        try (AnalysisDatabase.Session session = JdbcAnalysisDatabase.openSession(ANALYSIS_URL, databaseUser(),
+                databasePassword(), Duration.ofSeconds(10))) {
+            assertThat(session.foreignKeysWithoutIndex()).extracting(AnalysisDatabase.ForeignKey::name)
+                    .containsExactly("missing_no_index", "missing_partial_index", "missing_second_in_index",
+                            "missing_two_columns", "pets_type_id_fkey");
+            assertThat(session.foreignKeysWithoutIndex()).filteredOn(k -> k.name().equals("missing_two_columns"))
+                    .singleElement().satisfies(k -> {
+                        assertThat(k.columns()).containsExactly("c", "d");
+                        assertThat(k.table().schema()).isEqualTo("fk");
+                        assertThat(k.referencedTable()).isEqualTo("parent");
+                    });
+        }
+        long projectId = storeSpike();
+        service.analyze(projectId).orElseThrow();
+        assertThat(readModelAsOwner().problems(projectId, null, "FK_WITHOUT_INDEX", null)).isEmpty();
+    }
+
     @Test
     void theNewestMappingReportFeedsTheMappingChecks() {
         // ADR 0064: two reports; the newer one has Owner.pets EAGER and Open Session in View off
@@ -81,8 +102,8 @@ class CatalogChecksIT extends AbstractWorkerIT {
                     projectId, report[0], report[1]);
         }
 
-        assertThat(readModelAsOwner().latestMapping(projectId)).hasValueSatisfying(r ->
-                assertThat(r.ormVersion()).isEqualTo("Hibernate 6.6.53.Final"));
+        assertThat(readModelAsOwner().latestMappings(projectId)).containsOnlyKeys("petclinic")
+                .hasEntrySatisfying("petclinic", r -> assertThat(r.ormVersion()).isEqualTo("Hibernate 6.6.53.Final"));
         service.analyze(projectId).orElseThrow();
 
         List<Problem> eager = readModelAsOwner().problems(projectId, null, "EAGER_FETCH", null);
@@ -95,7 +116,40 @@ class CatalogChecksIT extends AbstractWorkerIT {
             assertThat(p.statementSql()).contains("from pets");
         });
         assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).isEmpty();
-        assertThat(readModelAsOwner().latestMapping(projectId + 1000)).isEmpty();
+        assertThat(readModelAsOwner().latestMappings(projectId + 1000)).isEmpty();
+    }
+
+    @Test
+    void everyServiceOfAProjectIsCheckedWithItsOwnReportAndStatements() {
+        // ADR 0098: both services send GET /owners; Open Session in View is on in petclinic only, visits starts last
+        long projectId = storeSpike();
+        fixtures.batch(projectId, SpikeBatches.ofService("visits",
+                SpikeBatches.ownerList(SpikeBatches.start(), "req-visits", 1)));
+        for (String[] service : new String[][] {{"petclinic", "10:00", "true"}, {"visits", "11:00", "false"},
+                {"without-statements", "12:00", "true"}}) {
+            adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
+                    + " entity_count, report) VALUES (?, ?::timestamptz, now(), ?, '0.1.0', 0, ?::jsonb)",
+                    projectId, "2026-11-01T" + service[1] + ":00Z", service[0], """
+                    {"protocolVersion":1,"appName":"%s","collectorVersion":"0.1.0","sentAtEpochMillis":0,
+                     "ormVersion":null,"openInView":%s,"settings":{},"entities":[],"associations":[]}"""
+                            .formatted(service[0], service[2]));
+        }
+
+        service.analyze(projectId).orElseThrow();
+
+        assertThat(readModelAsOwner().services(projectId)).containsExactly("petclinic", "visits");
+        assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).singleElement()
+                .satisfies(p -> assertThat(p.generic().facts().getFirst())
+                        .isEqualTo(new Problem.Fact("service", "Service", "petclinic", null)));
+        assertThat(adminJdbc.queryForObject("SELECT subject FROM v_problem_list WHERE project_id = ?"
+                + " AND type = 'OPEN_SESSION_IN_VIEW'", String.class, projectId)).isEqualTo("petclinic");
+        List<AnalysisRepository.FingerprintGroup> all = readModelAsOwner()
+                .fingerprintGroups(projectId, AnalysisWindow.ALL);
+        var byService = readModelAsOwner().fingerprintGroupsByService(projectId, AnalysisWindow.ALL);
+        assertThat(byService).containsOnlyKeys("petclinic", "visits");
+        assertThat(byService.values().stream().flatMap(List::stream)
+                .mapToLong(AnalysisRepository.FingerprintGroup::calls).sum())
+                .isEqualTo(all.stream().mapToLong(AnalysisRepository.FingerprintGroup::calls).sum());
     }
 
     @Test

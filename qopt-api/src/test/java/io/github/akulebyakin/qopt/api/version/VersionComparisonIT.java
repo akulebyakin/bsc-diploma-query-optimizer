@@ -81,6 +81,22 @@ class VersionComparisonIT extends AbstractApiIT {
     }
 
     @Test
+    void showsHowLongAConnectionWasKept() throws Exception {
+        long orders = endpoint("GET /orders");
+        runs(orders, "TESTS", "1.4.0", "2 hours", 25, 3, ms(10), ms(20));
+        runs(orders, "TESTS", "1.5.0", "1 hour", 25, 3, ms(10), ms(20));
+        fixtures.admin().update("""
+                UPDATE request_event SET connection_ns = 3000000000, connection_database_ns = 1, idle_ns = 1,
+                       idle_since = started_at
+                 WHERE project_id = ? AND app_version = '1.4.0'""", project);
+
+        read(COMPARE + "&source=TESTS")
+                .andExpect(jsonPath("$.works[0].before.heldMedianMs").value(3000.0))
+                .andExpect(jsonPath("$.works[0].before.heldMaxMs").value(3000.0))
+                .andExpect(jsonPath("$.works[0].after.heldMedianMs").doesNotExist());
+    }
+
+    @Test
     void theResponseTimeDecidesNotTheDatabase() throws Exception {
         long page = endpoint("GET /orders");
         runs(page, "APPLICATION", "1.4.0", "2 hours", 25, 11, ms(30), ms(50));

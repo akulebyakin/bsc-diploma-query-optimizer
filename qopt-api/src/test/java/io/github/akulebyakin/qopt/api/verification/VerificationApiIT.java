@@ -236,6 +236,16 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("NO_WORKLOAD"));
 
+        // a constant that the collector masked cannot be replayed, so such executions are no workload (ADR 0098)
+        Suggestion masked = fixtures.suggestion(project, "select p.id from pets p where p.type_id = ? and p.sex = ?");
+        fixtures.requests(masked, 2, Duration.ofHours(1));
+        fixtures.admin().update("UPDATE statement_event SET params = params - 1 WHERE statement_text_id = ?",
+                masked.statementTextId());
+        mvc.perform(start(masked.recommendationId(), body(snapshot, "GET /owners|24h", 10), developer,
+                        PlatformRole.DEVELOPER))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("NO_WORKLOAD"));
+
         expectFieldError(body(snapshot, "GET /owners|24h", 9), "repetitions", "OUT_OF_RANGE");
         expectFieldError(body(snapshot, "GET /owners|24h", 51), "repetitions", "OUT_OF_RANGE");
         expectFieldError("{\"snapshotId\":" + snapshot + ",\"repetitions\":10}", "workloadId", "REQUIRED");

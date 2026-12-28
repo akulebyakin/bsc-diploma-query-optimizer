@@ -35,6 +35,6 @@ final class FixPlanMapper {
 
     private static EndpointLoad toLoad(LiveCheck.Load load) {
         return load == null ? null : new EndpointLoad(load.requests(), load.queriesPerRequest(),
-                load.problemQueriesPerRequest(), load.problemQueryMs());
+                load.problemQueriesPerRequest(), load.problemQueryMs(), load.heldMedianMs(), load.heldMaxMs());
     }
 }

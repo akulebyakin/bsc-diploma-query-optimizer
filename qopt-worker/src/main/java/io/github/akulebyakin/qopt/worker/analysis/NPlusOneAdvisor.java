@@ -46,8 +46,11 @@ public final class NPlusOneAdvisor {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern GROUP_BY = Pattern.compile("\\bgroup\\s+by\\b", Pattern.CASE_INSENSITIVE);
 
-    /** Everything a later verification needs, plus the text shown to the developer. */
-    public record Fix(String childTable, String fkColumn, String parentTable, String association, int batchSize,
+    /**
+     * Everything a later verification needs, plus the text shown to the developer. {@code batchSize} is null when one
+     * statement reads all ids.
+     */
+    public record Fix(String childTable, String fkColumn, String parentTable, String association, Integer batchSize,
                       String beforeSql, String afterSqlTemplate, String afterSqlNote, String parentSql,
                       List<OrmChange> ormChanges, String summary) {
     }
@@ -66,6 +69,18 @@ public final class NPlusOneAdvisor {
      *         {@code ORDER BY} without row limits follows
      */
     public static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable) {
+        return advise(finding, referencedTable, false);
+    }
+
+    /**
+     * The fix for rows loaded one by one by their own primary key, as {@code findById} in a loop does (ADR 0098): one
+     * query for all ids. There is no parent and no association, so batch fetching and {@code JOIN FETCH} do not apply.
+     */
+    public static Optional<Fix> adviseById(NPlusOneFinding finding) {
+        return advise(finding, Optional.empty(), true);
+    }
+
+    private static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable, boolean byId) {
         Optional<TableRef> child = firstTable(finding.sql());
         if (child.isEmpty()) {
             return Optional.empty();
@@ -129,6 +144,14 @@ public final class NPlusOneAdvisor {
                     List.of(new OrmChange(OrmChange.GROUP_BY_QUERY, association, snippet)),
                     "N+1 on " + association + ": up to " + finding.repeatMax() + " aggregate queries per " + unit + " at "
                             + location + "; read all values with one query and GROUP BY " + column));
+        }
+        if (byId) {
+            String key = childTable + "." + fkColumn;
+            return Optional.of(new Fix(childTable, fkColumn, null, key, null, finding.sql(), afterSql, afterNote, null,
+                    List.of(new OrmChange(OrmChange.FIND_ALL_BY_ID, key, "findAllById(ids)")),
+                    childTable + " is loaded by id up to " + finding.repeatMax() + " times per " + unit + " at "
+                            + location + "; load all ids with one query: findAllById(ids), or where " + fkColumn
+                            + " in (:ids)"));
         }
         String parent = parentTable == null ? "(parent)" : parentTable;
         List<OrmChange> changes = new ArrayList<>();

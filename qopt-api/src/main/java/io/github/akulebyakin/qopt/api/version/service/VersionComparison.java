@@ -30,8 +30,12 @@ public record VersionComparison(Evidence evidence, Side before, Side after, List
     public record Side(String version, long runs, Instant firstRunAt, Instant lastRunAt) {
     }
 
-    /** Figures of one kind of work in one version; {@code responseNs} is {@code null} when it was not measured. */
-    public record Figures(long runs, double statementsPerRun, double databaseNs, Double responseNs) {
+    /**
+     * Figures of one kind of work in one version; {@code responseNs} is {@code null} when it was not measured, and the
+     * median and longest time with a connection when no run kept one for 0.1 s (ADR 0098).
+     */
+    public record Figures(long runs, double statementsPerRun, double databaseNs, Double responseNs, Double heldNs,
+            Double heldMaxNs) {
     }
 
     /** Time after / before with its 95 % interval and the verdict of ADR 0074; below 1 means faster. */

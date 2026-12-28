@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.analysis.checks;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.worker.analysis.Problem;
@@ -48,6 +49,17 @@ public record CheckFinding(
                         List<Problem.Fact> facts) {
         this(type, endpoint, fingerprint, sql, calls, durationNanos, shareOfEndpointTime, location, subject, facts,
                 null);
+    }
+
+    /**
+     * The finding of one of several services of a project (ADR 0098): the service is a fact, and part of the subject, so
+     * that the same finding of two services is two problems.
+     */
+    public CheckFinding ofService(String service) {
+        List<Problem.Fact> named = new ArrayList<>(facts);
+        named.addFirst(Problem.Fact.of("service", "Service", service));
+        return new CheckFinding(type, endpoint, fingerprint, sql, calls, durationNanos, shareOfEndpointTime, location,
+                service + ": " + (subject == null ? fingerprint : subject), named, suggestion);
     }
 
     /** The finding as an open problem. */

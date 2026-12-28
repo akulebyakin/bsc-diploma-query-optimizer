@@ -71,7 +71,8 @@ final class VersionMapper {
     private static VersionComparisonResponse.Figures figures(Figures f) {
         return f == null ? null : new VersionComparisonResponse.Figures(f.runs(),
                 Math.round(f.statementsPerRun() * 10) / 10.0, millis(f.databaseNs()),
-                f.responseNs() == null ? null : millis(f.responseNs()));
+                f.responseNs() == null ? null : millis(f.responseNs()),
+                f.heldNs() == null ? null : millis(f.heldNs()), f.heldMaxNs() == null ? null : millis(f.heldMaxNs()));
     }
 
     private static VersionComparisonResponse.Ratio ratio(Ratio r) {

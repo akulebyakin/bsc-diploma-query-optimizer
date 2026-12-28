@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-26
+- Amended by: ADR 0098
 
 ## Context
 The collector knew one kind of work: an HTTP request. SQL of a scheduled job, a message listener, an `@Async` method

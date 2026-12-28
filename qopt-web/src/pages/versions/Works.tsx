@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { ComparedWork, VersionTest } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { formatQueries, formatWholeMs } from '@/shared/lib/format';
+import { formatHeld, formatQueries, formatWholeMs } from '@/shared/lib/format';
 import { Chip, Icon, InfoTip, Table } from '@/shared/ui';
 import { workOf, type Row } from './comparison';
 import styles from './VersionsPage.module.css';
@@ -214,8 +214,17 @@ function Times({ work, longest, pair }: { work: ComparedWork; longest: number; p
           </span>
         );
       })}
+      <Held work={work} />
     </span>
   );
+}
+
+/** Usual time with a database connection; nothing when no run of either version kept one for long. */
+function Held({ work }: { work: ComparedWork }) {
+  const [before, after] = [work.before, work.after];
+  if (before?.heldMedianMs == null && after?.heldMedianMs == null) return null;
+  const text = [before, after].flatMap((f) => (f ? [formatHeld(f.heldMedianMs ?? 0)] : [])).join(' → ');
+  return <span className={styles.caption}>{`With a connection: ${text}`}</span>;
 }
 
 function Verdict({ outcome: { label, tone, icon, detail } }: { outcome: Row['outcome'] }) {

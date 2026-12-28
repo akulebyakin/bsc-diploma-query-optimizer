@@ -202,7 +202,7 @@ class IngestIT extends AbstractIngestIT {
         ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
                 List.of(other, TestBatches.ownersStatement("r9")), TrafficSource.APPLICATION, List.of(new RequestEvent(
                 "j1", "JOB InvoiceJob.sendPending", 1793567999120L, 1_540_000_000L, 30_000_000, 21,
-                new ConnectionUse(1_500_000_000L, 20_000_000, 1_400_000_000L, 1793567999150L))))));
+                new ConnectionUse(1_500_000_000L, 20_000_000, 1_400_000_000L, 1793567999150L, true))))));
 
         assertThat(adminJdbc.queryForList("SELECT rows_read FROM statement_event WHERE project_id = ? ORDER BY id",
                 Long.class, projectId)).containsExactly(750L, null);
@@ -210,9 +210,8 @@ class IngestIT extends AbstractIngestIT {
                 Long.class, projectId)).containsExactly(700L, null);
         assertThat(adminJdbc.queryForList("""
                 SELECT concat_ws(' ', request_id, connection_ns, connection_database_ns, idle_ns,
-                                 extract(epoch FROM idle_since) * 1000) FROM request_event ORDER BY 1""", String.class))
-                .satisfiesExactly(c1 -> assertThat(c1).isEqualTo("c1"), j1 -> assertThat(j1)
-                        .startsWith("j1 1500000000 20000000 1400000000 1793567999150"));
+                                 (extract(epoch FROM idle_since) * 1000)::bigint, idle_in_transaction) FROM request_event ORDER BY 1""", String.class))
+                .containsExactly("c1", "j1 1500000000 20000000 1400000000 1793567999150 t");
         // r9 belongs to a request that the collector reports when it ends
         assertThat(adminJdbc.queryForList("""
                 SELECT r.request_id || ' ' || e.kind || ' ' || (r.duration_ns IS NULL) FROM request_event r

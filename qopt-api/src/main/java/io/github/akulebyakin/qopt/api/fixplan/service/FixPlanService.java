@@ -172,13 +172,17 @@ public class FixPlanService {
     }
 
     private PlannedFix fix(FixPlanRow row, SuggestionDetails suggestion) {
-        boolean measurable = measurable(row.type(), row.endpointId(), row.fingerprintId());
+        boolean held = row.type() == ProblemType.HELD_CONNECTION;
+        boolean measurable = row.endpointId() != null && row.fingerprintId() != null
+                && (!held || row.heldBefore() != null);
         boolean changed = row.codeChangedAt() != null && mayGoIntoCode(suggestion);
         Instant since = !changed ? null : row.restartedAt() == null ? row.codeChangedAt() : row.restartedAt();
         EndpointLoad after = since != null && measurable
                 ? rows.since(row.endpointId(), row.fingerprintId(), since) : EndpointLoad.NONE;
-        LiveCheck live = LiveCheck.of(suggestion == null ? null : suggestion.summary().kind(), row.before(), since,
-                after);
+        LiveCheck live = held && measurable
+                ? LiveCheck.ofHeldConnection(row.before(), row.heldBefore(), since, after,
+                        since == null ? null : rows.heldSince(row.endpointId(), since))
+                : LiveCheck.of(suggestion == null ? null : suggestion.summary().kind(), row.before(), since, after);
         String problemTitle = ProblemTexts.title(row.type(), row.statement(),
                 new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject(), row.endpoint()));
         return new PlannedFix(row.id(), row.problemId(), problemTitle,
@@ -187,11 +191,6 @@ public class FixPlanService {
                 step(suggestion, changed, measurable, live), row.endpoint(),
                 ProblemTexts.placeInCode(row.className(), row.methodName()), row.lineNumber(), row.statement(),
                 row.advice(), row.addedAt(), changed ? row.codeChangedAt() : null, live);
-    }
-
-    /** A shorter hold of a connection changes neither the queries nor their time, so requests cannot confirm it. */
-    static boolean measurable(ProblemType type, Long endpointId, Long fingerprintId) {
-        return endpointId != null && fingerprintId != null && type != ProblemType.HELD_CONNECTION;
     }
 
     static FixStep step(SuggestionDetails suggestion, boolean changed, boolean measurable, LiveCheck live) {

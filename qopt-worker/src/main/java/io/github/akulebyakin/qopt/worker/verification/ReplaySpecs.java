@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
@@ -97,12 +98,14 @@ class ReplaySpecs {
     private ReplaySpec.NPlusOne nPlusOne(long verificationId) {
         return jdbc.query("""
                 SELECT o.child_table, o.fk_column, o.parent_table, o.batch_size, o.after_sql_template,
-                       o.after_sql_note, ps.normalized_sql AS parent_sql, ps.params, ps.executions, ps.recorded
+                       o.after_sql_note, ps.normalized_sql AS parent_sql, ps.params, ps.executions, ps.recorded,
+                       CASE WHEN o.orm_changes @> jsonb_build_array(jsonb_build_object('type', ?::text))
+                            THEN greatest(2, round(ne.repeat_median)::int) END AS ids_per_run
                 FROM verification_run v
                 JOIN orm_fix_recommendation o ON o.recommendation_id = v.recommendation_id
                 JOIN recommendation r ON r.id = v.recommendation_id
                 LEFT JOIN LATERAL (
-                    SELECT n.parent_fingerprint_id
+                    SELECT n.parent_fingerprint_id, n.repeat_median
                     FROM problem_detection d
                     JOIN n_plus_one_evidence n ON n.problem_id = d.problem_id AND n.analysis_run_id = d.analysis_run_id
                     WHERE d.problem_id = r.problem_id
@@ -122,12 +125,14 @@ class ReplaySpecs {
                     String params = rs.getString("params");
                     int batchSize = rs.getInt("batch_size");
                     Integer batch = rs.wasNull() ? null : batchSize;
+                    int ids = rs.getInt("ids_per_run");
+                    Integer idsPerRun = rs.wasNull() ? null : ids;
                     return new ReplaySpec.NPlusOne(rs.getString("parent_sql"),
                             params == null ? null : json.readValue(params, SHAPES), rs.getLong("executions"),
                             rs.getLong("recorded"), rs.getString("child_table"), rs.getString("fk_column"),
                             rs.getString("parent_table"), batch, rs.getString("after_sql_template"),
-                            rs.getString("after_sql_note"));
-                }, verificationId).stream().findFirst().orElse(null);
+                            rs.getString("after_sql_note"), idsPerRun);
+                }, OrmChange.FIND_ALL_BY_ID, verificationId).stream().findFirst().orElse(null);
     }
 
     /** Milliseconds with three decimals ({@code numeric(8,3)}) to nanoseconds. */

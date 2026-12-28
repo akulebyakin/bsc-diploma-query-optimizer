@@ -79,7 +79,8 @@ public final class JsonWriter {
                 field(sb, "heldNanos").append(c.heldNanos()).append(',');
                 field(sb, "databaseNanos").append(c.databaseNanos()).append(',');
                 field(sb, "idleNanos").append(c.idleNanos()).append(',');
-                field(sb, "idleSinceEpochMillis").append(c.idleSinceEpochMillis()).append('}');
+                field(sb, "idleSinceEpochMillis").append(c.idleSinceEpochMillis()).append(',');
+                field(sb, "idleInTransaction").append(c.idleInTransaction()).append('}');
             }
             sb.append('}');
         }

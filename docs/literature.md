@@ -38,6 +38,7 @@ Status: `opened` = primary page opened on 2026-10-26 and facts taken from it; `n
 | 32 | Spring Boot issue 47547 (default of spring.jpa.open-in-view) | issue | opened | reference-manual page | Open session in view; check C17 |
 | 33 | Baeldung, Programmatic Transaction Management in Spring | blog | opened | primary Spring or HikariCP page | A slow external call inside a transaction keeps the connection; check C19 |
 | 34 | S. Maheshwary, Transactional Outbox with RabbitMQ, part 2 | blog | opened | - | Next attempt time keeps failing rows out of the next polls; check C20 |
+| 35 | PostgreSQL documentation, 5.5.5 Foreign Keys | documentation | opened | - | No index is created for the referencing columns; check C21 |
 
 ## Search backlog (before any novelty claim)
 - Replay-based verification of index/ORM recommendations in Java/PostgreSQL (Google Scholar, arXiv, ACM DL, IEEE Xplore).

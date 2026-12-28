@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-26
+- Amended by: ADR 0098
 
 ## Context
 Two defects of background work leave no trace in single statements: a transaction that waits for another service, and a

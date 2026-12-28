@@ -435,4 +435,51 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.suggestions[49].history", hasSize(2)));
         assertThat(statements.count()).isEqualTo(one);
     }
+
+    /** ADR 0098: only a held connection that names the setting, in the service where the setting is on. */
+    @Test
+    void aHeldConnectionIsLedByTheOpenSessionInViewOfItsService() {
+        Project shop = FIXTURES.project("SKIPPED");
+        long setting = FIXTURES.problem(shop, "OPEN_SESSION_IN_VIEW", "open in view", 1, 0.1);
+        FIXTURES.fact(shop, setting, 1, "service", "shop");
+        long held = heldConnection(shop, "select 1", "shop", true);
+        long other = heldConnection(shop, "select 2", "billing", true);
+        long inTransaction = heldConnection(shop, "select 3", "shop", false);
+
+        assertThat(lead(held)).isEqualTo(setting);
+        assertThat(lead(other)).isEqualTo(other);
+        assertThat(lead(inTransaction)).isEqualTo(inTransaction);
+        assertThat(lead(setting)).isEqualTo(setting);
+    }
+
+    /** ADR 0098: the full scan and the foreign key behind it are one missing index. */
+    @Test
+    void aForeignKeyWithoutIndexIsGroupedWithTheFullScanThatNeedsIt() throws Exception {
+        Project shop = FIXTURES.project("SKIPPED");
+        long scan = FIXTURES.problem(shop, "FULL_SCAN", "select * from pets where owner_id=?", 1, 0.1);
+        long key = FIXTURES.problem(shop, "FK_WITHOUT_INDEX", "delete from owners where id=?", 1, 0.1);
+        FIXTURES.fact(shop, key, 1, "table", "public.pets");
+        FIXTURES.fact(shop, key, 2, "foreign_key", "pets.owner_id");
+        long index = FIXTURES.indexSuggestion(shop, scan, "Index on owner_id");
+        FIXTURES.jdbc().update("INSERT INTO recommendation_problem (recommendation_id, problem_id, project_id)"
+                + " VALUES (?, ?, ?)", index, key, shop.id());
+
+        assertThat(lead(key)).isEqualTo(scan);
+        assertThat(FIXTURES.jdbc().queryForObject("SELECT subject FROM v_problem_list WHERE problem_id = ?",
+                String.class, key)).isEqualTo("pets.owner_id");
+    }
+
+    private static long heldConnection(Project project, String sql, String service, boolean openSession) {
+        long id = FIXTURES.problem(project, "HELD_CONNECTION", sql, 3, 0.1);
+        FIXTURES.fact(project, id, 1, "service", service);
+        if (openSession) {
+            FIXTURES.fact(project, id, 2, "cause_type", "OPEN_SESSION_IN_VIEW");
+        }
+        return id;
+    }
+
+    private static Long lead(long problemId) {
+        return FIXTURES.jdbc().queryForObject("SELECT lead_problem_id FROM v_problem_list WHERE problem_id = ?",
+                Long.class, problemId);
+    }
 }

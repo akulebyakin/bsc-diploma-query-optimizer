@@ -16,6 +16,13 @@ final class StubSession implements AnalysisDatabase.Session {
     /** Columns of every table, as text. */
     final List<String> columns = new ArrayList<>();
 
+    final List<AnalysisDatabase.ForeignKey> foreignKeysWithoutIndex = new ArrayList<>();
+
+    @Override
+    public List<AnalysisDatabase.ForeignKey> foreignKeysWithoutIndex() {
+        return foreignKeysWithoutIndex;
+    }
+
     StubSession table(String name, double rows) {
         tables.add(new AnalysisDatabase.Table(tables.size() + 1, "public", name, rows));
         return this;

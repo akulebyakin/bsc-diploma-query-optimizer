@@ -13,7 +13,9 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -26,6 +28,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -133,6 +136,32 @@ public class QoptAutoConfiguration {
     @ConditionalOnProperty(prefix = "qopt", name = "background-runs", havingValue = "true", matchIfMissing = true)
     static QoptWorkPostProcessor qoptWorkPostProcessor(ObjectProvider<BackgroundRuns> runs) {
         return new QoptWorkPostProcessor(runs);
+    }
+
+    /** Passes these runs on to Spring task executors (ADR 0098). */
+    @Bean
+    @ConditionalOnProperty(prefix = "qopt", name = "background-runs", havingValue = "true", matchIfMissing = true)
+    static QoptPoolPostProcessor qoptPoolPostProcessor(ObjectProvider<BackgroundRuns> runs) {
+        return new QoptPoolPostProcessor(runs);
+    }
+
+    /** Warns at the start if there are Temporal workers but no {@code qopt-temporal} (ADR 0098). */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "io.temporal.worker.WorkerFactory")
+    static class TemporalConfiguration {
+
+        @Bean
+        SmartInitializingSingleton qoptTemporalHint(ConfigurableListableBeanFactory beans) {
+            return () -> {
+                Class<?> workers = ClassUtils.resolveClassName("io.temporal.worker.WorkerFactory",
+                        beans.getBeanClassLoader());
+                if (beans.getBeanNamesForType(workers, true, false).length > 0
+                        && !beans.containsBean("qoptTemporalInterceptor")) {
+                    LOG.warn("qopt does not name the Temporal activities of this application:"
+                            + " add the dependency qopt-temporal");
+                }
+            };
+        }
     }
 
     /** The mapping report of JPA applications (ADR 0064); off with {@code qopt.mapping-report=false}. */

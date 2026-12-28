@@ -145,12 +145,13 @@ public class IngestRepository {
                 WITH stored AS (
                     INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
                                                database_ns, statement_count, connection_ns,
-                                               connection_database_ns, idle_ns, idle_since, app_version)
+                                               connection_database_ns, idle_ns, idle_since,
+                                               idle_in_transaction, app_version)
                     SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n, k.ch, k.cd, k.ci,
-                           to_timestamp(k.cs / 1000.0), ?
+                           to_timestamp(k.cs / 1000.0), k.ct, ?
                       FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[],
-                                  ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[])
-                           WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, o)
+                                  ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::boolean[])
+                           WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, ct, o)
                      ORDER BY k.o
                     ON CONFLICT (project_id, request_id) DO UPDATE
                        SET database_ns = request_event.database_ns + EXCLUDED.database_ns,
@@ -185,7 +186,9 @@ public class IngestRepository {
                 array("int8", rows.stream().map(RequestRow::databaseNanos).toArray()),
                 array("int4", rows.stream().map(RequestRow::statements).toArray()),
                 connections(rows, ConnectionUse::heldNanos), connections(rows, ConnectionUse::databaseNanos),
-                connections(rows, ConnectionUse::idleNanos), connections(rows, ConnectionUse::idleSinceEpochMillis));
+                connections(rows, ConnectionUse::idleNanos), connections(rows, ConnectionUse::idleSinceEpochMillis),
+                array("bool", rows.stream().map(RequestRow::connection)
+                        .map(use -> use == null ? null : use.idleInTransaction()).toArray()));
     }
 
     private Object connections(List<RequestRow> rows, ToLongFunction<ConnectionUse> value) {

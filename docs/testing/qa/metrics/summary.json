@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-26T00:57Z",
+ "generated": "2026-12-27T23:21Z",
  "linesOfCode": {
-  "java": 37415,
-  "web": 15728,
-  "total": 53143
+  "java": 46814,
+  "web": 18015,
+  "total": 64829
  },
  "cycles": {
   "0": {
@@ -189,51 +189,51 @@
   }
  },
  "defects": {
-  "total": 54,
-  "product": 45,
+  "total": 64,
+  "product": 55,
   "byType": {
    "documentation": 1,
    "environment": 4,
-   "product": 45,
+   "product": 55,
    "test": 4
   },
   "bySeverity": {
    "Critical": 1,
-   "Major": 18,
-   "Minor": 33,
-   "Trivial": 2
+   "Major": 23,
+   "Minor": 37,
+   "Trivial": 3
   },
   "byStatus": {
-   "Closed": 50,
+   "Closed": 60,
    "Open": 4
   },
   "byStage": {
    "post-merge": 6,
    "pre-merge": 10,
-   "system": 38
+   "system": 48
   },
   "byRisk": {
    "R01": 1,
-   "R02": 3,
+   "R02": 4,
    "R03": 4,
    "R04": 3,
    "R05": 1,
    "R07": 1,
-   "R08": 13,
-   "R09": 5,
+   "R08": 19,
+   "R09": 6,
    "R11": 3,
-   "R12": 12,
+   "R12": 14,
    "R13": 3,
    "R15": 5
   },
   "productBySeverity": {
    "Critical": 1,
-   "Major": 15,
-   "Minor": 27,
-   "Trivial": 2
+   "Major": 20,
+   "Minor": 31,
+   "Trivial": 3
   },
-  "densityPerKloc": 0.847,
-  "leakagePreMerge": 0.8444,
+  "densityPerKloc": 0.848,
+  "leakagePreMerge": 0.8727,
   "leakedProduct": [
    "DEF-01",
    "DEF-02",
@@ -272,9 +272,19 @@
    "DEF-51",
    "DEF-52",
    "DEF-53",
-   "DEF-54"
+   "DEF-54",
+   "DEF-55",
+   "DEF-56",
+   "DEF-57",
+   "DEF-58",
+   "DEF-59",
+   "DEF-60",
+   "DEF-61",
+   "DEF-62",
+   "DEF-63",
+   "DEF-64"
   ],
-  "closedShare": 0.9259
+  "closedShare": 0.9375
  },
  "catalogue": {
   "cases": 60,
@@ -301,14 +311,14 @@
  "riskPriorities": {
   "P1": {
    "risks": 6,
-   "defects": 12,
-   "productMajorOrWorse": 6,
+   "defects": 13,
+   "productMajorOrWorse": 7,
    "cases": 24
   },
   "P2": {
    "risks": 5,
-   "defects": 27,
-   "productMajorOrWorse": 9,
+   "defects": 34,
+   "productMajorOrWorse": 12,
    "cases": 25
   },
   "P3": {
@@ -319,8 +329,8 @@
   },
   "P4": {
    "risks": 1,
-   "defects": 12,
-   "productMajorOrWorse": 0,
+   "defects": 14,
+   "productMajorOrWorse": 1,
    "cases": 2
   }
  },
@@ -328,7 +338,7 @@
   "all": {
    "total": 34,
    "withCases": 24,
-   "withAutomated": 27,
+   "withAutomated": 28,
    "passed": 20
   },
   "must": {

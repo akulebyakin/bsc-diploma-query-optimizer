@@ -44,6 +44,14 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
         this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, List.of());
     }
 
+    /**
+     * The query that causes the problem, for the report of an agent; null for a problem of a setting, which is attached
+     * to a query only because every problem needs one.
+     */
+    public String ownQuery() {
+        return summary.type() == ProblemType.OPEN_SESSION_IN_VIEW ? null : query;
+    }
+
     /** The value of the fact {@code name}, or null. */
     public String fact(String name) {
         return facts.stream().filter(f -> f.name().equals(name)).map(Fact::value).findFirst().orElse(null);

@@ -120,7 +120,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
         db.update("""
                 INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, code_location_id,
                                              request_id, started_at, duration_ns, params, batch_size, success)
-                SELECT ?, ?, t.id, ?, ?, 'req-e2e-1', ?, 250000, '[]'::jsonb, 1, true
+                SELECT ?, ?, t.id, ?, ?, 'req-e2e-1', ?, 250000, '[{"index":1,"type":"INTEGER"}]'::jsonb, 1, true
                 FROM statement_text t WHERE t.project_id = ? AND t.sql_sha256 = encode(sha256(convert_to(?, 'UTF8')),
                      'hex')""", project.id(), batch, project.endpointId(), project.locationId(),
                 java.sql.Timestamp.from(at), project.id(), sql);

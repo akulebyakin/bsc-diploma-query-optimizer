@@ -239,6 +239,75 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
         }
 
         @Override
+        public Optional<String> primaryKey(long tableOid) {
+            String sql = """
+                    SELECT a.attname
+                    FROM pg_index i
+                    JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+                    WHERE i.indrelid = ? AND i.indisprimary AND i.indnkeyatts = 1""";
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                ps.setLong(1, tableOid);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
+                }
+            } catch (SQLException e) {
+                throw new AnalysisDatabaseException("cannot read the primary key", e);
+            }
+        }
+
+        @Override
+        public boolean references(long tableOid, long referencedOid) {
+            String sql = "SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE contype = 'f' AND conrelid = ?"
+                    + " AND confrelid = ? AND cardinality(conkey) = 1)";
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                ps.setLong(1, tableOid);
+                ps.setLong(2, referencedOid);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() && rs.getBoolean(1);
+                }
+            } catch (SQLException e) {
+                throw new AnalysisDatabaseException("cannot read foreign keys", e);
+            }
+        }
+
+        @Override
+        public List<ForeignKey> foreignKeysWithoutIndex() {
+            // indkey counts from 0; a partial index that only leaves out NULL serves every comparison with the column
+            String sql = """
+                    SELECT c.conname, t.oid, n.nspname, t.relname, t.reltuples, r.relname,
+                           ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k (attnum, o)
+                                 JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum ORDER BY k.o)
+                    FROM pg_constraint c
+                    JOIN pg_class t ON t.oid = c.conrelid
+                    JOIN pg_namespace n ON n.oid = t.relnamespace
+                    JOIN pg_class r ON r.oid = c.confrelid
+                    WHERE c.contype = 'f' AND c.conparentid = 0
+                      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                      AND NOT EXISTS (
+                          SELECT 1 FROM pg_index i
+                          JOIN pg_class ic ON ic.oid = i.indexrelid
+                          JOIN pg_am m ON m.oid = ic.relam
+                          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                          WHERE i.indrelid = c.conrelid AND i.indisvalid AND m.amname IN ('btree', 'hash')
+                            AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid)
+                                 = '(' || quote_ident(a.attname) || ' IS NOT NULL)')
+                            AND (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey)
+                    ORDER BY n.nspname, t.relname, c.conname""";
+            List<ForeignKey> keys = new ArrayList<>();
+            try (PreparedStatement ps = connection.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    keys.add(new ForeignKey(rs.getString(1),
+                            new Table(rs.getLong(2), rs.getString(3), rs.getString(4), rs.getDouble(5)),
+                            List.of((String[]) rs.getArray(7).getArray()), rs.getString(6)));
+                }
+                return keys;
+            } catch (SQLException e) {
+                throw new AnalysisDatabaseException("cannot read the foreign keys", e);
+            }
+        }
+
+        @Override
         public List<IndexEntry> indexCatalog() {
             String sql = """
                     SELECT n.nspname, t.relname, c.relname, i.indisprimary, i.indisunique,

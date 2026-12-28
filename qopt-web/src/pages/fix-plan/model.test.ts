@@ -54,6 +54,20 @@ describe('effect', () => {
     expect(effect(fix('DONE', loads, 'CREATE_INDEX'))).toEqual({ before: '9.6', after: '1.2', unit: 'ms' });
   });
 
+  it('compares the time with a connection, the longest one where only some requests keep it', () => {
+    const held = (median: number, max: number) => ({ ...load(3, 1), heldMedianMs: median, heldMaxMs: max });
+    expect(effect(fix('DONE', { before: held(4000, 9000), after: held(0, 200) }))).toEqual({
+      before: '4.0 s',
+      after: 'under 0.1 s',
+      unit: 'with a connection',
+    });
+    expect(effect(fix('CHECK_LIVE', { before: held(0, 6000) }))).toEqual({
+      before: '6.0 s',
+      after: null,
+      unit: 'with a connection at most',
+    });
+  });
+
   it('says nothing without recorded requests', () => {
     expect(effect(fix('TEST'))).toBeNull();
     expect(effect(fix('TEST', { before: load(1, 1, null) }, 'CREATE_INDEX'))).toBeNull();

@@ -25,7 +25,7 @@ public class VersionReads {
 
     private static final String WORKS = """
             WITH run AS (
-                SELECT endpoint_id, app_version, duration_ns, database_ns, statement_count,
+                SELECT endpoint_id, app_version, duration_ns, database_ns, statement_count, connection_ns,
                        row_number() OVER (PARTITION BY endpoint_id, app_version
                                           ORDER BY started_at DESC, request_id) AS age,
                        count(*) OVER (PARTITION BY endpoint_id, app_version) AS runs
@@ -34,6 +34,8 @@ public class VersionReads {
             SELECT en.name, run.app_version, max(run.runs) AS runs, avg(run.statement_count) AS statements,
                    percentile_cont(0.5) WITHIN GROUP (ORDER BY run.database_ns) AS database_ns,
                    percentile_cont(0.5) WITHIN GROUP (ORDER BY run.duration_ns) AS response_ns,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY coalesce(run.connection_ns, 0)) AS held_ns,
+                   max(run.connection_ns) AS held_max_ns,
                    array_agg(run.database_ns) AS database_times,
                    array_agg(run.duration_ns) FILTER (WHERE run.duration_ns IS NOT NULL) AS response_times
               FROM run
@@ -62,7 +64,8 @@ public class VersionReads {
                         .addValue("versions", versions).addValue("newest", newest),
                 (rs, row) -> new WorkRuns(rs.getString("name"), rs.getString("app_version"), rs.getLong("runs"),
                         rs.getDouble("statements"), rs.getDouble("database_ns"),
-                        rs.getObject("response_ns", Double.class), times(rs, "database_times"),
+                        rs.getObject("response_ns", Double.class), rs.getDouble("held_ns"),
+                        rs.getObject("held_max_ns", Long.class), times(rs, "database_times"),
                         times(rs, "response_times")));
     }
 
@@ -83,10 +86,12 @@ public class VersionReads {
      * @param statements    mean number of statements of a run
      * @param databaseNs    median time in the database
      * @param responseNs    median time of a whole run; {@code null} when none was measured
+     * @param heldNs        median time a run kept a connection; 0 below 0.1 s, which the collector does not report
+     * @param heldMaxNs     longest of these times; {@code null} when no run kept it that long
      * @param databaseTimes time in the database of each run
      * @param responseTimes time of each measured run
      */
     public record WorkRuns(String name, String version, long runs, double statements, double databaseNs,
-            Double responseNs, double[] databaseTimes, double[] responseTimes) {
+            Double responseNs, double heldNs, Long heldMaxNs, double[] databaseTimes, double[] responseTimes) {
     }
 }

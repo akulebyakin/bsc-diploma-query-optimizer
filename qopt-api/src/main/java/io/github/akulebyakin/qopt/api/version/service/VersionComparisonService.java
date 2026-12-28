@@ -105,7 +105,9 @@ public class VersionComparisonService {
 
     private static Figures figures(WorkRuns runs) {
         return runs == null ? null
-                : new Figures(runs.runs(), runs.statements(), runs.databaseNs(), runs.responseNs());
+                : new Figures(runs.runs(), runs.statements(), runs.databaseNs(), runs.responseNs(),
+                        runs.heldMaxNs() == null ? null : runs.heldNs(),
+                        runs.heldMaxNs() == null ? null : runs.heldMaxNs().doubleValue());
     }
 
     private static Change change(double before, double after) {

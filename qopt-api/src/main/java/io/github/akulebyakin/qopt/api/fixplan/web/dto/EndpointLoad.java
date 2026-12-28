@@ -10,5 +10,8 @@ public record EndpointLoad(
         double queriesPerRequest,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Executions of the problem's query in one request")
         double problemQueriesPerRequest,
-        @Schema(types = {"number", "null"}, description = "Time of one execution of that query, ms") Double problemQueryMs) {
+        @Schema(types = {"number", "null"}, description = "Time of one execution of that query, ms") Double problemQueryMs,
+        @Schema(types = {"number", "null"},
+                description = "Median time a run kept a connection, ms; only for a held connection") Double heldMedianMs,
+        @Schema(types = {"number", "null"}, description = "Longest of these times, ms") Double heldMaxMs) {
 }

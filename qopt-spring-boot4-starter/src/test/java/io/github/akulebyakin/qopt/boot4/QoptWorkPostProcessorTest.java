@@ -13,7 +13,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import com.sun.net.httpserver.HttpServer;
@@ -29,6 +31,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -39,6 +42,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
@@ -124,6 +128,42 @@ class QoptWorkPostProcessorTest {
         });
     }
 
+    /** ADR 0098: two jobs share one pool, and the application has a decorator of its own. */
+    @Test
+    void tasksOfAPoolAreShownUnderTheirJob() {
+        runner.withUserConfiguration(Pools.class).run(context -> {
+            BackgroundRuns runs = context.getBean(BackgroundRuns.class);
+            Work work = context.getBean(Work.class);
+            List<Future<?>> tasks = new ArrayList<>();
+            for (String job : List.of("First.run", "Second.run")) {
+                try (BackgroundRuns.Run run = runs.start(WorkKind.JOB, job)) {
+                    for (int i = 0; i < 3; i++) {
+                        tasks.add(context.getBean(ThreadPoolTaskExecutor.class).submit(work::query));
+                    }
+                }
+            }
+            CompletableFuture<Void> single = new CompletableFuture<>();
+            try (BackgroundRuns.Run run = runs.start(WorkKind.JOB, "Third.run")) {
+                context.getBean(SimpleAsyncTaskExecutor.class).execute(() -> {
+                    work.query();
+                    single.complete(null);
+                });
+            }
+            for (Future<?> task : tasks) {
+                task.get(20, TimeUnit.SECONDS);
+            }
+            single.get(20, TimeUnit.SECONDS);
+            assertThat(context.getBean(Pools.class).decorated).hasValue(6);
+            context.getBean(ThreadPoolTaskExecutor.class).submit(work::query).get(20, TimeUnit.SECONDS);
+
+            Map<String, List<String>> names = runsByName("OTHER Work.query");
+            assertThat(names.get("JOB First.run [pool]")).hasSize(3).doesNotHaveDuplicates();
+            assertThat(names.get("JOB Second.run [pool]")).hasSize(3).doesNotHaveDuplicates();
+            assertThat(names).containsKey("JOB Third.run [pool]");
+            assertThat(names.get("OTHER Work.query")).hasSize(1);
+        });
+    }
+
     @Test
     void anApplicationCanNameItsOwnWork() {
         runner.run(context -> {
@@ -184,6 +224,28 @@ class QoptWorkPostProcessorTest {
         @Bean
         PlatformTransactionManager transactionManager(DataSource dataSource) {
             return new DataSourceTransactionManager(dataSource);
+        }
+    }
+
+    @Configuration
+    static class Pools {
+
+        final AtomicInteger decorated = new AtomicInteger();
+
+        @Bean
+        ThreadPoolTaskExecutor pool() {
+            ThreadPoolTaskExecutor pool = new ThreadPoolTaskExecutor();
+            pool.setCorePoolSize(2);
+            pool.setTaskDecorator(task -> {
+                decorated.incrementAndGet();
+                return task;
+            });
+            return pool;
+        }
+
+        @Bean
+        SimpleAsyncTaskExecutor threads() {
+            return new SimpleAsyncTaskExecutor();
         }
     }
 

@@ -55,11 +55,29 @@ public interface AnalysisDatabase {
         /** Table referenced by a single-column foreign key on {@code table.column}, if one exists. */
         Optional<String> referencedTable(long tableOid, String column);
 
+        /** The primary key column of the table, if the key has exactly one; empty where the catalog is not read. */
+        default Optional<String> primaryKey(long tableOid) {
+            return Optional.empty();
+        }
+
+        /** Whether a single-column foreign key of the table references {@code referencedOid}. */
+        default boolean references(long tableOid, long referencedOid) {
+            return false;
+        }
+
         /**
          * Every valid index of the user schemas with the signature that decides whether two indexes are the same
          * (check C09, ADR 0050); empty where the catalog cannot be read this way.
          */
         default List<IndexEntry> indexCatalog() {
+            return List.of();
+        }
+
+        /**
+         * Every foreign key of the user schemas without a usable index that starts with its columns (check C21, ADR
+         * 0098); empty where the catalog cannot be read this way.
+         */
+        default List<ForeignKey> foreignKeysWithoutIndex() {
             return List.of();
         }
 
@@ -121,6 +139,10 @@ public interface AnalysisDatabase {
      */
     record Index(String name, String accessMethod, boolean valid, boolean partial, List<String> columns,
                  List<String> opclasses) {
+    }
+
+    /** A foreign key: its {@code table} (the child) points to {@code referencedTable}. */
+    record ForeignKey(String name, Table table, List<String> columns, String referencedTable) {
     }
 
     /**
