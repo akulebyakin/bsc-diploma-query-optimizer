@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useAddPlannedFix, useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
+import { TestProgress, useAddPlannedFix, useFixPlan, useRemovePlannedFix } from '@/entities/fix-plan';
 import { useClearWontFix } from '@/entities/problem';
 import { useProject } from '@/entities/project';
 import { WontFixButton } from '@/features/wont-fix';
@@ -197,6 +197,8 @@ function Test({ icon, text, tone, children }: { icon: IconName; text: ReactNode;
 
 /** Always one line in the same place, whatever the type of the problem. */
 function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; projectId: number; noCopy: boolean; quiet: boolean }) {
+  const [started, setStarted] = useState(false);
+  if (started || localStorage.getItem('mockup.testing') === String(s.id)) return <TestProgress />;
   if (s.runningVerificationId)
     return (
       <Test icon="loader-circle" text="Running on a copy">
@@ -233,7 +235,11 @@ function TestOf({ fix: s, projectId, noCopy, quiet }: { fix: Suggestion; project
     );
   return (
     <Test icon="circle" text="Not tested yet">
-      {quiet ? null : <Link to={paths.verify(projectId, s.id)}>Test now</Link>}
+      {quiet ? null : (
+        <button type="button" className={styles.linkButton} onClick={() => setStarted(true)}>
+          Test now
+        </button>
+      )}
     </Test>
   );
 }

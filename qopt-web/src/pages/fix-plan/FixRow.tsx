@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useRemovePlannedFix } from '@/entities/fix-plan';
+import { TestProgress, useRemovePlannedFix } from '@/entities/fix-plan';
 import { can, useCurrentUser } from '@/entities/session';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
@@ -42,7 +42,7 @@ export function FixRow({
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
-    <li className={cx(styles.fix, children ? styles.tall : null, onChoose && !chosen && styles.off)}>
+    <li className={cx(styles.fix, children || fix.step === 'TESTING' ? styles.tall : null, onChoose && !chosen && styles.off)}>
       {onChoose ? (
         <label className={styles.tick}>
           <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
@@ -94,6 +94,7 @@ export function FixRow({
           onConfirm={drop}
         />
       </div>
+      {fix.step === 'TESTING' ? <TestProgress /> : null}
       {children}
     </li>
   );
@@ -125,5 +126,5 @@ function FixChip({ fix }: { fix: PlannedFix }) {
         icon="circle-minus"
       />
     );
-  return <Chip label="Checked live only" tone="neutral" icon="monitor" />;
+  return <Chip label="No test, checked live" tone="neutral" icon="monitor" />;
 }

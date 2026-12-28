@@ -470,3 +470,20 @@
 .path {
   margin-bottom: var(--spacing-16);
 }
+
+.connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16);
+  border-radius: var(--radius-card);
+  background: var(--color-info-bg);
+}
+
+.connect > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}

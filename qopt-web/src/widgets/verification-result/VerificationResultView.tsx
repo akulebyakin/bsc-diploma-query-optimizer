@@ -9,9 +9,9 @@ import { paths } from '@/shared/config/routes';
 import { formatCount, formatDuration, formatMs, formatQueries, formatShare } from '@/shared/lib/format';
 import { Banner, Button, ButtonLink, CodeLine, Icon, Table, tableStyles } from '@/shared/ui';
 import { EvidenceSections } from './EvidenceSections';
-import { PlanComparison } from './PlanComparison';
 import { runsForVerdict } from './next-step';
 import { ResultHero } from './ResultHero';
+import { WholeRequest } from './WholeRequest';
 import styles from './VerificationResult.module.css';
 
 /** One value of the "Numbers" section with what it is compared to. */
@@ -188,8 +188,8 @@ export function VerificationResultView({
       ) : null}
       <EvidenceSections
         sections={[
+          { id: 'request', title: 'What changed', content: <WholeRequest result={r} /> },
           { id: 'numbers', title: 'Numbers', content: <Numbers result={r} /> },
-          { id: 'plans', title: 'Plans', content: <PlanComparison pairs={r.plans} /> },
           { id: 'conditions', title: 'Conditions', content: <Conditions result={r} /> },
           {
             id: 'history',

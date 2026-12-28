@@ -5,12 +5,22 @@ import { FixPath, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { FixChooser, pathStep } from './FixChooser';
+import { FixedCard, fixedOf } from './FixedCard';
 import { HowBad } from './HowBad';
 import { headline } from './model';
 import { PlaceRow } from './PlaceRow';
 import { RawNumbers } from './RawNumbers';
 import { TraceCompare } from './TraceCompare';
+import choose from './FixChooser.module.css';
 import styles from './ProblemDetails.module.css';
+
+/** PROTOTYPE: why it happens, in one sentence. */
+const WHY: Partial<Record<ProblemDetail['type'], string>> = {
+  N_PLUS_ONE: 'The code loads a list first and then asks the database again for every item in it.',
+  FULL_SCAN: 'There is no index for this condition, so PostgreSQL has to check every row.',
+  CHATTY_REQUEST: 'The time goes into many small trips to the database.',
+  UNBOUNDED_RESULT: 'The query has no limit, so it loads more as the table grows.',
+};
 
 interface Props {
   problem: ProblemDetail;
@@ -52,7 +62,13 @@ export function ProblemDetails({
   const planned = plan.data?.fixes.find((f) =>
     f.suggestion ? p.suggestions.some((x) => x.id === f.suggestion?.id) : f.problemId === p.id,
   );
-  const fixes = <FixChooser problem={p} projectId={projectId} level={level} />;
+  const fixed = fixedOf(p.id);
+  const fixes = fixed ? (
+    <FixedCard problem={p} fixed={fixed} level={level} />
+  ) : (
+    <FixChooser problem={p} projectId={projectId} level={level} />
+  );
+  const noTest = p.suggestions.length === 0 || p.suggestions.every((s) => s.changesData);
   const aside = split;
   return (
     <div className={styles.details}>
@@ -70,15 +86,17 @@ export function ProblemDetails({
           data-page-title={headingLevel === 1 ? true : undefined}
           data-pane-title
         >
-          {headline(p)}
+          {fixed ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ') : headline(p)}
         </Title>
         {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
       {p.status === 'WONT_FIX' || p.topQueries.length > 0 ? null : (
-        <FixPath now={p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} />
+        <FixPath now={fixed || p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
       )}
       <div className={aside ? styles.split : styles.contents}>
         <div className={aside ? styles.column : styles.contents}>
+          {fixed ? fixes : null}
+          {WHY[p.type] ? <p className={choose.why}>{WHY[p.type]}</p> : null}
           <HowBad problem={p} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
@@ -93,7 +111,7 @@ export function ProblemDetails({
               </ul>
             </div>
           ) : null}
-          {aside ? null : fixes}
+          {aside || fixed ? null : fixes}
           <div className={styles.more}>
             {p.placeInCode ? (
               <PlaceRow place={p.placeInCode} line="line 64" href="https://github.com/spring-projects/spring-petclinic" />

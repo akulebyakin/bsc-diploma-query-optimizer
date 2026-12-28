@@ -1063,7 +1063,7 @@ export const resultNumbers: Record<
     after: 3.1,
     cvBefore: 0.03,
     cvAfter: 0.04,
-    ratio: 0.22,
+    ratio: 0.2183,
     ciLower: 0.21,
     ciUpper: 0.23,
     baselineCv: 0.03,

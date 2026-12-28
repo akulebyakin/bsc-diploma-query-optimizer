@@ -11,10 +11,13 @@ export function FixPath({
   now,
   to,
   counts,
+  noTest,
 }: {
   now: number;
   to?: (string | undefined)[];
   counts?: (number | undefined)[];
+  /** The fix has no test on a copy: the step is never shown as done. */
+  noTest?: boolean;
 }) {
   return (
     <ol className={styles.path} aria-label="From the problem to the fix">
@@ -22,10 +25,11 @@ export function FixPath({
         const step = i + 1;
         const done = counts ? false : step < now;
         const current = counts ? Boolean(counts[i]) : step === now;
+        const skipped = noTest === true && i === 1;
         const body = (
           <>
-            <span className={styles.dot}>{done ? <Icon name="check" /> : step}</span>
-            <span className={styles.name}>{name}</span>
+            <span className={styles.dot}>{skipped ? <Icon name="minus" /> : done ? <Icon name="check" /> : step}</span>
+            <span className={styles.name}>{skipped ? 'No test' : name}</span>
             {counts?.[i] ? <b className={styles.count}>{counts[i]}</b> : null}
           </>
         );
@@ -33,7 +37,7 @@ export function FixPath({
         return (
           <li
             key={name}
-            className={cx(done && styles.done, current && styles.now)}
+            className={cx(done && !skipped && styles.done, current && styles.now)}
             aria-current={!counts && current ? 'step' : undefined}
           >
             {link ? link.startsWith('#') ? <a href={link}>{body}</a> : <Link to={link}>{body}</Link> : body}

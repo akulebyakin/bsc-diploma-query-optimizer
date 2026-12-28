@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useCreatePullRequest, useMarkCodeChanged } from '@/entities/fix-plan';
 import type { FixPlan, PlannedFix } from '@/shared/api';
 import { S } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
 import { formatTime } from '@/shared/lib/format';
 import { copyText } from '@/shared/lib/clipboard';
 import {
@@ -357,6 +358,16 @@ function ChangeCard({
       />
       {none ? (
         <p className={styles.note}>Select at least one fix.</p>
+      ) : how === 'pr' && !plan.repository ? (
+        <div className={styles.connect}>
+          <span>
+            <b>Connect the GitHub repository of this project once.</b>
+            <span className={styles.note}>Or choose Claude Code or By hand: they need no connection.</span>
+          </span>
+          <ButtonLink to={paths.repository(projectId)} variant="primary">
+            Connect GitHub
+          </ButtonLink>
+        </div>
       ) : how === 'pr' ? (
         <p className={styles.note}>
           {busy ? (
@@ -386,7 +397,7 @@ function ChangeCard({
           </div>
         ))
       )}
-      {how === 'hand' ? null : (
+      {how === 'hand' || (how === 'pr' && !plan.repository) ? null : (
         <div className={styles.actions}>
           {how === 'pr' ? (
             <Button variant="primary" disabled={none || busy} onClick={() => create.mutate(ids)}>
@@ -406,7 +417,9 @@ function ChangeCard({
       )}
       {how === 'pr' || none ? null : (
         <div className={styles.afterwards}>
-          <span>After you have changed the code and restarted the application:</span>
+          <span>
+            <b>Last step, after the code is changed and the application is restarted</b>
+          </span>
           <Button onClick={() => setAsking(true)}>Check live</Button>
         </div>
       )}

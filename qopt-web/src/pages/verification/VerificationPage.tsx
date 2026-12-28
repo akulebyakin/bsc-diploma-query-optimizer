@@ -41,7 +41,7 @@ export function VerificationPage() {
   return (
     <>
       <PageHeader
-        title={done ? name : 'Verification progress'}
+        title={name}
         breadcrumbs={[
           { label: 'Problems', to: paths.problems(projectId) },
           ...(result.data ? [{ label: result.data.suggestion.problemTitle, to: paths.problem(projectId, result.data.suggestion.problemId) }] : []),
