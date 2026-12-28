@@ -5,7 +5,7 @@ import { IconButton } from './Button';
 import styles from './CodeLine.module.css';
 import { toast } from './toast-store';
 
-/** One short piece of code with "Copy" beside it; wraps instead of scrolling, unlike `CodeBlock`. */
+/** Code in a block with "Copy" beside it; long lines wrap instead of scrolling, unlike `CodeBlock`. */
 export function CodeLine({ code, copyLabel = 'Copy' }: { code: string; copyLabel?: string }) {
   const [copied, setCopied] = useState(false);
   async function onCopy() {

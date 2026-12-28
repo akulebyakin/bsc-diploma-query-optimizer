@@ -5,7 +5,7 @@ import { L } from '@/shared/config/messages';
 import { formatCount, formatQueries, formatShare } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { describeStatement, writeVerb } from '@/shared/lib/statement';
-import { Button, Icon, InfoTip, InlineError, SegmentedControl, SkeletonRows } from '@/shared/ui';
+import { Button, CodeLine, Icon, InfoTip, InlineError, SegmentedControl, SkeletonRows } from '@/shared/ui';
 import { ms, plural } from './figures';
 import styles from './RunQueries.module.css';
 
@@ -174,7 +174,7 @@ function QueryRow({ row, axis, longest }: { row: Row; axis: number | null; longe
       </button>
       {open ? (
         <div id={id} className={styles.more}>
-          <code>{row.query}</code>
+          <CodeLine code={row.query} copyLabel="Copy the query" />
           <span>{[row.placeInCode, rows].filter(Boolean).join(' · ')}</span>
         </div>
       ) : null}

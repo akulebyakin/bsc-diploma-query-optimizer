@@ -154,7 +154,7 @@
   font-weight: 600;
 }
 
-.fixText code,
+.fixText > code,
 .endpoint code,
 .live code {
   color: var(--color-text-secondary);

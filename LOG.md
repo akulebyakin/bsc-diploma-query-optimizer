@@ -2629,3 +2629,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/database`, `docs/ux/ux-specification.md`, `docs/agents/README.md`.
 - Next: create the App in production and run "Create pull request" for a demo repository.
 - Open questions: none.
+
+## 2026-12-28 - coding role (code in code blocks)
+- Done: SQL, plans and fixes that stood as plain monospace text are in a block with "Copy": problem card, Plans tab,
+  Live, Versions, Problem types, Fix plan (principle 4 of the UX specification). Endpoints, file names and places in
+  code inside a line stay as text.
+- Files: `qopt-web` (`shared/ui/CodeLine` and the pages above).
+- Next: lighter problem page, mockup first.
+- Open questions: none.
