@@ -27,7 +27,8 @@ import com.fasterxml.jackson.databind.node.TextNode;
  * Values that differ on every run are compared by form, not by value: instants (the demo data is moved to the anchor
  * day, but times written during the test are "now"), the error {@code reference}, UUIDs, and the assistant's
  * {@code latencyMs}, {@code traceId} and {@code retryAfterSeconds}. A new access key is replaced by
- * {@link #EXAMPLE_KEY} before it is written or compared, so no real key is ever committed.
+ * {@link #EXAMPLE_KEY} before it is written or compared, so no real key is ever committed. The address of the GitHub
+ * stand-in, whose port is random, becomes github.com, and the random end of the GitHub App's name becomes zeros.
  */
 final class ExampleFiles {
 
@@ -43,6 +44,9 @@ final class ExampleFiles {
     private static final java.util.List<String> VOLATILE = java.util.List.of("latencyMs", "traceId",
             "retryAfterSeconds");
     private static final Pattern INSTANT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");
+    /** Not the {@code 127.0.0.1:9} of the assistant's settings, which is fixed. */
+    private static final Pattern GITHUB_STUB = Pattern.compile("http://127\\.0\\.0\\.1:\\d{4,5}(?=/)");
+    private static final Pattern APP_NAME = Pattern.compile("Query Optimizer [0-9a-f]{6}(?![0-9a-z])");
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     private final Set<String> touched = new TreeSet<>();
@@ -51,7 +55,7 @@ final class ExampleFiles {
     void check(String operationId, String name, String summary, JsonNode value) {
         Path file = ROOT.resolve(operationId).resolve(name + ".json");
         touched.add(operationId + "/" + name + ".json");
-        JsonNode masked = maskKeys(value == null ? null : value.deepCopy());
+        JsonNode masked = maskGitHub(maskKeys(value == null ? null : value.deepCopy()));
         ObjectNode example = JsonNodeFactory.instance.objectNode();
         example.put("summary", summary);
         example.set("value", masked);
@@ -124,6 +128,20 @@ final class ExampleFiles {
             }
         }
         return node;
+    }
+
+    private static JsonNode maskGitHub(JsonNode node) {
+        if (node == null) {
+            return null;
+        }
+        String text = node.toString();
+        String masked = APP_NAME.matcher(GITHUB_STUB.matcher(text).replaceAll("https://github.com"))
+                .replaceAll("Query Optimizer 000000");
+        try {
+            return masked.equals(text) ? node : JSON.readTree(masked);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static JsonNode normalize(JsonNode node) {
