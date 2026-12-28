@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   api,
   MAX_PAGE_SIZE,
+  type CodePlace,
   type ProblemDetail,
   type ProblemList,
   type ProblemTypeInfo,
@@ -12,6 +13,7 @@ import type { PeriodFilter } from '../model/filter';
 export const problemKeys = {
   list: (projectId: number, period: PeriodFilter) => ['problems', projectId, period] as const,
   one: (id: number) => ['problem', id] as const,
+  place: (id: number) => ['code-place', id] as const,
   types: ['problem-types'] as const,
   endpoints: (projectId: number) => ['endpoints', projectId] as const,
 };
@@ -48,6 +50,17 @@ export function useProblem(id: number) {
     queryKey: problemKeys.one(id),
     queryFn: ({ signal }) => api.get<ProblemDetail>(`/problems/${id}`, { signal }),
     enabled: Number.isFinite(id),
+  });
+}
+
+/** Line and link of a problem's place in the connected repository (ADR 0106); the server may wait for GitHub. */
+export function useCodePlace(id: number) {
+  return useQuery({
+    queryKey: problemKeys.place(id),
+    queryFn: ({ signal }) => api.get<CodePlace>(`/problems/${id}/code-place`, { signal }),
+    staleTime: 5 * 60_000,
+    // Only the link is missing then: a failure here must not replace the page.
+    meta: { handlesErrors: true },
   });
 }
 

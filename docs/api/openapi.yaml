@@ -920,6 +920,39 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /problems/{problemId}/code-place:
+    parameters:
+      - name: problemId
+        in: path
+        required: true
+        description: Id of the problem
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [problems]
+      operationId: getCodePlace
+      summary: Get the place of a problem in the connected repository
+      description: |
+        The recorded line and a link to it in GitHub (ADR 0106), apart from `getProblem` because it may wait for GitHub.
+        The link names the newest commit of the default branch. `url` is null without a connected repository, when the
+        file is not found or not the only one of its class, and when GitHub does not answer. An answer is kept for five
+        minutes.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The place
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodePlace' }
+              examples:
+                200-line: { $ref: ./examples/getCodePlace/200-line.json }
+                200-no-repository: { $ref: ./examples/getCodePlace/200-no-repository.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /problems/{problemId}/wont-fix:
     parameters:
       - name: problemId
@@ -4024,6 +4057,25 @@ components:
             Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30
             days for 7d and 30d; the last 24 hours in getProblem (ADR 0062)
           items: { type: integer, minimum: 0 }
+    CodePlace:
+      type: object
+      description: The place of a problem in the connected repository (ADR 0106)
+      required: [line, url]
+      properties:
+        line:
+          type: [integer, 'null']
+          minimum: 1
+          description: 'Line that the collector recorded; null when unknown'
+        url:
+          type: [string, 'null']
+          format: uri
+          description: 'Page in GitHub; null when the place is not found'
+        target:
+          type: string
+          enum: [LINE, METHOD, FILE]
+          description: >-
+            What `url` opens. LINE = the recorded line, which is inside the recorded method; METHOD = the beginning of
+            the method, because the line is not in it any more; FILE = only the file. Absent without `url`
     ProblemMeasure:
       type: object
       description: The one number that says how large a problem is in its latest detection (ADR 0081)

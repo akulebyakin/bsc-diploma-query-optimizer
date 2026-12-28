@@ -146,6 +146,7 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `listEndpoints` | `GET /projects/{projectId}/endpoints` | - | yes | yes | yes | yes |
 | `listProblems` | `GET /projects/{projectId}/problems` | - | yes | yes | yes | yes |
 | `getProblem` | `GET /problems/{problemId}` | - | yes | yes | yes | yes |
+| `getCodePlace` | `GET /problems/{problemId}/code-place` | - | yes | yes | yes | yes |
 | `markWontFix` | `PUT /problems/{problemId}/wont-fix` | - | - | yes | - | - |
 | `clearWontFix` | `DELETE /problems/{problemId}/wont-fix` | - | - | yes | - | - |
 | `listSuggestions` | `GET /projects/{projectId}/suggestions` | - | yes | yes | yes | yes |

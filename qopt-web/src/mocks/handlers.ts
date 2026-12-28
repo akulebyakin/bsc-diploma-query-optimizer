@@ -23,6 +23,7 @@ import type {
   ProfileUpdate,
   AddPlannedFixRequest,
   CodeChangedRequest,
+  CodePlace,
   ConnectRepositoryRequest,
   CreatePullRequestRequest,
   DecisionRequest,
@@ -1129,6 +1130,25 @@ export const handlers = [
     );
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(toProblemDetail(p));
+  }),
+  // The mock has no GitHub: a connected repository "has" every class where Maven would put it.
+  http.get(api('/problems/:problemId/code-place'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = ofOpenProject(
+      g.user,
+      db.problems.find((x) => x.id === Number(params.problemId)),
+    );
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const type = p.placeInCode?.split('.')[0];
+    const repository = db.repositories[p.projectId]?.repository;
+    const place: CodePlace = { line: type ? 98 : null, url: null };
+    if (type && repository) {
+      place.url = `https://github.com/${repository}/blob/main/src/main/java/${type}.java#L98`;
+      place.target = 'LINE';
+    }
+    return HttpResponse.json(place);
   }),
   http.put(api('/problems/:problemId/wont-fix'), async ({ params, request }) => {
     await latency();

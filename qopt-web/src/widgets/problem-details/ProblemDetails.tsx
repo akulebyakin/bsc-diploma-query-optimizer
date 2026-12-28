@@ -7,7 +7,7 @@ import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { Banner } from '@/shared/ui';
-import { CodePath } from './CodePath';
+import { CodePlace } from './CodePlace';
 import { HowBad } from './HowBad';
 import { factText, headline } from './model';
 import { RawNumbers } from './RawNumbers';
@@ -152,7 +152,7 @@ export function ProblemDetails({
           {p.trace ? <TraceCompare trace={p.trace} headingLevel={level} /> : null}
           {p.callPath.length > 0 ? (
             <Section title="Where in the code" level={level}>
-              <CodePath frames={p.callPath} />
+              <CodePlace problemId={p.id} frames={p.callPath} />
             </Section>
           ) : null}
           <RawNumbers problem={p} />
