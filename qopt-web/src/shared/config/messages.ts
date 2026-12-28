@@ -217,7 +217,7 @@ export const PR = {
   WORKFLOW_ASK_OWNER: 'The workflow is missing. The owner of the project can add it.',
   RUNNER_HINT:
     'Labels separated by commas, such as self-hosted, linux. The machine needs Git and your build tool. Claude Code runs commands on it, so use it for private repositories only.',
-  NO_SECRET: 'Not available on this platform: set QOPT_ASSISTANT_SETTINGS_SECRET.',
+  NO_SECRET: 'Pull requests are not set up on this server. In Fix plan, use Claude Code or By hand instead.',
   NOT_CONNECTED: 'Claude Code changes the code on a new branch in GitHub.',
   ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',
   ONE_AT_A_TIME: 'One pull request at a time.',
