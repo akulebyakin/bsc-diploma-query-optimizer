@@ -12,16 +12,21 @@ export function FixPath({
   to,
   counts,
   noTest,
+  names = PATH,
+  label = 'From the problem to the fix',
 }: {
   now: number;
   to?: (string | undefined)[];
   counts?: (number | undefined)[];
   /** The fix has no test on a copy: the step is never shown as done. */
   noTest?: boolean;
+  /** Another process with the same look: connecting an application or GitHub. */
+  names?: readonly string[];
+  label?: string;
 }) {
   return (
-    <ol className={styles.path} aria-label="From the problem to the fix">
-      {PATH.map((name, i) => {
+    <ol className={styles.path} aria-label={label}>
+      {names.map((name, i) => {
         const step = i + 1;
         const done = counts ? false : step < now;
         const current = counts ? Boolean(counts[i]) : step === now;

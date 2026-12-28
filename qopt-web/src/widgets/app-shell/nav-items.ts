@@ -57,6 +57,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       icon: 'list-checks',
       count: 'fixPlan',
     },
+    { to: inProject(paths.live), label: 'Live', shortLabel: 'Live', icon: 'clock' },
     {
       to: inProject(paths.versions),
       label: 'Versions',

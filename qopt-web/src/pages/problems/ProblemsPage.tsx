@@ -9,7 +9,6 @@ import {
 } from '@/entities/problem';
 import { useFixPlan } from '@/entities/fix-plan';
 import { ConnectionBanner, useConnection, useProjectId } from '@/entities/project';
-import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -25,20 +24,13 @@ import {
   InlineError,
   SkeletonRows,
 } from '@/shared/ui';
-import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { FixedList } from './FixedList';
-import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
+import { ListNext, useFixCell } from './ListNext';
+import { ProblemFullPage } from './ProblemPane';
 import { RejectedList } from './RejectedList';
 import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
-
-/** Short period names of the Calls column (ADR 0061). */
-const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
-  '24h': '24 h',
-  '7d': '7 days',
-  '30d': '30 days',
-};
 
 /** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
 export function ProblemsPage() {
@@ -59,7 +51,9 @@ export function ProblemsPage() {
   // Prototype: a problem whose fix is in the plan has its own tab.
   const problems = useMemo(() => {
     const planned = new Set(
-      plan.data?.fixes.flatMap((f) => (f.step === 'DONE' ? [] : [f.problemId, ...(f.suggestion?.problemIds ?? [])])),
+      plan.data?.fixes.flatMap((f) =>
+        f.step === 'DONE' ? [] : [f.problemId, ...(f.suggestion?.problemIds ?? [])],
+      ),
     );
     return {
       ...found,
@@ -72,6 +66,7 @@ export function ProblemsPage() {
     };
   }, [found, plan.data]);
   const endpoints = useEndpoints(projectId);
+  const fixFor = useFixCell(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
   const selectedId = problemId ? Number(problemId) : null;
   const fullPage = selectedId !== null && (!wide || params.get('view') === 'full');
@@ -139,10 +134,6 @@ export function ProblemsPage() {
     );
 
   const data = problems.data;
-  const top = visible[0];
-  const explainTop = top
-    ? () => void navigate(hrefFor(top.id), { state: { assistant: true } satisfies ProblemNavigationState })
-    : undefined;
   let body;
   if (problems.isError && !data) {
     body = (
@@ -191,7 +182,7 @@ export function ProblemsPage() {
         hrefFor={hrefFor}
         onOpen={open}
         onSort={onSort}
-        periodLabel={PERIOD_SHORT[filters.period]}
+        fixFor={fixFor}
       />
     );
   }
@@ -219,13 +210,17 @@ export function ProblemsPage() {
           onChange={update}
           onClear={clear}
           start={statusTabs}
-          end={data?.hasQueries && !paneOpen ? <ExplainTopButton onExplainTop={explainTop} /> : null}
         />
       </header>
       <ConnectionBanner projectId={projectId} connection={connection.data} />
       {data && !paneOpen ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
-      {data?.hasQueries && !paneOpen ? (
-        <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />
+      {data?.hasQueries && !paneOpen && (filters.status === 'OPEN' || filters.status === 'IN_PLAN') ? (
+        <ListNext
+          projectId={projectId}
+          items={visible}
+          planned={filters.status === 'IN_PLAN'}
+          hrefFor={hrefFor}
+        />
       ) : null}
       {data?.fullScanSkipped && !paneOpen ? (
         <Banner tone="info">

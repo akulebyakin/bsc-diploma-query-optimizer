@@ -16,6 +16,8 @@ import {
   SegmentedControl,
   TextField,
   toast,
+  TurnTag,
+  type Turn,
 } from '@/shared/ui';
 import { FixRow } from './FixRow';
 import { fixCount, type PlanSteps } from './model';
@@ -57,6 +59,7 @@ export function PlanCards({
         <Group
           id="test"
           title="Test"
+          turn={testing.some((f) => f.step === 'TESTING') ? 'site' : 'you'}
           info="Every fix is tested alone on a copy of the database, one after another. You can close this page."
           projectId={projectId}
           fixes={testing}
@@ -67,6 +70,7 @@ export function PlanCards({
         <Group
           id="change"
           title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
+          turn={running ? 'site' : 'you'}
           info="Query Optimizer reads its state from GitHub and never merges."
           action={
             <ButtonLink
@@ -111,6 +115,7 @@ export function PlanCards({
 function Group({
   id,
   title,
+  turn,
   info,
   action,
   projectId,
@@ -122,6 +127,7 @@ function Group({
 }: {
   id?: string;
   title: string;
+  turn: Turn;
   info: string;
   showCode?: boolean;
   locked?: boolean;
@@ -137,6 +143,7 @@ function Group({
         <h2>
           {title}
           <InfoTip>{info}</InfoTip>
+          <TurnTag turn={turn} />
         </h2>
         {action}
       </div>
@@ -182,6 +189,7 @@ function LiveCard({
         <h2>
           {waiting ? 'Merged, waiting for the new version' : 'Check live'}
           <InfoTip>The new requests of your application are compared with those before the change.</InfoTip>
+          <TurnTag turn="you" />
         </h2>
         {address && !waiting ? (
           <span className={styles.address}>
@@ -193,10 +201,10 @@ function LiveCard({
         ) : null}
       </div>
       <p className={styles.live}>
-        <Icon name={restarted ? 'circle-check' : 'loader-circle'} />
+        <Icon name={restarted ? 'circle-check' : 'circle'} />
         <span>
           {restarted
-            ? 'Your application has restarted.'
+            ? 'Your application runs the new code. Now it needs some requests to compare.'
             : waiting
               ? `Pull request #${merged} is merged, but your application has not started again since. Deploy it, then the check begins by itself.`
               : 'Restart your application with the new code.'}
@@ -317,6 +325,7 @@ function ChangeCard({
         <h2>
           Change the code
           <InfoTip>Only the ticked fixes go into the change. The others stay in the plan.</InfoTip>
+          {busy ? null : <TurnTag turn="you" />}
         </h2>
         {ready.length > 1 ? (
           <label className={styles.all}>

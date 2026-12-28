@@ -2,9 +2,8 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useProjectId } from '@/entities/project';
 import { VerdictChip, verdicts } from '@/entities/suggestion';
-import { useVerifications, VerificationStatusChip, verificationStatuses } from '@/entities/verification';
-import type { ChipTone } from '@/shared/ui';
-import type { Verdict, VerificationSummary } from '@/shared/api';
+import { useVerifications, VerificationStatusChip } from '@/entities/verification';
+import type { VerificationSummary } from '@/shared/api';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatDate } from '@/shared/lib/format';
@@ -22,30 +21,6 @@ import {
 } from '@/shared/ui';
 import styles from './VerificationsPage.module.css';
 
-const VERDICT_ORDER: Verdict[] = ['IMPROVES', 'INCONCLUSIVE', 'NEUTRAL', 'DEGRADES'];
-
-interface Tally {
-  key: string;
-  label: string;
-  tone: ChipTone;
-  count: number;
-}
-
-/** Finished verifications by verdict, then those that failed or are still running (ADR 0061). */
-function tally(list: VerificationSummary[]): Tally[] {
-  const out: Tally[] = VERDICT_ORDER.map((v) => ({
-    key: v,
-    label: verdicts[v].label,
-    tone: verdicts[v].tone,
-    count: list.filter((x) => x.verdict === v).length,
-  }));
-  const failed = list.filter((x) => x.status === 'FAILED' || x.status === 'REFUSED').length;
-  out.push({ key: 'FAILED', label: verificationStatuses.FAILED.label, tone: 'danger', count: failed });
-  const running = list.filter((x) => x.status === 'RUNNING' || x.status === 'QUEUED').length;
-  out.push({ key: 'RUNNING', label: verificationStatuses.RUNNING.label, tone: 'info', count: running });
-  return out.filter((t) => t.count > 0 || t.key === 'IMPROVES');
-}
-
 /** Top of the duration scale: the slowest "before", rounded up to a multiple of 4 ms (16 ms for 14.2 ms). */
 function scaleOf(list: VerificationSummary[]): number {
   const max = Math.max(0, ...list.map((v) => Math.max(v.beforeMedianMs ?? 0, v.afterMedianMs ?? 0)));
@@ -60,35 +35,20 @@ export function VerificationsPage() {
   const navigate = useNavigate();
   const list = useVerifications(projectId);
   const skeleton = useDelayedFlag(list.isPending);
-  const tiles = useMemo(() => tally(list.data ?? []), [list.data]);
   const scale = useMemo(() => scaleOf(list.data ?? []), [list.data]);
 
   return (
     <>
       <PageHeader
-        title="Verifications"
-        info="Replays of suggestions on a database copy, newest first."
+        title="All tests"
+        breadcrumbs={[{ label: 'Fix plan', to: paths.fixPlan(projectId) }, { label: 'All tests' }]}
+        info="Every test of a fix on a copy of the database, newest first."
         actions={
           <ButtonLink to={paths.report(projectId)} icon="file-chart-column">
             Project report
           </ButtonLink>
         }
       />
-      {list.data && list.data.length > 0 ? (
-        <ul className={styles.tiles} aria-label="Verifications by result">
-          {tiles.map((t) => (
-            <li key={t.key} className={styles.tile}>
-              <span
-                className={styles.count}
-                style={{ background: `var(--color-${t.tone}-bg)`, color: `var(--color-${t.tone}-text)` }}
-              >
-                {t.count}
-              </span>
-              <span className={styles.label}>{t.label}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {list.isError ? (
         <InlineError noun="verifications" onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : list.isPending ? (
@@ -99,20 +59,20 @@ export function VerificationsPage() {
         <EmptyState
           message={E.E07}
           action={
-            <ButtonLink to={paths.suggestions(projectId)} variant="primary">
-              Go to suggestions
+            <ButtonLink to={paths.problems(projectId)} variant="primary">
+              Open problems
             </ButtonLink>
           }
         />
       ) : (
-        <Table caption="Verifications" stack>
+        <Table caption="All tests" stack>
           <thead className={styles.head}>
             <tr>
-              <th scope="col">Suggestion</th>
-              <th scope="col">Verdict</th>
+              <th scope="col">Fix</th>
+              <th scope="col">Result</th>
               <th scope="col" className={styles.durationCol}>
                 <span className={styles.durationHead}>
-                  Typical duration
+                  Median time
                   <span className={styles.legend} aria-hidden="true">
                     <span>
                       <span className={styles.dot} style={{ background: 'var(--color-chart-before)' }} />
@@ -126,10 +86,10 @@ export function VerificationsPage() {
                 </span>
               </th>
               <th scope="col" className={tableStyles.num}>
-                Speedup
+                Gain
               </th>
               <th scope="col" className={tableStyles.num}>
-                Requested
+                Started
               </th>
             </tr>
           </thead>

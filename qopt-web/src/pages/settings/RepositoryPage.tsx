@@ -27,13 +27,16 @@ import {
   SegmentedControl,
   SelectField,
   SkeletonBlock,
+  NextStep,
   TextField,
   toast,
 } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
+import { FixPath } from '@/entities/fix-plan';
+import { settingsCrumbs } from './crumbs';
 import styles from './RepositoryPage.module.css';
 
-const TITLE = 'GitHub repository (beta)';
+const TITLE = 'Choose the repository';
+const WAY = ['Choose the repository', 'Merge the setup pull request', 'Ready'] as const;
 const GITHUB_RUNNER = 'ubuntu-latest';
 const OWN_RUNNER = 'self-hosted';
 /** One label of a runner; GitHub allows letters, digits, "-", "_" and ".". */
@@ -69,9 +72,15 @@ export function RepositoryPage() {
   const data = repository.data;
   return (
     <>
-      <PageHeader title="Project settings" />
-      <SettingsTabs projectId={projectId} />
+      <PageHeader title="GitHub" breadcrumbs={settingsCrumbs(projectId, 'GitHub')} />
       <div className={styles.page}>
+        {data?.canBeConnected || data?.repository ? (
+          <FixPath
+            names={WAY}
+            label="Connecting GitHub"
+            now={!data.repository ? 1 : data.workflowFound && !data.workflowPullRequestUrl ? 4 : 2}
+          />
+        ) : null}
         {repository.isError ? (
           <InlineError
             noun="repository"
@@ -85,13 +94,23 @@ export function RepositoryPage() {
         ) : data.repository ? (
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
         ) : !data.canBeConnected ? (
-          <Banner tone="info" action={<ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>}>
-            {PR.NO_SECRET}
-          </Banner>
+          <NextStep
+            label="Not switched on here"
+            title="This Query Optimizer cannot create pull requests yet"
+            note="Its administrator switches it on. Your fixes do not wait for it: Claude Code or By hand work now."
+          >
+            <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
+              Open Fix plan
+            </ButtonLink>
+          </NextStep>
         ) : !canManage ? (
-          <Card title={TITLE}>
-            <p>{PR.ASK_OWNER}</p>
-          </Card>
+          <NextStep
+            label="Not connected"
+            title="Ask the project owner to connect GitHub"
+            note="Owner: A. M. Until then, use Claude Code or By hand in Fix plan."
+          >
+            <ButtonLink to={paths.fixPlan(projectId)}>Open Fix plan</ButtonLink>
+          </NextStep>
         ) : (
           <Connect projectId={projectId} appRegistered={data.appRegistered} />
         )}
@@ -157,6 +176,7 @@ function Choose({ projectId }: { projectId: number }) {
     return (
       <>
         {signIn.isError ? <Banner tone="error">{failure(signIn.error).form}</Banner> : null}
+        <p>You sign in to GitHub and pick one repository. Query Optimizer never merges.</p>
         <div className={styles.actions}>
           <Button variant="primary" loading={signIn.isPending} onClick={() => signIn.mutate()}>
             Connect GitHub
@@ -290,7 +310,14 @@ function Connected({
   const github = `https://github.com/${name}`;
   return (
     <>
-      <Card title={TITLE} info={PR.ABOUT}>
+      {workflowFound && !workflowPullRequestUrl && !changing ? (
+        <NextStep turn="done" title="GitHub is ready" note="Fix plan can now create pull requests.">
+          <ButtonLink variant="primary" to={paths.fixPlan(projectId)}>
+            Open Fix plan
+          </ButtonLink>
+        </NextStep>
+      ) : null}
+      <Card title="Repository" info={PR.ABOUT}>
         <div className={styles.connected}>
           <p>
             <a href={github} target="_blank" rel="noreferrer">
@@ -309,7 +336,11 @@ function Connected({
         </div>
       </Card>
       {workflowPullRequestUrl && !changing ? (
-        <Card title="Finish in GitHub" info={PR.WORKFLOW_HINT}>
+        <NextStep
+          turn="you"
+          title="Two things in GitHub"
+          note="1. Add the key for Claude Code as a secret. 2. Merge the setup pull request. This page notices it by itself."
+        >
           <div className={styles.actions}>
             <ButtonLink
               to={`${github}/settings/secrets/actions/new`}
@@ -317,7 +348,7 @@ function Connected({
               rel="noreferrer"
               icon="external-link"
             >
-              Add secret
+              1. Add secret
             </ButtonLink>
             <ButtonLink
               to={workflowPullRequestUrl}
@@ -326,7 +357,7 @@ function Connected({
               icon="external-link"
               variant="primary"
             >
-              Merge pull request
+              2. Merge pull request
             </ButtonLink>
             {canManage ? (
               <Button variant="ghost" onClick={() => setChanging(true)}>
@@ -334,12 +365,12 @@ function Connected({
               </Button>
             ) : null}
           </div>
-        </Card>
+        </NextStep>
       ) : workflowFound && !changing ? null : canManage ? (
         <Workflow
           projectId={projectId}
           github={github}
-          title={workflowFound ? 'Change runner' : 'Add the workflow'}
+          title={workflowFound ? 'Change runner' : 'Add the setup file'}
           onCancel={changing ? () => setChanging(false) : undefined}
           onDone={() => setChanging(false)}
         />

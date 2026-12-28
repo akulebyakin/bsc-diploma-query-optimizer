@@ -22,28 +22,28 @@ export const verdicts: Record<
   { label: string; tone: ChipTone; icon: IconName; sentence: string; next: string }
 > = {
   IMPROVES: {
-    label: 'Improves',
+    label: 'Faster',
     tone: 'success',
     icon: 'check',
     sentence: 'The change makes the query faster, and the measurements are consistent enough to be sure.',
     next: 'A tech lead can accept it.',
   },
   NEUTRAL: {
-    label: 'No meaningful effect',
+    label: 'No clear gain',
     tone: 'neutral',
     icon: 'equal',
     sentence: 'The change does not make a noticeable difference: less than 5% faster or slower.',
     next: 'Try another suggestion.',
   },
   DEGRADES: {
-    label: 'Makes it worse',
+    label: 'Slower',
     tone: 'danger',
     icon: 'arrow-up',
     sentence: 'The change makes the query slower. Do not apply it.',
     next: 'Try another suggestion.',
   },
   INCONCLUSIVE: {
-    label: 'Inconclusive',
+    label: 'Not sure',
     tone: 'warning',
     icon: 'circle-help',
     sentence: 'The 95% range is too wide to decide.',

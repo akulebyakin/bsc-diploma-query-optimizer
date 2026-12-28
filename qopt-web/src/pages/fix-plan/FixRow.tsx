@@ -107,7 +107,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
     return fix.live === 'NO_CHANGE' ? (
       <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
     ) : (
-      <Chip label="Checking live" tone="info" icon="loader-circle" />
+      <Chip label="Needs requests" tone="neutral" icon="clock" />
     );
   if (fix.step === 'TESTING') return <Chip label="Testing" tone="info" icon="loader-circle" />;
   if (fix.step === 'TEST')

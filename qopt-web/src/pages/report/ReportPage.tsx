@@ -1,16 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { ProblemStatusChip, ProblemTypeChip, problemTypes, useProblems } from '@/entities/problem';
+import { ProblemTypeChip, useProblems } from '@/entities/problem';
 import { useProject, useProjectId } from '@/entities/project';
-import {
-  suggestionKinds,
-  suggestionStatuses,
-  SuggestionStatusChip,
-  useSuggestions,
-  VerdictChip,
-  verdicts,
-} from '@/entities/suggestion';
-import { useVerifications, VerificationStatusChip, verificationStatuses } from '@/entities/verification';
+import { useSuggestions, VerdictChip } from '@/entities/suggestion';
+import { useVerifications } from '@/entities/verification';
 import { MAX_PAGE_SIZE } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { formatDateTime, formatSpeedup } from '@/shared/lib/format';
@@ -27,40 +20,6 @@ import { buildReport, periodLabels, reportCsv, type ReportPeriod } from './model
 import styles from './ReportPage.module.css';
 
 const periodOptions = (['24h', '7d', '30d'] as const).map((value) => ({ value, label: periodLabels[value] }));
-
-const labelsOf = (labels: Record<string, { label: string }>): Record<string, string> =>
-  Object.fromEntries(Object.entries(labels).map(([k, v]) => [k, v.label]));
-const typeLabels = labelsOf(problemTypes);
-const statusLabels = labelsOf(suggestionStatuses);
-const outcomeLabels = { ...labelsOf(verificationStatuses), ...labelsOf(verdicts) };
-const labelIn = (labels: Record<string, string>) => (key: string) => labels[key] ?? key;
-
-function Counts({
-  title,
-  counts,
-  label,
-}: {
-  title: string;
-  counts: Record<string, number>;
-  label: (k: string) => string;
-}) {
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  return (
-    <div className={styles.count}>
-      <dt>{title}</dt>
-      <dd>
-        <span className={styles.total}>{total}</span>
-        {total ? (
-          <span className={styles.split}>
-            {Object.entries(counts)
-              .map(([k, n]) => `${label(k)} ${n}`)
-              .join(' · ')}
-          </span>
-        ) : null}
-      </dd>
-    </div>
-  );
-}
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -103,10 +62,7 @@ export function ReportPage() {
             ? `${name}, ${formatDateTime(report.from.toISOString())} to ${formatDateTime(report.to.toISOString())}`
             : name
         }
-        breadcrumbs={[
-          { label: 'Verifications', to: paths.verifications(projectId) },
-          { label: 'Project report' },
-        ]}
+        breadcrumbs={[{ label: 'Fix plan', to: paths.fixPlan(projectId) }, { label: 'Project report' }]}
         actions={
           <div className={styles.actions}>
             <Button
@@ -148,17 +104,19 @@ export function ReportPage() {
       ) : (
         <div className={styles.report}>
           <dl className={styles.counts} aria-label="Totals">
-            <Counts title="Problems" counts={report.counts.problemsByType} label={labelIn(typeLabels)} />
-            <Counts
-              title="Suggestions"
-              counts={report.counts.suggestionsByStatus}
-              label={labelIn(statusLabels)}
-            />
-            <Counts
-              title="Verifications"
-              counts={report.counts.verificationsByOutcome}
-              label={labelIn(outcomeLabels)}
-            />
+            {[
+              ['Found', report.problems.length],
+              ['Fixed', report.problems.filter((p) => p.status === 'NOT_DETECTED').length],
+              ['Rejected', report.problems.filter((p) => p.status === 'WONT_FIX').length],
+              ['Fixes tested', report.suggestions.filter((x) => x.verdict).length],
+            ].map(([name, n]) => (
+              <div key={name} className={styles.count}>
+                <dt>{name}</dt>
+                <dd>
+                  <span className={styles.total}>{n}</span>
+                </dd>
+              </div>
+            ))}
           </dl>
           {cut ? (
             <p className={styles.note}>
@@ -167,7 +125,7 @@ export function ReportPage() {
           ) : null}
 
           <section aria-labelledby="report-problems">
-            <h2 id="report-problems">Problems found in the period</h2>
+            <h2 id="report-problems">Problems</h2>
             {report.problems.length ? (
               <Table caption="Problems found in the period">
                 <thead>
@@ -189,7 +147,7 @@ export function ReportPage() {
                         <ProblemTypeChip type={p.type} />
                       </td>
                       <td>
-                        <ProblemStatusChip status={p.status} />
+                        {p.status === 'OPEN' ? 'To do' : p.status === 'WONT_FIX' ? 'Rejected' : 'Fixed'}
                       </td>
                       <td className={tableStyles.code}>{p.endpoint}</td>
                       <td>{p.lastDetectedAt ? formatDateTime(p.lastDetectedAt) : '-'}</td>
@@ -203,18 +161,15 @@ export function ReportPage() {
           </section>
 
           <section aria-labelledby="report-suggestions">
-            <h2 id="report-suggestions">Suggestions</h2>
-            <p className={styles.note}>For the problems above, or tested in the period.</p>
+            <h2 id="report-suggestions">Fixes and their tests</h2>
             {report.suggestions.length ? (
-              <Table caption="Suggestions">
+              <Table caption="Fixes and their tests">
                 <thead>
                   <tr>
-                    <th scope="col">Suggestion</th>
-                    <th scope="col">Kind</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Verdict</th>
+                    <th scope="col">Fix</th>
+                    <th scope="col">Test</th>
                     <th scope="col" className={tableStyles.num}>
-                      Speedup
+                      Gain
                     </th>
                     <th scope="col">Last tested</th>
                   </tr>
@@ -223,11 +178,7 @@ export function ReportPage() {
                   {report.suggestions.map((s) => (
                     <tr key={s.id}>
                       <td>{s.title}</td>
-                      <td>{suggestionKinds[s.kind]}</td>
-                      <td>
-                        <SuggestionStatusChip status={s.status} />
-                      </td>
-                      <td>{s.verdict ? <VerdictChip verdict={s.verdict} /> : '-'}</td>
+                      <td>{s.verdict ? <VerdictChip verdict={s.verdict} /> : 'Not tested'}</td>
                       <td className={tableStyles.num}>
                         {s.speedup != null ? formatSpeedup(s.speedup) : '-'}
                       </td>
@@ -238,40 +189,6 @@ export function ReportPage() {
               </Table>
             ) : (
               <p className={styles.note}>No suggestions for this period.</p>
-            )}
-          </section>
-
-          <section aria-labelledby="report-verifications">
-            <h2 id="report-verifications">Verifications requested in the period</h2>
-            {report.verifications.length ? (
-              <Table caption="Verifications requested in the period">
-                <thead>
-                  <tr>
-                    <th scope="col">Suggestion</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Verdict</th>
-                    <th scope="col">Requested by</th>
-                    <th scope="col">Requested</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.verifications.map((v) => (
-                    <tr key={v.id}>
-                      <td>
-                        <Link to={paths.verification(projectId, v.id)}>{v.suggestionTitle}</Link>
-                      </td>
-                      <td>
-                        <VerificationStatusChip status={v.status} />
-                      </td>
-                      <td>{v.verdict ? <VerdictChip verdict={v.verdict} /> : '-'}</td>
-                      <td>{v.requestedBy ?? '-'}</td>
-                      <td>{formatDateTime(v.requestedAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            ) : (
-              <p className={styles.note}>No verifications requested in this period.</p>
             )}
           </section>
         </div>

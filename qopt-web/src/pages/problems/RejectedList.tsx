@@ -6,7 +6,13 @@ import { Button, Table, tableStyles } from '@/shared/ui';
 import styles from './FixedList.module.css';
 
 /** PROTOTYPE: the "Rejected" tab with the reason and the way back. The platform would send the reason with the list. */
-export function RejectedList({ items, hrefFor }: { items: ProblemSummary[]; hrefFor: (id: number) => string }) {
+export function RejectedList({
+  items,
+  hrefFor,
+}: {
+  items: ProblemSummary[];
+  hrefFor: (id: number) => string;
+}) {
   return (
     <Table caption="Rejected problems" stack>
       <thead>
@@ -41,9 +47,7 @@ function RejectedRow({ problem: p, href }: { problem: ProblemSummary; href: stri
         <span className={tableStyles.code}>{p.endpoint}</span>
       </td>
       <td data-label="Reason">{why?.reason}</td>
-      <td data-label="Rejected by">
-        {why ? `${why.markedBy}, ${formatDate(why.markedAt)}` : null}
-      </td>
+      <td data-label="Rejected by">{why ? `${why.markedBy}, ${formatDate(why.markedAt)}` : null}</td>
       <td data-label="Action">
         <Button loading={clear.isPending} onClick={() => clear.mutate(undefined)}>
           Back to To do

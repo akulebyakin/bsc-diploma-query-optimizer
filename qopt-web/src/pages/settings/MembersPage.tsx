@@ -16,7 +16,7 @@ import {
   tableStyles,
   toast,
 } from '@/shared/ui';
-import { SettingsTabs } from './SettingsTabs';
+import { settingsCrumbs } from './crumbs';
 
 /** SCR-17 Project settings > Members: who may open the project; its owner changes the list (ADR 0073). */
 export function MembersPage() {
@@ -37,11 +37,11 @@ export function MembersPage() {
   return (
     <>
       <PageHeader
-        title="Project settings"
+        title="Members"
+        breadcrumbs={settingsCrumbs(projectId, 'Members')}
         info="Only members and administrators see this project."
         actions={addButton}
       />
-      <SettingsTabs projectId={projectId} />
       {members.isError ? (
         <InlineError noun="members" onRetry={() => void members.refetch()} retrying={members.isFetching} />
       ) : members.isPending ? (

@@ -99,7 +99,10 @@ export const routes: RouteObject[] = [
             path: 'verifications/:verificationId',
             lazy: () => import('@/pages/verification').then((m) => ({ Component: m.VerificationPage })),
           },
-          { path: 'settings', element: <Navigate to="connection" replace /> },
+          {
+            path: 'settings',
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.SettingsPage })),
+          },
           {
             path: 'settings/connection',
             lazy: () => import('@/pages/settings').then((m) => ({ Component: m.ConnectionPage })),
