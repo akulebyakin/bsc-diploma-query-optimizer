@@ -1,17 +1,24 @@
 # Инструкция для тестировщика
 
-<!-- Participant-facing guide of the usability test (UX specification, section 9), in Russian. Answers for the
-moderator: petclinic-demo-answers.md, never shown to the participant. -->
+<!-- Participant-facing guide of the usability test (UX specification, section 9), in Russian. It shows where things
+are and which buttons start what; it never gives the answers of the tasks (which code is slow, what a verdict means).
+Answers for the moderator: petclinic-demo-answers.md, never shown to the participant. Screenshots: img/guide-*.png,
+taken on petclinic-qopt-demo. -->
 
-Вы проверяете **Query Optimizer**: он находит медленные запросы к базе данных в Java-приложении и проверяет,
-помогает ли исправление. Приложение для теста — **Spring PetClinic**, уже подключённое к платформе.
+Вы проверяете **Query Optimizer**. Он находит медленные запросы к базе данных в Java-приложении и проверяет,
+помогает ли исправление. Тестовое приложение — **Spring PetClinic**, оно уже подключено к платформе.
 
-> Мы проверяем интерфейс, а не вас. Если что-то непонятно — это ошибка интерфейса, и именно её мы ищем.
+> Мы проверяем интерфейс, а не вас. Если что-то непонятно, это ошибка интерфейса, и именно её мы ищем.
 
 ```mermaid
 flowchart LR
-    A[1. Запустить демо<br/>5–15 мин] --> B[2. Войти<br/>в Query Optimizer] --> C[3. Шесть заданий<br/>~40 мин] --> D[4. Заполнить форму]
+    A[0. Доступ<br/>к GitHub] --> B[1. Запустить демо<br/>5–15 мин] --> C[2. Войти] --> D[3. Где что находится] --> E[4. Шесть заданий<br/>и форма]
 ```
+
+## 0. Доступ
+
+Репозитории закрытые. Вам придёт письмо-приглашение от GitHub на репозиторий `petclinic-qopt-demo`: нажмите
+**Accept invitation**. Эту инструкцию тоже видно только после входа в GitHub.
 
 ## 1. Запустить демо
 
@@ -19,11 +26,15 @@ flowchart LR
 
 ```bash
 cd ~
-git clone https://github.com/akulebyakin/petclinic-qopt-demo.git
+gh auth login                                     # один раз: вход в GitHub
+gh repo clone akulebyakin/petclinic-qopt-demo
 cd petclinic-qopt-demo
 docker compose up -d
-docker compose logs -f setup      # ждите строку Ready
+docker compose logs -f setup                      # ждите строку Ready
 ```
+
+Нет `gh`? На странице репозитория нажмите **Code → Download ZIP**, распакуйте в домашнюю папку, переименуйте
+папку в `petclinic-qopt-demo` и выполните команды с `cd petclinic-qopt-demo`.
 
 ## 2. Войти
 
@@ -36,11 +47,64 @@ docker compose logs -f setup      # ждите строку Ready
 |---|---|
 | `tester@example.org` | `petclinic-demo` |
 
-При первом входе откроется короткий тур. Пройти его или пропустить — на ваш выбор.
+При первом входе откроется короткий тур. Его можно пройти или пропустить.
 
-![Первый вход: тур по Query Optimizer](img/first-sign-in.png)
+## 3. Где что находится
 
-## 3. Задания
+**Меню слева.** Проект `petclinic` уже выбран.
+
+![Меню и список проблем](img/guide-1-problems.png)
+
+| № | Что |
+|---|---|
+| 1 | Problems: что нашла платформа |
+| 2 | Fix plan: исправления, которые вы выбрали |
+| 3 | Verifications: все проверки и их результаты |
+| 4 | Project settings: подключение приложения |
+| 5 | Фильтры: адрес страницы (Endpoint), тип, период |
+
+**Проблема.** Нажмите на строку, справа откроется панель.
+
+![Панель проблемы](img/guide-2-problem.png)
+
+| № | Что |
+|---|---|
+| 1 | Что происходит, словами |
+| 2 | How bad is it: насколько это плохо |
+| 3 | How to fix it: предложенные исправления |
+| 4 | **Test fix**: проверить исправление · **Open fix**: исправление уже проверено, открыть результат · **Add to plan**: добавить в Fix plan |
+| 5 | Where in the code: где это в коде |
+
+**Проверка исправления.** После **Test fix** откроется форма проверки.
+
+![Запуск проверки](img/guide-3-verify.png)
+
+| № | Что |
+|---|---|
+| 1 | Изменение, которое будет проверено |
+| 2 | Runs per variant: сколько раз прогнать запросы до изменения и после |
+| 3 | **Start verification** |
+
+Платформа повторяет записанные запросы приложения на копии базы: сначала без изменения, потом с ним. Рабочая
+база не меняется. Само изменение в код вносите вы, после решения.
+
+**Результат и решение.**
+
+![Результат проверки](img/guide-4-result.png)
+
+| № | Что |
+|---|---|
+| 1 | Вердикт и во сколько раз быстрее или медленнее |
+| 2 | Время до и после |
+| 3 | **Accept** / **Reject**: решение техлида |
+| 4 | Подробности: числа, планы запросов, условия, история |
+
+```mermaid
+flowchart LR
+    P[Problems:<br/>проблема] --> F[How to fix it:<br/>Test fix] --> V[Проверка<br/>на копии] --> R[Результат] --> D{Accept / Reject} -->|Accept| C[Вы меняете код]
+```
+
+## 4. Задания
 
 Задания и ответы — в форме: **[Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform)**.
 
@@ -50,12 +114,14 @@ docker compose logs -f setup      # ждите строку Ready
 | Вслух | говорите, что ищете и чего ожидаете |
 | Застряли больше 2 минут | попросите подсказку |
 | После задания | ответьте на его вопросы в форме |
+| Второй раз | номер участника `P1-повтор` |
 
-## 4. Если что-то не так
+## 5. Если что-то не так
 
 | Проблема | Что сделать |
 |---|---|
 | `port is already allocated` | `PETCLINIC_PORT=9080 QOPT_PORT=9088 KEYCLOAK_PORT=9180 PETCLINIC_DB_PORT=5434 docker compose up -d` |
 | Сервис падает или перезапускается | дайте Docker больше памяти (Docker Desktop → Settings → Resources) |
 | Список проблем пуст | `docker compose up -d` ещё раз |
+| Демо уже запускали раньше | `docker compose down -v`, `git pull`, `docker compose up -d --build` |
 | После теста | `docker compose down -v` удалит всё |

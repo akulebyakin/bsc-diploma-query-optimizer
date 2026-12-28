@@ -2598,3 +2598,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api` (live), `qopt-web` (`pages/live/RunQueries`), `docs/api`, `docs/ux/mockups/run-queries`.
 - Next: none.
 - Open questions: none.
+
+## 2026-12-28 - UX research role (tester guide with screenshots)
+- Done: tester guide rewritten step by step with four annotated screenshots of the current UI (no task answers):
+  access to the private repositories, start, sign-in, where things are, verification flow, repeat run (`P1-повтор`).
+  Expected answers updated for demo `273d24f` (28 problems, all 15 types).
+- Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-*.png`,
+  `docs/ux/usability/petclinic-demo-answers.md`.
+- Next: participants 2-5 and P1's repeat on the updated demo; then section 9.7.
+- Open questions: none.

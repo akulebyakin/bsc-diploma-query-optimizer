@@ -22,27 +22,32 @@ Packages below are under `org.springframework.samples.petclinic`.
 | `EAGER_FETCH` | several | `Owner.pets`, `Pet.visits`, `Pet.type`, `Vet.specialties` | `FetchType.EAGER` |
 | `OPEN_SESSION_IN_VIEW` | all | `application.properties` | `spring.jpa.open-in-view=false` is missing |
 | `DUPLICATE_INDEX` | - | `demo/migrations/V5__report_indexes.sql` | `idx_visits_pet` repeats `idx_visits_pet_id` |
+| `HELD_CONNECTION` | `GET /insurance?petId=1` | `insurance/InsuranceService.offer` | waits for the insurer inside a transaction |
+| `FK_WITHOUT_INDEX`, `FULL_SCAN` | `GET /reports/invoices?visitId=3` | `reports/ReportController.invoices` | no index on `invoices.visit_id` |
+| `ROWS_READ_AGAIN` | job `VisitReminderJob.sendReminders` | `reminders/VisitReminderJob` | the same 240 rows on every run |
+
+Demo commit `273d24f`, platform `9905a50`: 28 open problems of all 15 types after the start.
 
 ## Expected answers per task
 
-Tasks: the participant's report (Google Doc) and [`tester-guide.md`](tester-guide.md).
+Tasks: the participant's report (Google Form) and [`tester-guide.md`](tester-guide.md).
 
 | Task | Success when |
 |---|---|
 | 1 Connection | Opens Project settings, Connection; names the dependency and the settings of SCR-04 |
 | 2 Slow code | Names the N+1 on `GET /owners`: the UI shows `OwnerController.findPaginatedForOwnersLastName():146` (called from `processFindForm`) and `pets -> visits.pet_id` (`Pet.visits`). Sorted by share of time, Page count and Full scan (36 %) rank above the N+1 (28 %): naming either of those is a partial answer |
-| 3 Verification | Verification of "Load `Pet.visits` in batches" started with 20 runs |
-| 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive, no conclusion (verdicts can differ per computer: read the screen) |
+| 3 Verification | Verification of "Load visits in batches" started with 20 runs per variant (the form offers 10) |
+| 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive or "No meaningful effect", no gain (the verdict differs per computer: read the screen) |
 | 5 Decision | Accepts the `owners.telephone` index; does not accept `visits.visit_date` and explains why |
-| 6 Free look | Any; compare the named problems with the table above |
+| 6 Free look | Finds the problems of Find Owners, Veterinarians and Reports in the list; any choice with a reason |
 
 ## State after the start
 
 | Suggestion | State |
 |---|---|
 | Index on `owners.telephone` | tested, Improves, no decision |
-| Index on `visits.visit_date` | tested, Inconclusive |
-| Load `Pet.visits` in batches | not tested, the tester does it |
+| Index on `visits.visit_date` | tested, Inconclusive or No meaningful effect |
+| Load visits in batches | not tested, the tester does it (about 4x Improves) |
 | One query for the number of pets, index on `owners.last_name` | not tested |
 
 ## Update the platform version
