@@ -6,7 +6,7 @@ import type { ProblemSummary, ProblemType } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { formatCount } from '@/shared/lib/format';
 import { AreaChart, Meter, SegmentBar, StatTile, toneColor, type Segment } from '@/shared/ui';
-import { sumSeries, ticksOf } from './series';
+import { pointsOf, sumSeries, ticksOf } from './series';
 import styles from './ProblemsOverview.module.css';
 
 interface Props {
@@ -18,6 +18,9 @@ interface Props {
 }
 
 const PERIOD_TEXT = { '24h': '24 h', '7d': '7 days', '30d': '30 days' } as const;
+
+/** The period of Live that the queries chart opens; Live has no 30 days, so it shows all time (ADR 0100). */
+const LIVE_PERIOD = { '24h': '24h', '7d': '7d', '30d': null } as const;
 
 /** Open problems of the period by type, largest first; each type in the colour of its chip. */
 function byType(items: ProblemSummary[]): Segment[] {
@@ -72,14 +75,23 @@ export function ProblemsOverview({ projectId, items, period = '24h' }: Props) {
           aside={PERIOD_TEXT[period]}
           className={styles.queries}
         >
-          <div className={styles.queriesBody}>
+          <Link
+            to={
+              LIVE_PERIOD[period]
+                ? `${paths.live(projectId)}?period=${LIVE_PERIOD[period]}`
+                : paths.live(projectId)
+            }
+            className={styles.queriesBody}
+          >
             <span className={styles.queriesValue}>{formatCount(queries)}</span>
             <AreaChart
               values={series}
               label={`Problem queries per ${period === '24h' ? 'hour' : 'day'}, last ${PERIOD_TEXT[period]}`}
               ticks={ticksOf(period)}
+              points={pointsOf(series, period)}
             />
-          </div>
+            <span className="visually-hidden">Open Live</span>
+          </Link>
         </StatTile>
         <StatTile label="Verified fixes" aside="speedup" className={styles.verified}>
           {tested.length === 0 ? (

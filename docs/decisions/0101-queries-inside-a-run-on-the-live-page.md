@@ -1,4 +1,4 @@
-# ADR 0100: Queries inside a run on the Live page
+# ADR 0101: Queries inside a run on the Live page
 
 - Status: accepted (mockup approved by the owner on 2026-12-28)
 - Date: 2026-12-28

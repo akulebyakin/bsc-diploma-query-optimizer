@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Which queries run inside a request, job, listener or activity (ADR 0100). Everything comes from what the collector
+ * Which queries run inside a request, job, listener or activity (ADR 0101). Everything comes from what the collector
  * sends already, so the application has no extra work.
  */
 @Service

@@ -42,7 +42,7 @@ function rowsOf(data: Data, view: View): { rows: Row[]; omitted: number; axis: n
   };
 }
 
-/** The queries of a typical or the slowest run on a time axis, or of all runs on average (ADR 0100). */
+/** The queries of a typical or the slowest run on a time axis, or of all runs on average (ADR 0101). */
 export function RunQueries({
   projectId,
   endpoint,

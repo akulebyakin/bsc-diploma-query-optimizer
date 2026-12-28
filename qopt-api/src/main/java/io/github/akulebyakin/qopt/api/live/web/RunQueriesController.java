@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Operation {@code getRunQueries} of {@code docs/api/openapi.yaml}: the queries inside a run (ADR 0100). */
+/** Operation {@code getRunQueries} of {@code docs/api/openapi.yaml}: the queries inside a run (ADR 0101). */
 @RestController
 @RequestMapping(ApiPaths.V1)
 @Tag(name = "projects")

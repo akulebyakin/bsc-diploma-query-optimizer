@@ -7,7 +7,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.RunChoice;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Schema {@code RunQueries}: queries inside the runs of one endpoint (ADR 0100); SQL without values. */
+/** Schema {@code RunQueries}: queries inside the runs of one endpoint (ADR 0101); SQL without values. */
 @Schema(name = "RunQueries")
 public record RunQueriesResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long runs,

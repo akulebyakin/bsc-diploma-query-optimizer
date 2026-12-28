@@ -39,7 +39,7 @@ const run = (queries: number, omittedQueries = 0): RunQueries => ({
   ],
 });
 
-describe('RunQueries (SCR-15, ADR 0100)', () => {
+describe('RunQueries (SCR-15, ADR 0101)', () => {
   it('shows the queries of a typical run in their order, repeated ones as one row', async () => {
     renderApp(OWNER, { as });
     const list = await names();

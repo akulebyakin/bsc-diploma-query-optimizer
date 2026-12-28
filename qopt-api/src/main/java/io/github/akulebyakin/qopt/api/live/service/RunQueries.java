@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Queries inside the runs of one endpoint (ADR 0100). A run is an HTTP request or one execution of background work.
+ * Queries inside the runs of one endpoint (ADR 0101). A run is an HTTP request or one execution of background work.
  *
  * @param runs     the newest runs of the period, which {@code average} is over
  * @param average  queries of these runs in the order of execution

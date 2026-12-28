@@ -1,6 +1,6 @@
 # Queries inside a run (SCR-15): mockup and result
 
-Mockup approved by the owner on 2026-12-28 (ADR 0100). Numbers are examples.
+Mockup approved by the owner on 2026-12-28 (ADR 0101). Numbers are examples.
 
 | Mockup | Built, Typical | Built, Average |
 |---|---|---|

@@ -98,7 +98,7 @@ function runOf(
   };
 }
 
-/** Response of getRunQueries (ADR 0100) for a mock project. */
+/** Response of getRunQueries (ADR 0101) for a mock project. */
 export function runQueriesOf(
   project: MockProject,
   endpoint: string,

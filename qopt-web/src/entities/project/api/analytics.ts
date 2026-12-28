@@ -64,7 +64,7 @@ export function useEndpointAnalytics(
 }
 
 /**
- * Queries inside the runs of an endpoint (operation getRunQueries, ADR 0100). New batches do not refresh them: the runs
+ * Queries inside the runs of an endpoint (operation getRunQueries, ADR 0101). New batches do not refresh them: the runs
  * on screen would change while they are read.
  */
 export function useRunQueries(

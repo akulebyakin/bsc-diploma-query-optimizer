@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Queries inside the runs of one endpoint (ADR 0100) from {@code request_event} and {@code statement_event}, which
+ * Queries inside the runs of one endpoint (ADR 0101) from {@code request_event} and {@code statement_event}, which
  * {@code qopt-ingest} writes. Executions with the same fingerprint from the same place in the code are one query.
  */
 @Repository

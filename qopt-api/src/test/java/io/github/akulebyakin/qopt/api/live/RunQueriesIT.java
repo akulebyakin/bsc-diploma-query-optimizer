@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.sql.Timestamp;
 
-/** Operation {@code getRunQueries} on PostgreSQL: order, repeats, rare queries and the choice of runs (ADR 0100). */
+/** Operation {@code getRunQueries} on PostgreSQL: order, repeats, rare queries and the choice of runs (ADR 0101). */
 class RunQueriesIT extends AbstractApiIT {
 
     private static final String OWNER = "select * from owners where id = ?";

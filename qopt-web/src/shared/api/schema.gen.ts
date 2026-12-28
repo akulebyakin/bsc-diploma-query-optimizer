@@ -282,7 +282,7 @@ export interface paths {
         };
         /**
          * Get the queries inside the runs of an endpoint
-         * @description Which queries run inside a request, job, listener or activity (Live page, ADR 0100): on average over the
+         * @description Which queries run inside a request, job, listener or activity (Live page, ADR 0101): on average over the
          *     newest 500 runs of the period, in the typical run (median time of these) and in the slowest run of the period.
          *     Executions of the same query from the same place in the code are one entry. Entries are in the order of
          *     execution; a list has at most 200, those with the most time. An endpoint without runs, also an unknown one,
@@ -2075,7 +2075,7 @@ export interface components {
             ciUpper: number;
             verdict: components["schemas"]["Verdict"];
         };
-        /** @description Queries inside the runs of one endpoint (ADR 0100) */
+        /** @description Queries inside the runs of one endpoint (ADR 0101) */
         RunQueries: {
             /** @description Runs the averages are over: the newest 500 of the period, or fewer */
             runs: number;

@@ -122,5 +122,4 @@ Figma node ids refer to file `UJrrlZOtzOHSes5kJs2CeV`.
 - Foldables are detected by the viewport segments API or by a nearly square tablet window; such a tablet window also
   gets two panes.
 - Stacked table rows use `display: block`; some screen readers stop announcing them as a table.
-- On the phone, SCR-05 in Figma hides filters behind a "Filters" button; the application shows the filter bar.
 - Visual snapshots run on Linux only (elsewhere with `VISUAL=1`).

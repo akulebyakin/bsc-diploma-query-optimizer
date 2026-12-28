@@ -2584,9 +2584,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: 4 new `BATCH_WRITE` suggestions have no measurement in Experiments 2 and 3.
 - Open questions: none.
 
+## 2026-12-28 - coding role (one row above the problems)
+- Done: title, status, search and "Filters" of the Problems page in one row; the queries chart shows its values and
+  opens Live. ADR 0100.
+- Files: `qopt-web` (`features/filter-problems`, `pages/problems`, `widgets/problems-overview`, `shared/ui/charts`),
+  `docs/ux/ux-specification.md`.
+- Next: none.
+- Open questions: none.
+
 ## 2026-12-28 - coding role (queries inside a run on the Live page)
 - Done: block "Queries" in the details of an endpoint, listener, job or activity: typical run, slowest run, average.
-  Nothing new is collected. ADR 0100, API 0.15.0, no migration.
+  Nothing new is collected. ADR 0101, API 0.15.0, no migration.
 - Files: `qopt-api` (live), `qopt-web` (`pages/live/RunQueries`), `docs/api`, `docs/ux/mockups/run-queries`.
 - Next: none.
 - Open questions: none.
