@@ -26,7 +26,7 @@ Packages below are under `org.springframework.samples.petclinic`.
 | `FK_WITHOUT_INDEX`, `FULL_SCAN` | `GET /reports/invoices?visitId=3` | `reports/ReportController.invoices` | no index on `invoices.visit_id` |
 | `ROWS_READ_AGAIN` | job `VisitReminderJob.sendReminders` | `reminders/VisitReminderJob` | the same 240 rows on every run |
 
-Demo branch `usability-test` (`f10a7d4` = `273d24f` + demo fixes), platform `9905a50`: 28 open problems of all 15 types after the start. Its `main` already has a fix of tasks 2-3 (demo PR 3): testers never use `main`.
+Demo branch `usability-test` at `ae21adc`, platform `c8af90a7d221` (one-path design, ADR 0107): 28 open problems of all 15 types after the start; the menu counts 25, because a group ("Too many queries per request") holds its problems. Its `main` already has a fix of tasks 2-3 (demo PR 3): testers never use `main`.
 
 ## Expected answers per task
 
@@ -39,17 +39,20 @@ Tasks: the participant's report (Google Form) and [`tester-guide.md`](tester-gui
 | 3 Test | "Test now" pressed at "Load visits in batches" on the problem (20 runs by default since the one-path design, ADR 0107) |
 | 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive or "No meaningful effect", no gain (the verdict differs per computer: read the screen) |
 | 5 Decision | "Add to plan" for the `owners.telephone` index; "Reject" for `visits.visit_date` with a reason (a fix without gain cannot be added) |
-| 7 Fix | The fix ticked in the Fix plan, migration V8 applied, "Check live" pressed after it, the page opened until the counter is full; the problem moves to Fixed |
+| 7 Fix | Fix plan: the `owners.telephone` fix ticked, By hand (or Claude Code), the `CREATE INDEX` line in `demo/migrations/V8__owners_telephone_index.sql`, `docker compose up -d petclinic-migrate`, then "Check live" → "Yes, check live", "Open page" 5 times; the fix leaves the plan and is under Fixed. No restart of PetClinic is needed for an index, although the dialog asks for one |
 | 6 Free look | Finds the problems of Find Owners, Veterinarians and Reports in the list; any choice with a reason |
 
 ## State after the start
 
 | Suggestion | State |
 |---|---|
-| Index on `owners.telephone` | tested, Improves, no decision |
+| Index on `owners.telephone` | tested, Improves ("Details" instead of "Test now"), no decision |
 | Index on `visits.visit_date` | tested, Inconclusive or No meaningful effect |
 | Load visits in batches | not tested, the tester does it (about 4x Improves) |
 | One query for the number of pets, index on `owners.last_name` | not tested |
+
+A yellow note "AFTER median measured run ... below the minimum run time" next to "faster" is expected on this demo
+(the queries are very fast); it is a fair point for task 4 ("how much to trust it"), not a defect.
 
 ## Update the platform version
 
