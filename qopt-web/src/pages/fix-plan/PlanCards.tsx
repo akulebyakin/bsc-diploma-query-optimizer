@@ -13,6 +13,7 @@ import {
   Icon,
   InfoTip,
   SegmentedControl,
+  TextField,
   toast,
 } from '@/shared/ui';
 import { FixRow } from './FixRow';
@@ -103,22 +104,12 @@ export function PlanCards({
         />
       ) : null}
       {steps.check.length ? (
-        <Group
-          title="Check live"
-          info="The next requests of your application are compared with those before the change."
-          showCode
+        <LiveCard
           projectId={projectId}
           fixes={steps.check}
           onRemoved={setRemoved}
-        >
-          <p className={styles.live}>
-            <Icon name="loader-circle" />
-            <span>
-              Restart the application and open <code>{steps.check[0]?.endpoint}</code> at least 5 times.{' '}
-              {steps.check[0]?.after?.requests ?? 0} of 5 so far.
-            </span>
-          </p>
-        </Group>
+          lead={!busy && !ready.length && !steps.accept.length && !steps.test.length}
+        />
       ) : null}
     </div>
   );
@@ -168,6 +159,122 @@ function Group({
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Prototype: the address and "restarted" would come from the project and from the first start after the change. */
+function LiveCard({
+  projectId,
+  fixes,
+  onRemoved,
+  lead,
+}: {
+  projectId: number;
+  fixes: PlannedFix[];
+  onRemoved: (fix: PlannedFix) => void;
+  lead: boolean;
+}) {
+  const [address, setAddress] = useState(localStorage.getItem('mockup.address') ?? '');
+  const [draft, setDraft] = useState('');
+  const restarted = fixes.some((f) => f.after);
+  return (
+    <section className={styles.group} aria-label="Check live">
+      <div className={styles.nextHead}>
+        <h2>
+          Check live
+          <InfoTip>The new requests of your application are compared with those before the change.</InfoTip>
+        </h2>
+        {address ? (
+          <span className={styles.address}>
+            Your application: <code>{address}</code>
+            <Button variant="ghost" onClick={() => setAddress('')}>
+              Change
+            </Button>
+          </span>
+        ) : null}
+      </div>
+      <p className={styles.live}>
+        <Icon name={restarted ? 'circle-check' : 'loader-circle'} />
+        <span>
+          {restarted ? 'Your application has restarted.' : 'Restart your application with the new code.'}
+        </span>
+      </p>
+      {address ? null : (
+        <form
+          className={styles.ask}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAddress(draft);
+          }}
+        >
+          <TextField
+            label="Where does your application run?"
+            hint="Asked once per project, to make links to its pages."
+            placeholder="http://localhost:8080"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <Button type="submit">Save</Button>
+        </form>
+      )}
+      <ul className={styles.rows}>
+        {fixes.map((f) => (
+          <FixRow key={f.id} projectId={projectId} fix={f} showCode onRemoved={onRemoved}>
+            <ToDo fix={f} address={address} lead={lead} />
+          </FixRow>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ToDo({ fix, address, lead }: { fix: PlannedFix; address: string; lead: boolean }) {
+  const [method = '', path = ''] = (fix.endpoint ?? '').split(' ');
+  const get = method === 'GET';
+  const need = fix.suggestion?.kind === 'CREATE_INDEX' ? 5 : 1;
+  const seen = Math.min(need, fix.after?.requests ?? 0);
+  const url = address + path;
+  return (
+    <div className={styles.todo}>
+      <b>
+        {get
+          ? `Open this page of your application ${need === 1 ? 'once' : `${need} times`}`
+          : `Do this in your application ${need === 1 ? 'once' : `${need} times`}: send the form or request`}
+      </b>
+      {get ? (
+        <div className={styles.link}>
+          <CodeLine code={url} copyLabel="Copy the address" />
+          {address && !path.includes('{') ? (
+            <ButtonLink
+              to={url}
+              target="_blank"
+              rel="noreferrer"
+              icon="external-link"
+              variant={lead ? 'primary' : 'secondary'}
+            >
+              Open page
+            </ButtonLink>
+          ) : null}
+        </div>
+      ) : (
+        <code>
+          {method} {path}
+        </code>
+      )}
+      <span className={styles.note}>
+        {get
+          ? 'If the page needs parameters, add them as you usually do. Query Optimizer does not record them.'
+          : 'It changes data, so there is no link to open.'}
+      </span>
+      <span className={styles.seen}>
+        <span aria-hidden="true">
+          {Array.from({ length: need }, (_, i) => (
+            <i key={i} className={i < seen ? styles.on : undefined} />
+          ))}
+        </span>
+        {`${seen} of ${need} seen`}
+      </span>
+    </div>
   );
 }
 

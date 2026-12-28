@@ -330,6 +330,70 @@
   color: var(--color-text-secondary);
 }
 
+.rows .tall {
+  flex-wrap: wrap;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--color-text-secondary);
+}
+
+.address code,
+.todo > code {
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-12);
+}
+
+.ask > :first-child {
+  flex: 0 1 22rem;
+}
+
+.todo {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-8);
+  padding: var(--spacing-16);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle, rgb(255 255 255 / 4%));
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.seen,
+.seen > span {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--color-text-secondary);
+}
+
+.seen i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--color-chart-track);
+}
+
+.seen .on {
+  background: var(--color-success-strong);
+}
+
 .byHand {
   display: flex;
   flex-direction: column;

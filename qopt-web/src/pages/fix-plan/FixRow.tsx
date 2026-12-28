@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useRemovePlannedFix } from '@/entities/fix-plan';
 import { can, useCurrentUser } from '@/entities/session';
@@ -19,6 +19,7 @@ export function FixRow({
   showCode,
   locked,
   onRemoved,
+  children,
 }: {
   projectId: number;
   fix: PlannedFix;
@@ -28,6 +29,7 @@ export function FixRow({
   /** In an open pull request: the fix leaves the plan only with it. */
   locked?: boolean;
   onRemoved?: (fix: PlannedFix) => void;
+  children?: ReactNode;
 }) {
   const s = fix.suggestion;
   const user = useCurrentUser();
@@ -38,7 +40,7 @@ export function FixRow({
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
-    <li className={cx(styles.fix, onChoose && !chosen && styles.off)}>
+    <li className={cx(styles.fix, children ? styles.tall : null, onChoose && !chosen && styles.off)}>
       {onChoose ? (
         <label className={styles.tick}>
           <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
@@ -85,6 +87,7 @@ export function FixRow({
           onConfirm={drop}
         />
       </div>
+      {children}
     </li>
   );
 }
