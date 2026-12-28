@@ -10,6 +10,7 @@ import java.util.Map;
 import io.github.akulebyakin.qopt.replay.Evidence;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
+import io.github.akulebyakin.qopt.replay.measure.QueryTime;
 import io.github.akulebyakin.qopt.replay.measure.RunRecord;
 import io.github.akulebyakin.qopt.replay.measure.RunSample;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
@@ -61,7 +62,8 @@ public final class VerificationResults {
                 List.of(Variant.BEFORE, Variant.AFTER), "variant_before", "variant_after",
                 "CREATE INDEX qopt_owners_last_name_pattern_idx ON owners (last_name text_pattern_ops)", List.of(),
                 new WorkloadStats(4, 0, 40, "d".repeat(64)), new WorkloadStats(4, 0, 40, "d".repeat(64)), List.of(),
-                List.of(), List.of("single run, not a study"), Instant.parse("2026-11-23T10:00:00Z"),
+                List.of(), List.of(new QueryTime("statement 1", "select 1", 4, 25_000_000)),
+                List.of(new QueryTime("statement 1", "select 1", 4, 10_000_000)), List.of("single run, not a study"), Instant.parse("2026-11-23T10:00:00Z"),
                 Instant.parse("2026-11-23T10:01:00Z"));
         return new VerificationResult(VerificationResult.Kind.INDEX, runs, verdict, evidence);
     }

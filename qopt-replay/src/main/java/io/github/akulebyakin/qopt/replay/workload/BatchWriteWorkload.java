@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.replay.measure.ReplayedQuery;
 import io.github.akulebyakin.qopt.replay.measure.RoundTripMeter;
 import io.github.akulebyakin.qopt.replay.params.InsertShape;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
@@ -55,11 +56,12 @@ public final class BatchWriteWorkload implements Workload {
     public WorkloadStats execute(Connection connection, RoundTripMeter meter) throws SQLException {
         long inserted = 0;
         int statements = 0;
+        ReplayedQuery query = new ReplayedQuery(mode == Mode.ONE_BY_ONE ? "insert" : "insert batch", sql);
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             if (mode == Mode.ONE_BY_ONE) {
                 for (Object[] row : rows) {
                     bind(ps, row);
-                    meter.beforeStatement();
+                    meter.beforeStatement(query);
                     statements++;
                     inserted += ps.executeUpdate();
                 }
@@ -68,7 +70,7 @@ public final class BatchWriteWorkload implements Workload {
                     bind(ps, row);
                     ps.addBatch();
                 }
-                meter.beforeStatement();
+                meter.beforeStatement(query);
                 statements++;
                 for (int n : ps.executeBatch()) {
                     inserted += n == java.sql.Statement.SUCCESS_NO_INFO ? 1 : n;

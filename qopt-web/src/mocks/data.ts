@@ -5,6 +5,7 @@
 import type {
   Measurement,
   PlanPair,
+  QueryChange,
   ProblemDetail,
   ProjectSummary,
   Role,
@@ -1067,8 +1068,8 @@ export const resultNumbers: Record<
     ciLower: 0.21,
     ciUpper: 0.23,
     baselineCv: 0.03,
-    qBefore: 21,
-    qAfter: 8,
+    qBefore: 15,
+    qAfter: 2,
     plans: plans301,
   },
   302: {
@@ -1107,10 +1108,43 @@ export const resultNumbers: Record<
     ciUpper: 1.02,
     baselineCv: 0.04,
     qBefore: 14,
-    qAfter: 5,
+    qAfter: 2,
     plans: plans304,
   },
 };
+
+/** The queries of one replayed request: the parent or index query, then the repeated query and its batch. */
+export function queriesOf(id: number): QueryChange[] {
+  const n = resultNumbers[id];
+  const [first, repeated] = n?.plans ?? [];
+  if (!n || !first?.sqlBefore) return [];
+  if (!repeated?.sqlBefore || !repeated.sqlAfter)
+    return [
+      {
+        label: first.label,
+        sql: first.sqlBefore,
+        before: { runs: 1, ms: n.before },
+        after: { runs: 1, ms: n.after },
+      },
+    ];
+  const parentMs = Math.min(n.before, n.after) * 0.3;
+  const parent = { runs: 1, ms: parentMs };
+  return [
+    { label: 'parent', sql: first.sqlBefore, before: parent, after: parent },
+    {
+      label: 'child',
+      sql: repeated.sqlBefore,
+      before: { runs: n.qBefore - 1, ms: n.before - parentMs },
+      after: null,
+    },
+    {
+      label: 'batch',
+      sql: repeated.sqlAfter,
+      before: null,
+      after: { runs: n.qAfter - 1, ms: n.after - parentMs },
+    },
+  ];
+}
 
 export function measurementsFor(id: number, repetitions: number): Measurement[] {
   const n = resultNumbers[id];

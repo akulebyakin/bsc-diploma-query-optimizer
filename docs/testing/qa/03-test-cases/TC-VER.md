@@ -303,6 +303,6 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Preconditions:** A DONE verification of an index suggestion (plans recorded with EXPLAIN ANALYZE after the measured runs).
 
 **Steps:**
-1. Open the result and its tab "Plans".
+1. Open the result and its tab "What changed", then "PostgreSQL plans".
 
 **Expected result:** Both plans are shown side by side as trees; the changed node (Seq Scan -> Index Scan) is marked "Changed"; nodes show estimated cost and, for new plans, actual time, rows and loops; long lines do not widen the page.

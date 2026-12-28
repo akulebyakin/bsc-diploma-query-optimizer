@@ -58,6 +58,7 @@ import {
   conditions,
   endpointsByProject,
   measurementsFor,
+  queriesOf,
   percentile,
   resultNumbers,
   type MockProject,
@@ -1697,6 +1698,7 @@ export const handlers = [
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       planAfter: n.plans[0]?.after ?? null,
       plans: n.plans,
+      queries: queriesOf(v.id),
       conditions: conditions(v.id),
     };
     return HttpResponse.json(result);

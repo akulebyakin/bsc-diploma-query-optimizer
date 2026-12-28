@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.replay.workload;
 
+import io.github.akulebyakin.qopt.replay.measure.ReplayedQuery;
 import io.github.akulebyakin.qopt.replay.measure.RoundTripMeter;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 import io.github.akulebyakin.qopt.replay.params.SynthesizedStatement;
@@ -136,12 +137,15 @@ public final class NPlusOneWorkload implements Workload {
         int children = 0;
         long rows = 0;
         MessageDigest digest = sha256();
+        ReplayedQuery parentQuery = new ReplayedQuery("parent", parent.sql());
+        ReplayedQuery childQuery = mode == Mode.BEFORE ? new ReplayedQuery("child", childSql)
+                : new ReplayedQuery("batch", batchSqlTemplate);
         try (PreparedStatement parentPs = connection.prepareStatement(parent.sql());
              PreparedStatement childPs = mode == Mode.BEFORE ? connection.prepareStatement(childSql)
                      : form == BatchForm.ANY_ARRAY ? connection.prepareStatement(batchSqlTemplate) : null) {
             for (Object[] set : parent.parameterSets()) {
                 FocusedWorkload.bindAll(parentPs, set);
-                meter.beforeStatement();
+                meter.beforeStatement(parentQuery);
                 statements++;
                 Keys keys = readKeys(parentPs);
                 rows += keys.rows();
@@ -153,7 +157,7 @@ public final class NPlusOneWorkload implements Workload {
                 if (mode == Mode.BEFORE) {
                     for (Object key : keys.values()) {
                         childPs.setObject(1, key);
-                        meter.beforeStatement();
+                        meter.beforeStatement(childQuery);
                         statements++;
                         children++;
                         try (ResultSet rs = childPs.executeQuery()) {
@@ -164,7 +168,7 @@ public final class NPlusOneWorkload implements Workload {
                     for (Keys batch : keys.batches(batchSize)) {
                         if (form == BatchForm.ANY_ARRAY) {
                             childPs.setArray(1, array(connection, batch));
-                            meter.beforeStatement();
+                            meter.beforeStatement(childQuery);
                             statements++;
                             children++;
                             try (ResultSet rs = childPs.executeQuery()) {
@@ -174,7 +178,7 @@ public final class NPlusOneWorkload implements Workload {
                             try (PreparedStatement in = connection.prepareStatement(
                                     expandInList(batchSqlTemplate, batch.values().size()))) {
                                 bindKeys(in, batch);
-                                meter.beforeStatement();
+                                meter.beforeStatement(childQuery);
                                 statements++;
                                 children++;
                                 try (ResultSet rs = in.executeQuery()) {

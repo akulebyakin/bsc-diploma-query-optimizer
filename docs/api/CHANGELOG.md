@@ -3,6 +3,13 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.22.0 - 2026-12-28
+### Added
+- `VerificationResult.queries`: every query of one replayed request before and after the change, with its executions and
+  time (ADR 0108); schemas `QueryChange` and `QueryLoad`. Additive; empty for older results.
+### Fixed
+- `queriesPerRequest` of a batch write counted the statements of a whole measured run.
+
 ## 0.20.0 - 2026-12-28
 ### Added
 - `getCodePlace` (`GET /problems/{problemId}/code-place`), schema `CodePlace`: the recorded line and a link to it in the

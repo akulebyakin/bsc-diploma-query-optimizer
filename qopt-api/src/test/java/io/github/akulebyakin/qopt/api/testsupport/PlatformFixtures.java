@@ -157,7 +157,9 @@ public final class PlatformFixtures {
                 SET latency_ms = 0.5, cpu_limit = 2.0, memory_limit_mb = 1024,
                     image_digest = 'sha256:' || encode(sha256(convert_to('postgres:18.0', 'UTF8')), 'hex'),
                     evidence = '{"beforePlans":[{"label":"q1","json":"[{\\"Plan\\":{\\"Node Type\\":\\"Seq Scan\\"}}]"}],
-                                 "afterPlans":[{"label":"q1","json":"[{\\"Plan\\":{\\"Node Type\\":\\"Index Scan\\"}}]"}]}'
+                                 "afterPlans":[{"label":"q1","json":"[{\\"Plan\\":{\\"Node Type\\":\\"Index Scan\\"}}]"}],
+                                 "beforeQueries":[{"label":"child","sql":"select c","statements":2,"nanos":90}],
+                                 "afterQueries":[{"label":"batch","sql":"select b","statements":1,"nanos":9}]}'
                 WHERE id = ?""", verificationId);
         int runs = 2 * (3 + measured);
         admin.update("""
