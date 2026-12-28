@@ -156,14 +156,9 @@ GRANT SELECT (project_id, received_at) ON mapping_report TO svc_api;
 
 -- pull requests from the fix plan; the GitHub token is readable by svc_api only (V42, ADR 0092)
 REVOKE SELECT ON repository_connection FROM app_read;
-GRANT SELECT (project_id, repository, base_branch, workflow_found, connected_at, connected_by_user_id, installation_id,
-              workflow_pull_number, workflow_pull_url)
+GRANT SELECT (project_id, repository, base_branch, workflow_found, connected_at, connected_by_user_id)
     ON repository_connection TO app_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON repository_connection TO svc_api;
--- GitHub App of the platform; its secrets are readable by svc_api only (V48, ADR 0102)
-REVOKE SELECT ON github_app FROM app_read;
-GRANT SELECT (id, app_id, slug, client_id, created_at, created_by_user_id) ON github_app TO app_read;
-GRANT SELECT, INSERT, UPDATE ON github_app TO svc_api;
 GRANT SELECT, INSERT ON fix_pull_request, fix_pull_request_item TO svc_api;
 GRANT UPDATE (branch, status, failure, checks, run_id, number, url, looked_at, finished_at) ON fix_pull_request TO svc_api;
 
@@ -173,3 +168,9 @@ GRANT SELECT ON version_test TO svc_api;
 
 -- the mark "Won't fix" (V47, ADR 0099)
 GRANT UPDATE (status, wont_fix_reason, wont_fix_at, wont_fix_by_user_id) ON problem TO svc_api;
+
+-- GitHub App of the platform; its secrets are readable by svc_api only (V48, ADR 0102)
+REVOKE SELECT ON github_app FROM app_read;
+GRANT SELECT (id, app_id, slug, client_id, created_at, created_by_user_id) ON github_app TO app_read;
+GRANT SELECT, INSERT, UPDATE ON github_app TO svc_api;
+GRANT SELECT (installation_id, workflow_pull_number, workflow_pull_url) ON repository_connection TO app_read;
