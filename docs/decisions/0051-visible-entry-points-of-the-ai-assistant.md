@@ -27,6 +27,7 @@ Option B.
   this hint", remembered in the browser (`localStorage` key `qopt.assistantHint.hidden`, not personal data).
 - **In the problem (pane and full page):** a large button "Explain with AI assistant" under the title, and three
   offered questions ("Why is it slow?", "How do I fix it?", "Where is it in the code?") sent as typed text.
+  *Amended by ADR 0104: they are prompt templates.*
 - **Where the chat opens:** in the detail pane it replaces the problem details ("Back to the problem" returns, focus
   goes back to the title), and the pane widens to at most 36rem while it is open. On the full page and on phones it
   stays the dialog of ADR 0046.

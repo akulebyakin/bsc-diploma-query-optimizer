@@ -58,7 +58,7 @@ For 10 minutes, leave out steps 2 and 4.
 4. **Russian and N+1.** "Same query repeated: visits" → **Ask AI** → type
    `Почему этот запрос выполняется так много раз и как это исправить?` Expected: Russian answer, lazy loading of
    `Pet.visits`, about 12 repeats, `@BatchSize` (suggestion 1, INCONCLUSIVE). The offered questions above the field
-   ("Why is it slow?", "How do I fix it?", "Where is it in the code?") are sent as typed text and work the same way.
+   ("Why is it slow?", "How do I fix it?", "Where is it in the code?") are prepared questions (ADR 0104).
    Dictation, in Chrome: click **Dictate**, say the question, **Stop dictation**, then **Send**. Say: the browser
    recognizes speech (Web Speech API, ADR 0053), the text can be corrected before sending, and the platform never
    receives audio. Allow the microphone during the preparation so no permission prompt appears here.

@@ -2652,6 +2652,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: score today's session after Andrei describes its course.
 - Open questions: none.
 
+## 2026-12-28 - coding role (assistant refused "How do I fix it?")
+- Done: the three offered questions about a problem are prompt templates, and the scope of the system prompt includes
+  changes in application code. ADR 0104, API 0.18.0. Not tried with a real model yet.
+- Files: `qopt-api` (assistant prompts), `qopt-web/src/features/ask-assistant`, `docs/ai-assistant`, `docs/api`.
+- Next: ask the three questions for each problem type in production after the deployment.
+
 ## 2026-12-28 - UX research role (tester guide: pull request from the site)
 - Done: optional task 8 in the tester guide: a pull request from the Fix plan on the site (project `petclinic-live`).
 - Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-6-pull-request.png`.
