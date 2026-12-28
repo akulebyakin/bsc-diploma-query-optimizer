@@ -23,9 +23,16 @@ export class ProblemsPage {
     await this.page.goto(`/projects/${projectId}/problems${query}`);
   }
 
+  /** Endpoint, Type and Period are behind "Filters" (ADR 0100). */
+  async openFilters(): Promise<void> {
+    await this.page.getByRole('button', { name: /^Filters/ }).click();
+  }
+
   /** Endpoint, Type or Period; the status is a segment in the page header. */
   async filter(label: 'Endpoint' | 'Type' | 'Period', value: string): Promise<void> {
+    await this.openFilters();
     await this.page.getByLabel(label, { exact: true }).selectOption(value);
+    await this.page.keyboard.press('Escape');
   }
 
   problemLink(title: string): Locator {

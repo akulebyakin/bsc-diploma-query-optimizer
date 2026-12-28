@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemSummary } from '@/shared/api';
-import { sumSeries, ticksOf } from './series';
+import { pointsOf, sumSeries, ticksOf } from './series';
 
 const p = (activity: number[]) => ({ activity }) as ProblemSummary;
 
@@ -19,5 +19,11 @@ describe('problem queries chart (ADR 0062)', () => {
       'now',
     ]);
     expect(ticksOf('7d')).toEqual(['7 days ago', 'today']);
+  });
+
+  it('names the hour or the day of each point (ADR 0100)', () => {
+    const now = new Date(2026, 11, 21, 9, 30);
+    expect(pointsOf([1200, 7], '24h', now)).toEqual(['07:30–08:30 · 1,200', '08:30–09:30 · 7']);
+    expect(pointsOf([5, 0], '7d', now)).toEqual(['20 Dec · 5', 'today · 0']);
   });
 });

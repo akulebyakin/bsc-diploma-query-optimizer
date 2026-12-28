@@ -2583,3 +2583,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/experiments/evaluation/` (protocol, README, results), ADR 0098, `PLAN.md`.
 - Next: 4 new `BATCH_WRITE` suggestions have no measurement in Experiments 2 and 3.
 - Open questions: none.
+
+## 2026-12-28 - coding role (one row above the problems)
+- Done: title, status, search and "Filters" of the Problems page in one row; the queries chart shows its values and
+  opens Live. ADR 0100.
+- Files: `qopt-web` (`features/filter-problems`, `pages/problems`, `widgets/problems-overview`, `shared/ui/charts`),
+  `docs/ux/ux-specification.md`.
+- Next: none.
+- Open questions: none.

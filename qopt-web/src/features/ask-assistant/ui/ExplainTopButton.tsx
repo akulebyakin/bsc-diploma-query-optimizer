@@ -11,7 +11,13 @@ export function ExplainTopButton({ onExplainTop }: { onExplainTop?: () => void }
   const { available } = useAssistantAvailable();
   if (!available || !onExplainTop) return null;
   return (
-    <Button variant="primary" icon="sparkles" className={`${ai.fill} ${ai.pill}`} onClick={onExplainTop}>
+    <Button
+      variant="primary"
+      icon="sparkles"
+      className={`${ai.fill} ${ai.pill}`}
+      onClick={onExplainTop}
+      title={A.EXPLAIN_TOP}
+    >
       {A.EXPLAIN_TOP}
     </Button>
   );
