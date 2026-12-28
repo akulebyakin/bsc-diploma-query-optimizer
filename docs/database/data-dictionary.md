@@ -217,6 +217,7 @@ Connected applications, their members and the database snapshots registered for 
 | `updated_at` | timestamp with time zone | yes |  | `now()` |  | When the row was last changed (set by trigger) |
 | `token_hint` | character(4) |  |  |  | `((token_hint ~ '^[A-Za-z0-9_-]{4}$'::text))` | Last 4 characters of the current access key, shown masked; NULL for keys created before V13 |
 | `token_created_at` | timestamp with time zone | yes |  | `now()` |  | When the current access key was created |
+| `application_url` | character varying(300) |  |  |  | `(((application_url)::text ~ '^https?://[^[:space:]]+$'::text))` | Where the application runs, without a slash at the end; for links of the live check (ADR 0107) |
 
 Table constraints:
 - `project_check`: `CHECK ((updated_at >= created_at))`
@@ -892,10 +893,18 @@ Indexes (besides primary key and unique constraints):
 | `before_long_holds` | bigint |  |  |  |  | Runs among them that kept a connection for 1 s or longer |
 | `before_held_median_ns` | bigint |  |  |  |  | Median time these runs kept a connection; 0 below 0.1 s |
 | `before_held_max_ns` | bigint |  |  |  |  | Longest time one of these runs kept a connection |
+| `fixed_at` | timestamp with time zone |  |  |  |  | When the fix was first seen to work live (ADR 0107); NULL before |
+| `after_requests` | bigint |  |  |  |  | Requests of the endpoint since the change of the code, counted at `fixed_at`; 0 when no request can show the fix |
+| `after_statements` | bigint |  |  |  |  | All statements of these requests |
+| `after_executions` | bigint |  |  |  |  | Executions of the problem's statement in these requests |
+| `after_duration_ns` | bigint |  |  |  |  | Database time of the problem's statement in these requests |
+| `after_held_median_ns` | bigint |  |  |  |  | Only for a held connection: median time these requests kept a connection |
+| `after_held_max_ns` | bigint |  |  |  |  | Longest time one of these requests kept a connection |
 
 Table constraints:
 - `fix_plan_item_check`: `CHECK (((before_executions >= 0) AND (before_executions <= before_statements)))`
 - `fix_plan_item_code_changed_ck`: `CHECK (((code_changed_at IS NOT NULL) OR (code_changed_by_user_id IS NULL)))`
+- `fix_plan_item_fixed_ck`: `CHECK ( CASE WHEN (fixed_at IS NULL) THEN (num_nonnulls(after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns, after_held_max_ns) = 0) ELSE ((code_changed_at IS NOT NULL) AND (num_nulls(after_requests, after_statements, after_executions, after_duration_ns) = 0) AND (num_nonnulls(after_held_median_ns, after_held_max_ns) = ANY (ARRAY[0, 2]))) END)`
 - `fix_plan_item_held_ck`: `CHECK (((num_nonnulls(before_runs, before_long_holds, before_held_median_ns, before_held_max_ns) = ANY (ARRAY[0, 4])) AND ((before_long_holds >= 0) AND (before_long_holds <= before_runs)) AND ((before_held_median_ns >= 0) AND (before_held_median_ns <= before_held_max_ns))))`
 
 Indexes (besides primary key and unique constraints):

@@ -6,7 +6,10 @@ export class ProblemDetails {
   readonly title: Locator;
   readonly repeatStrip: Locator;
   readonly openResult: Locator;
-  readonly verify: Locator;
+  readonly testNow: Locator;
+  readonly addToPlan: Locator;
+  readonly reject: Locator;
+  readonly openFixPlan: Locator;
 
   private constructor(
     readonly page: Page,
@@ -17,8 +20,12 @@ export class ProblemDetails {
     // The headline says what happens in words; the title of the problem names the pane (ADR 0081).
     this.title = root.getByRole('heading', { level }).first();
     this.repeatStrip = root.getByRole('img', { name: /queries; queries .* are the same repeated query/ });
-    this.openResult = root.getByRole('link', { name: /^Open fix/ }).first();
-    this.verify = root.getByRole('link', { name: /^Test fix/ }).first();
+    // One place of every fix (ADR 0107): its test, then the pair "Add to plan" and "Reject".
+    this.openResult = root.getByRole('link', { name: 'Details', exact: true }).first();
+    this.testNow = root.getByRole('button', { name: 'Test now' }).first();
+    this.addToPlan = root.getByRole('button', { name: 'Add to plan' });
+    this.reject = root.getByRole('button', { name: 'Reject', exact: true });
+    this.openFixPlan = root.getByRole('link', { name: 'Open Fix plan' });
   }
 
   /** The pane next to the list (wide windows). */

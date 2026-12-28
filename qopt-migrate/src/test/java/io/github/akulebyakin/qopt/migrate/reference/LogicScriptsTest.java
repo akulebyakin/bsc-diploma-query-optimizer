@@ -186,7 +186,7 @@ class LogicScriptsTest {
                 parts("V47__wont_fix.sql").grants(),
                 parts("V48__github_app.sql").grants(),
                 parts("V49__verification_progress.sql").grants(),
-                parts("V51__fixed_problems.sql").grants());
+                parts("V52__fixed_problems.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

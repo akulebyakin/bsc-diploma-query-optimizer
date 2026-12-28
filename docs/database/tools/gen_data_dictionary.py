@@ -116,7 +116,7 @@ COLS = {
  "params": "JSON array of parameter shapes (type, length bucket, prefix pattern), never values",
  "rows_read": "Result rows the application read; NULL when the collector did not count them (ADR 0086)",
  "rows_repeated": "How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087)",
- "transaction_no": "Number of the transaction within the request or run; with auto-commit every statement has its own; NULL outside a request or from an older collector (ADR 0105)",
+ "transaction_no": "Number of the transaction within the request or run; NULL with auto-commit, outside a request or from an older collector (ADR 0105)",
  "batch_size": "Rows in a JDBC batch (1 = single statement); for N+1 fixes: proposed batch fetch size",
  "success": "False if the statement raised an error", "snapshot_id": "Snapshot whose copy was used",
  "started_by_user_id": "User who started the run; NULL = scheduled", "finished_at": "End time",

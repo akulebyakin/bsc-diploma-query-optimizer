@@ -235,3 +235,16 @@
 .when a {
   gap: 0.375rem;
 }
+
+/* 44 px targets on touch screens (ADR 0014) */
+@media (--touch) {
+  label.title:has(input),
+  .test a,
+  .linkButton,
+  .parts a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

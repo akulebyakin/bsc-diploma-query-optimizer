@@ -178,6 +178,6 @@ GRANT SELECT (installation_id, workflow_pull_number, workflow_pull_url) ON repos
 -- progress of a running verification (V49, ADR 0103)
 GRANT UPDATE (progress_step, progress_run) ON verification_run TO svc_worker;
 
--- result of a fix that works live (V51, ADR 0107)
+-- result of a fix that works live (V52, ADR 0107)
 GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns,
               after_held_max_ns) ON fix_plan_item TO svc_api;

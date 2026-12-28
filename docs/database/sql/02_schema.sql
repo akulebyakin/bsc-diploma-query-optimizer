@@ -114,7 +114,7 @@ CREATE TABLE project (
     -- last 4 characters of the current key, shown masked (SCR-04); NULL for keys created before V13
     token_hint         char(4)      CHECK (token_hint ~ '^[A-Za-z0-9_-]{4}$'),
     token_created_at   timestamptz  NOT NULL DEFAULT now(),
-    -- for links of the live check (V51, ADR 0107)
+    -- for links of the live check (V52, ADR 0107)
     application_url    varchar(300) CHECK (application_url ~ '^https?://[^[:space:]]+$'),
     CONSTRAINT project_token_sha256_uq UNIQUE (token_sha256),
     CHECK (updated_at >= created_at)
@@ -891,7 +891,7 @@ CREATE TABLE fix_plan_item (
     before_long_holds       bigint,
     before_held_median_ns   bigint,
     before_held_max_ns      bigint,
-    -- what the requests showed when the fix was first seen to work (V51, ADR 0107)
+    -- what the requests showed when the fix was first seen to work (V52, ADR 0107)
     fixed_at                timestamptz,
     after_requests          bigint,
     after_statements        bigint,

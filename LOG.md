@@ -2727,3 +2727,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `HeldConnections`, `NPlusOneDetector`, `AnalysisService`.
 - Next: the full check of the PetClinic demo with the new library.
 - Open questions: none.
+
+## 2026-12-28 - UX and coding role (one path from a problem to its fix)
+- Done: a problem has fixes, a fix has tests, the plan holds the chosen fixes; one pair "Add to plan" (green) and "Reject"
+  (red) under the fix; tabs To do, In plan, Fixed, Rejected; "Check live" asks first and can be taken back; the address
+  of the application makes the link to open; Suggestions and Verifications left the menu. ADR 0107, migration V52.
+- Files: `qopt-api` (`fixplan`, `problem`), `qopt-web`, `docs/api`, `docs/database`, `docs/ux/ux-specification.md` (D28).
+- Next: settings on one page, the remaining pages of the new design, new Figma frames and SC3 diagram.
+- Open questions: none.

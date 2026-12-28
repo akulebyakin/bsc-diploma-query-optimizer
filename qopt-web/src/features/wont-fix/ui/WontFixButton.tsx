@@ -58,7 +58,6 @@ export function WontFixButton({ problem, projectId }: { problem: ProblemDetail; 
           {planned ? <p className={styles.note}>Its fix leaves the plan too.</p> : null}
           <TextArea
             label="Reason"
-            hint="You can bring the problem back from the Rejected tab."
             counterMax={500}
             counterValue={length}
             error={form.formState.errors.reason?.message}

@@ -27,7 +27,8 @@ import {
 } from '@/shared/ui';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { FixedList } from './FixedList';
-import { ListNext, useFixCell } from './ListNext';
+import { ListNext } from './ListNext';
+import { useFixCell } from './useFixCell';
 import { ProblemFullPage } from './ProblemPane';
 import { RejectedList } from './RejectedList';
 import { SetupSteps } from './SetupSteps';

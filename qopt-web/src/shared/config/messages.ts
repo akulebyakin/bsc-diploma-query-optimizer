@@ -12,7 +12,6 @@ export const V = {
   V07: 'Enter the number of runs.',
   V08: 'Enter a whole number from 10 to 50. At least 10 runs are needed for a reliable verdict.',
   V09: 'Select a database copy.',
-  V10: 'Write why you reject this suggestion (at least 10 characters). The team will see it.',
   V11: (now: number) => `Use at most 500 characters. Now: ${now}.`,
   V12: 'This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again.',
   V13: "Enter the user's full name.",
@@ -94,7 +93,7 @@ export const S = {
   S08: 'Copy added. Suggestions can be verified now.',
   S09: 'Copy deleted.',
   S10: 'Repository connected.',
-  S11: 'Marked as "Won\'t fix". New analyses keep the mark.',
+  S11: 'Rejected. You can bring it back from the Rejected tab.',
 } as const;
 
 export const E = {

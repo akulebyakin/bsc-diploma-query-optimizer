@@ -16,9 +16,9 @@ A problem has fixes, a fix has tests, and the plan holds the chosen fixes. Each 
 | Decision | "Add to plan" is the decision; step "Accept" is gone. A fix goes into the code when its test showed an improvement, or when it cannot be tested |
 | Reject | the "Won't fix" mark of the problem (ADR 0099), next to "Add to plan"; it takes the problem's unfixed fixes out of the plan, and a marked problem cannot be planned |
 | Undo | "code changed" can be taken back, also for a fix that works live |
-| Fixed | the first time a fix works live, its numbers, time, and pull request or person are kept (V51) |
+| Fixed | the first time a fix works live, its numbers, time, and pull request or person are kept (V52) |
 | Live check | shows how many requests came and how many are needed; new code runs from the first restart after the change; an index that is removed and an application that reports no start need none |
-| Links | the team may enter the address of the application (V51), so the check links to the page to open |
+| Links | the team may enter the address of the application (V52), so the check links to the page to open |
 | Lists | the period filters open problems only: fixed and rejected ones are a history |
 
 The operation `decide` stays for agents and old data; an accepted suggestion still counts as ready.

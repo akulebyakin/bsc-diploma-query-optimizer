@@ -20,4 +20,4 @@ export {
   testable,
   type ProblemPlace,
 } from './model/fix';
-export { FixPath, PATH } from './ui/FixPath';
+export { FixPath } from './ui/FixPath';

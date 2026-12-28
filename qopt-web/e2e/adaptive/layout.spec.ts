@@ -23,15 +23,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     );
     // On phones and watches the catalogue opens from Problems instead of the bar (ADR 0084).
     const catalogue = navigation === 'sidebar' || navigation === 'rail' ? ['Problem types'] : [];
-    expect(names).toEqual([
-      'Problems',
-      'Fix plan',
-      'Suggestions',
-      'Verifications',
-      'Versions',
-      'Project settings',
-      ...catalogue,
-    ]);
+    expect(names).toEqual(['Problems', 'Fix plan', 'Live', 'Versions', 'Project settings', ...catalogue]);
     await expect(page.locator(`[data-navigation="${navigation}"]`)).toHaveCount(1);
   });
 
@@ -85,6 +77,21 @@ for (const screen of screens) {
     expect(covered).toBe(false);
   });
 }
+
+test('Fix plan with a fix, from the code to the live check: the same rules', async ({ page }, info) => {
+  const { touch, navigation } = deviceOf(info);
+  test.skip(navigation === 'icon-row', 'no actions on the watch');
+  await SignInPage.as(page, 'techLead', '/projects/1/problems/101?view=full');
+  await page.getByRole('button', { name: 'Add to plan' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Open Fix plan' }).click();
+  const code = page.getByRole('region', { name: 'Change the code' });
+  await expect(code).toBeVisible();
+  expect(await layoutProblems(page, { touch })).toEqual([]);
+  await code.getByRole('button', { name: 'Check live' }).click();
+  await page.getByRole('button', { name: 'Yes, check live' }).click();
+  await expect(page.getByRole('region', { name: 'Check live' })).toBeVisible();
+  expect(await layoutProblems(page, { touch })).toEqual([]);
+});
 
 test.describe('watch (ADR 0014, I-11)', () => {
   test('fits the six sections of the Administrator in two rows of three', async ({ page }, info) => {

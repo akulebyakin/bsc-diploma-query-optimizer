@@ -65,7 +65,7 @@ No Keycloak in the demo (ADR 0019): "Sign in" opens `/demo-sign-in`. Password fo
 | E-mail | Roles | Shows |
 |---|---|---|
 | `developer@example.org` | Developer | Problems, Verify, own verifications |
-| `tech.lead@example.org` | Tech lead, Developer | Decision panel (Accept, Reject, Reopen) |
+| `tech.lead@example.org` | Tech lead, Developer | "Reject" and "Back to To do" of a problem |
 | `dba@example.org` | DBA | Add database copy |
 | `admin@example.org` | Administrator | Every project, access keys, members, Administration |
 | `former@example.org` | Developer, deactivated | ERR-02 after sign-in |
@@ -95,7 +95,7 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 | Routes | `/sign-in`, `/projects` (SCR-02), Register project + `/projects/:id/settings/connection` (SCR-03, SCR-04), `/projects/:id/problems[/:problemId]` (SCR-05, SCR-06), `/projects/:id/verifications/:vid` (SCR-08, SCR-09), `/projects/:id/suggestions` + decision panel (SCR-10), `/admin/users`, `/admin/projects` (SCR-13), `*` (SCR-14) |
 | Role-based guards (UX spec 3.3) | `src/app/router/guards.tsx`, rules in `src/entities/session/model/permissions.ts` |
 | Server / global / local state | TanStack Query in `src/entities/*/api`; Zustand stores (session, theme, toasts, connection, page error); React hooks |
-| Forms with validation and spec texts | React Hook Form + Zod in `src/features/*` (sign-in, register-project, start-verification, decide-suggestion, manage-users); texts in `src/shared/config/messages.ts` |
+| Forms with validation and spec texts | React Hook Form + Zod in `src/features/*` (sign-in, register-project, start-verification, plan-fix, wont-fix, manage-users); texts in `src/shared/config/messages.ts` |
 | Separation of layers | Feature-Sliced Design; API calls only in `src/entities/*/api` through `src/shared/api/client.ts` |
 | Typed models, no `any` | generated `src/shared/api/schema.gen.ts`, `npm run api:check`; ESLint `no-explicit-any: error` |
 | One API client | `src/shared/api/client.ts` (base URL from env, CSRF header, `credentials: same-origin`) |

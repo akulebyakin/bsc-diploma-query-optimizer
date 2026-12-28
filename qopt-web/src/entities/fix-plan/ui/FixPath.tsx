@@ -4,7 +4,7 @@ import { Icon } from '@/shared/ui';
 import styles from './FixPath.module.css';
 
 /** The one way of a problem: the same four words on the problem and in the plan. */
-export const PATH = ['Choose a fix', 'Test', 'Change the code', 'Check live'] as const;
+const PATH = ['Choose a fix', 'Test', 'Change the code', 'Check live'] as const;
 
 /** `now` 1-4 is the current step, 5 = fixed. */
 export function FixPath({

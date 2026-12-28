@@ -26,10 +26,11 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
   await details.openResult.click();
   const result = new VerificationPage(page);
   await expect(result.answer).toBeVisible();
-  await expect(result.inSummary('Improves')).toBeVisible();
-  await expect(result.inSummary('4.5x faster')).toBeVisible();
+  await expect(result.inSummary('Faster')).toBeVisible();
+  await expect(result.inSummary('4.6x faster')).toBeVisible();
   await expect(result.runsChart).toHaveAccessibleName(/10 runs before the change, median 14.2 ms/);
-  await expect(result.inSummary('95% range 4.3x to 4.8x')).toBeVisible();
+  await result.answer.getByRole('button', { name: 'More information' }).click();
+  await expect(result.answer.getByRole('note')).toContainText('95% range 4.3x to 4.8x');
 
   // Evidence on demand: 10 runs before, 10 after, plus the header row
   await result.showMeasuredRuns();
@@ -40,8 +41,10 @@ test('SC2: start a verification and follow its progress', async ({ page }) => {
   await SignInPage.as(page, 'developer');
   const details = await ProblemDetails.gotoFullPage(page, 1, 105);
   await expect(details.title).toHaveText('The database reads all 400,000 rows of visits');
-  await details.verify.click();
+  await expect(details.testNow).toBeVisible();
 
+  // Other runs than the usual ones are set on the form of the test
+  await page.goto('/projects/1/suggestions/206/verify');
   const verify = new VerifyPage(page);
   await expect(verify.heading).toBeVisible();
   // SC2-E1: runs out of range (V-08)
@@ -54,11 +57,16 @@ test('SC2: start a verification and follow its progress', async ({ page }) => {
 
   await verify.start.click();
   const progress = new VerificationPage(page);
-  await expect(progress.progressHeading).toBeVisible();
   await expect(
-    page.getByText(
-      'You can leave this page. The verification continues and its result appears under Verifications.',
-    ),
+    page.getByText('You can leave this page. The test continues, its result appears with the fix.'),
   ).toBeVisible();
   await expect(progress.currentStep).toBeVisible({ timeout: 15_000 });
+});
+
+test('SC2: "Test now" tests a fix on the problem itself', async ({ page }) => {
+  await SignInPage.as(page, 'developer');
+  const details = await ProblemDetails.gotoFullPage(page, 1, 105);
+  await details.testNow.click();
+  await expect(details.root.getByRole('progressbar')).toBeVisible();
+  await expect(page).toHaveURL(/problems\/105/);
 });

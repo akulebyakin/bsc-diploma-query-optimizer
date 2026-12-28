@@ -51,11 +51,11 @@ test('focus order on Problems: sidebar, header, filters, table, then the detail 
   await expect(row).toBeFocused();
 });
 
-test('focus order on Verification result: the fix, the answer, the decision, then the evidence', async ({
+test('focus order on a test result: the fix, the answer, the decision, then the evidence', async ({
   page,
 }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
-  await expect(page.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add to plan', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Copy the fix' }).focus();
   const names: string[] = [];
   for (let i = 0; i < 4; i++) {
@@ -66,53 +66,29 @@ test('focus order on Verification result: the fix, the answer, the decision, the
       ),
     );
   }
-  expect(names).toEqual(['More information', 'Reject', 'Accept', 'Numbers']);
+  expect(names).toEqual(['More information', 'Add to plan', 'Reject', 'Numbers']);
 });
 
-test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a decision keeps it on the panel', async ({
-  page,
-}) => {
+test('reject dialog: focus starts inside, stays inside and Esc returns it', async ({ page }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
-  await expect(page.getByRole('heading', { level: 1, name: 'Load visits in batches' })).toBeVisible();
-  const reject = page.getByRole('button', { name: 'Reject', exact: true });
-  for (const name of ['Accept', 'Reject']) {
-    const trigger = page.getByRole('button', { name, exact: true });
-    await trigger.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('textbox')).toBeFocused();
-    for (let i = 0; i < 4; i++) {
-      await page.keyboard.press('Tab');
-      // The page behind is inert: focus is in the dialog or, past its last button, in the browser's own controls.
-      expect(
-        await page.evaluate(() => {
-          const el = document.activeElement;
-          return !el || el === document.body || Boolean(el.closest('dialog'));
-        }),
-      ).toBe(true);
-    }
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
+  const trigger = page.getByRole('button', { name: 'Reject', exact: true });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    // The page behind is inert: focus is in the dialog or, past its last button, in the browser's own controls.
+    expect(
+      await page.evaluate(() => {
+        const el = document.activeElement;
+        return !el || el === document.body || Boolean(el.closest('dialog'));
+      }),
+    ).toBe(true);
   }
-
-  // Reject: the buttons are replaced by "Reopen"; focus moves to the line that states the decision, not to the page body.
-  await reject.focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('Too risky for this release.');
-  await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Rejected' })).toBeFocused();
-  await expect(page.getByText('Suggestion rejected. The reason is saved in the history.')).toBeVisible();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Reopen' })).toBeFocused();
-
-  // Reopen (C-04): the safe choice has focus; after confirming, focus again stays on the panel.
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('heading', { level: 2, name: 'Accept this fix?' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test('a filter change keeps focus on the filter and announces the number of problems', async ({ page }) => {
@@ -155,7 +131,7 @@ test('verification progress is announced from a status region that outlives the 
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   await page.getByRole('button', { name: /Start verification/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Verification progress' })).toBeVisible();
+  await expect(page.getByText('You can leave this page.', { exact: false })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.slice(0, 2)), {
       timeout: 20_000,

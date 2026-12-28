@@ -16,7 +16,7 @@ layer in `qopt-web/eslint.config.js`), so a violation fails `npm run lint`.
 | `app` | Start-up, providers, router, guards, global error handling | `App.tsx`, `router/routes.tsx`, `router/guards.tsx`, `providers/query-client.ts`, `ErrorBoundary.tsx` |
 | `pages` | One folder per route; composes widgets and features; loaded lazily | `problems`, `verification`, `sign-in`, `admin` |
 | `widgets` | Large blocks used by pages | `app-shell`, `problems-table`, `problem-details`, `verification-result` (charts), `verification-progress` |
-| `features` | One user action each, with its form and validation | `sign-in`, `register-project`, `filter-problems`, `start-verification`, `decide-suggestion`, `cancel-verification`, `manage-users`, `add-snapshot`, `switch-theme` |
+| `features` | One user action each, with its form and validation | `sign-in`, `register-project`, `filter-problems`, `start-verification`, `plan-fix`, `wont-fix`, `cancel-verification`, `manage-users`, `add-snapshot`, `switch-theme` |
 | `entities` | Domain objects: API hooks, labels, small UI (chips), business rules | `session` (permissions of UX spec 3.3), `problem` (filters), `suggestion` (verdict texts), `verification`, `project`, `user`, `snapshot` |
 | `shared` | No domain knowledge: component kit, API client, config, helpers, styles | `ui`, `api`, `config`, `lib`, `styles` |
 

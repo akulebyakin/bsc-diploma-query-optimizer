@@ -73,5 +73,5 @@ export const problemTypeValues = Object.keys(problemTypes) as ProblemType[];
 export const problemStatuses: Record<ProblemStatus, { label: string; tone: ChipTone; icon: IconName }> = {
   OPEN: { label: 'Open', tone: 'neutral', icon: 'circle' },
   NOT_DETECTED: { label: 'Not found in the latest analysis', tone: 'neutral', icon: 'circle-minus' },
-  WONT_FIX: { label: "Won't fix", tone: 'neutral', icon: 'minus' },
+  WONT_FIX: { label: 'Rejected', tone: 'neutral', icon: 'minus' },
 };

@@ -11,7 +11,7 @@ const pages = [
   { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Load visits in batches' },
   { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
   { name: 'Live with an open endpoint', path: '/projects/1/live?endpoint=GET+%2Fowners', ready: 'Live' },
-  { name: 'Suggestions', path: '/projects/1/suggestions', ready: 'Suggestions' },
+  { name: 'Rejected problems', path: '/projects/1/problems?status=WONT_FIX', ready: 'Problems' },
 ];
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -87,7 +87,7 @@ test('phone: sections are in the bottom tab bar and the page does not scroll sid
   await expect(page.getByRole('complementary', { name: 'Main menu' })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await shell.openSection('Verifications');
-  await expect(shell.title('Verifications')).toBeVisible();
-  await expect(shell.section('Verifications')).toHaveAttribute('aria-current', 'page');
+  await shell.openSection('Fix plan');
+  await expect(shell.title('Fix plan')).toBeVisible();
+  await expect(shell.section('Fix plan')).toHaveAttribute('aria-current', 'page');
 });
