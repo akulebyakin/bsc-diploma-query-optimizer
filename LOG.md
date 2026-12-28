@@ -2577,3 +2577,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/database`, `docs/ux/ux-specification.md`.
 - Next: none.
 - Open questions: none.
+
+## 2026-12-28 - research role (Experiment 1, fifth and sixth run)
+- Done: Experiment 1 on `5342b79` (found DEF-65 and DEF-66) and on `b0150f6`: precision 0.872 (68/78), recall 44/44, F1 0.932.
+- Files: `docs/experiments/evaluation/` (protocol, README, results), ADR 0098, `PLAN.md`.
+- Next: 4 new `BATCH_WRITE` suggestions have no measurement in Experiments 2 and 3.
+- Open questions: none.

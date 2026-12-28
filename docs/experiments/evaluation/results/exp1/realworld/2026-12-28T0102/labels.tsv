@@ -1,0 +1,41 @@
+problem	label	defect	reason
+28	CHATTY	-	triage finding (C04), left out of precision
+37	CHATTY	-	triage finding (C04), left out of precision
+39	CHATTY	-	triage finding (C04), left out of precision
+38	CHATTY	-	triage finding (C04), left out of precision
+45	TP-defect	R-I7	
+29	TP-other	-	EAGER Article.author: the mapping behind R-N1
+30	TP-other	-	EAGER Article.userFavorited: the mapping behind R-N2
+46	TP-other	-	C21 article_favorites.user_id: the feed by favorites looks rows up by it (298,883 rows)
+47	TP-defect	R-N8	C21 articles_tags.tag_id: the missing index of R-N8
+48	TP-defect	R-N6	C21 comments.article_id: the missing index of R-N6
+57	TP-defect	R-N4	the count of R-N4, reported as a full scan as well
+59	TP-other	-	the same count as problem 72, reported as a full scan
+60	TP-defect	R-N8	
+66	FP	-	page of articles with OFFSET and no filter: a sequential scan that stops at the limit; no avoidable full scan
+67	TP-other	-	articles by author join users on name: the root cause of R-N7 (users.name has no index) in a second endpoint
+70	TP-defect	R-N8	the page query of the tag listing, same root cause as problem 74
+65	TP-other	-	feed by favorites filters article_favorites by user_id; the primary key (article_id user_id) cannot serve it
+61	TP-defect	R-N5	
+54	TP-defect	R-N6	
+62	TP-other	-	the comments endpoint first looks the article up by slug: the root cause of R-N5 in a second endpoint
+69	TP-defect	R-N7	
+49	TP-defect	R-I8	
+55	TP-defect	R-I6	
+64	FP	R-C1	control: the filter keeps almost all rows
+53	TP-defect	R-I10	the count of R-I10, reported as a full scan as well
+51	TP-other	-	comments after a recent date by a sequential scan; an index on created_at helps (same endpoint as R-I5)
+63	TP-defect	R-I9	
+68	TP-defect	R-N9	
+26	TP-defect	R-N2	
+27	TP-defect	R-N3	
+34	TP-defect	R-N1	
+31	TP-defect	R-I1	
+56	TP-defect	R-N4	
+58	TP-other	-	Page<Article> by tag counts every article of the tag with a scan of articles: a C07 defect of the tag listing, not in the ground truth
+52	TP-defect	R-I10	
+35	TP-defect	R-I2	
+42	TP-defect	R-I4	
+50	TP-defect	R-I5	
+41	TP-defect	R-I3	
+40	TP-other	-	inserts into article_views one by one in the endpoint of R-I4; no JDBC batch size is set

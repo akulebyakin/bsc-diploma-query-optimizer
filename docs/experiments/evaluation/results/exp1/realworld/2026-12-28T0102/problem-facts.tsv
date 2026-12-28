@@ -1,0 +1,151 @@
+problem_id	name	value
+28	statements_median	46
+28	statements_max	63
+28	requests	24
+28	distinct_statements	9
+28	threshold	20
+28	top_1	14.4 per request: select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1…
+28	top_2	14.4 per request: select t1_0.article_id,t1_1.id,t1_1.tag_value from articles_tags t1_0 join tags t1_1 on t1_1.id=t1_0.tag_id where t1_0.…
+28	top_3	6.8 per request: select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.id=?
+28	top_4	0.4 per request: select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from arti…
+28	top_5	0.4 per request: select count(a1_0.id) from articles a1_0
+28	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+28	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+29	association	Article.author
+29	kind	MANY_TO_ONE
+29	fetch	EAGER (JPA default for to-one)
+29	table	users
+29	evidence	a separate query right after its owner
+29	statements	3
+29	executions	189
+29	used_in	GET /articles, GET /articles/{slug}, GET /articles/{slug}/comments
+29	advice	Declare @ManyToOne(fetch = FetchType.LAZY) on Article.author and fetch it where a use case needs it: JOIN FETCH or @EntityGraph.
+29	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+30	association	Article.userFavorited
+30	kind	MANY_TO_MANY
+30	fetch	EAGER
+30	table	article_favorites
+30	evidence	a separate query right after its owner
+30	statements	3
+30	executions	363
+30	used_in	GET /articles, GET /articles/{slug}, GET /articles/{slug}/comments
+30	advice	Remove fetch = FetchType.EAGER from Article.userFavorited (collections are LAZY by default) and load the collection where a use case needs it: JOIN FETCH, @EntityGraph, or @BatchSize to load it for many owners at once.
+30	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+35	repeats_max	3
+35	repeats_median	3
+35	affected_requests	3
+35	redundant_executions	6
+35	advice	Read the result once per request and reuse it (a local variable, a request-scoped bean or the second-level cache).
+35	no_suggestion_reason	The fix removes executions in application code; the replay measures SQL statements, so the effect is the count of removed executions.
+37	statements_median	21
+37	statements_max	21
+37	requests	3
+37	distinct_statements	2
+37	threshold	20
+37	top_1	20.0 per request: select count(*) from article_favorites f where f.article_id = ?
+37	top_2	1.0 per request: select a.id from articles a order by a.id desc limit 20
+37	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+37	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+38	statements_median	40
+38	statements_max	40
+38	requests	3
+38	distinct_statements	2
+38	threshold	20
+38	top_1	20.0 per request: select nextval(?)
+38	top_2	20.0 per request: insert into article_views (article_id,source,id) values (?,?,?)
+38	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+38	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+39	statements_median	20
+39	statements_max	20
+39	requests	3
+39	distinct_statements	1
+39	threshold	20
+39	top_1	20.0 per request: insert into comments (article_id,author_id,body,created_at,updated_at) values (?,?,?,?,?)
+39	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+39	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+40	statement_kind	INSERT
+40	table	article_views
+40	repeats_max	20
+40	repeats_median	20
+40	affected_requests	3
+40	jdbc_batch_size	1
+40	hibernate_batch_size	not set
+40	hibernate_order_inserts	not set
+40	cause	hibernate.jdbc.batch_size is not set above 1
+40	advice	Set spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+41	statement_kind	INSERT
+41	table	comments
+41	repeats_max	20
+41	repeats_median	20
+41	affected_requests	3
+41	jdbc_batch_size	1
+41	hibernate_batch_size	not set
+41	hibernate_order_inserts	not set
+41	cause	IDENTITY_BLOCKS_BATCHING: ReportComment has an IDENTITY id, so Hibernate inserts each row alone to learn its id; batching settings cannot help
+41	advice	Map the id of ReportComment with GenerationType.SEQUENCE and a pooled optimizer (@SequenceGenerator allocationSize 50, sequence INCREMENT BY 50), then enable spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+42	calls_max	20
+42	calls_median	20
+42	affected_requests	3
+42	cause	Sequence ids without pooling: ArticleView (article_view_seq, allocationSize 1)
+42	advice	Set @SequenceGenerator(allocationSize = 50) on ArticleView and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids.
+42	no_suggestion_reason	The fix is a mapping and sequence change; the replay runs the recorded SELECT statements, so it cannot measure fewer sequence calls.
+45	table	public.articles
+45	duplicate_index	public.articles_updated_idx
+45	kept_index	public.articles_updated_at_idx
+45	definition	CREATE INDEX articles_updated_idx ON public.articles USING btree (updated_at)
+45	copies	2
+45	advice	DROP INDEX public.articles_updated_idx; then find what creates it (for example a schema script without index names that runs on every start, spring.sql.init.mode=always) so it does not come back.
+45	no_suggestion_reason	A duplicate index costs time on every write and disk space; the replay measures reads only, so it can show that reads do not get slower, not the gain.
+46	table	public.article_favorites
+46	foreign_key	article_favorites.user_id
+46	constraint	fk_user
+46	references	users
+46	filters	3
+46	parent_deletes	0
+46	table_rows	298883
+46	missing_index	CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id")
+46	advice	CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id"); PostgreSQL creates an index for a primary key, but not for a foreign key. Until then each of these executions reads the whole table.
+46	no_suggestion_reason	This check reads only the schema. A suggestion to verify comes with the full scan, once the table in the copy is large enough.
+47	table	public.articles_tags
+47	foreign_key	articles_tags.tag_id
+47	constraint	fk_tag
+47	references	tags
+47	filters	12
+47	parent_deletes	0
+47	table_rows	249048
+47	missing_index	CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id")
+47	advice	CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id"); PostgreSQL creates an index for a primary key, but not for a foreign key. Until then each of these executions reads the whole table.
+47	no_suggestion_reason	This check reads only the schema. A suggestion to verify comes with the full scan, once the table in the copy is large enough.
+48	table	public.comments
+48	foreign_key	comments.article_id
+48	constraint	fk_comment_article
+48	references	articles
+48	filters	9
+48	parent_deletes	0
+48	table_rows	298982
+48	missing_index	CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id")
+48	advice	CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id"); PostgreSQL creates an index for a primary key, but not for a foreign key. Until then each of these executions reads the whole table.
+48	no_suggestion_reason	This check reads only the schema. A suggestion to verify comes with the full scan, once the table in the copy is large enough.
+50	rows_read	4,338
+50	threshold	1,000
+50	first_table	comments
+50	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+50	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+52	table	public.comments
+52	table_rows	298,982
+52	scan_filter	none
+52	paged_statement	select rc1_0.id,rc1_0.article_id,rc1_0.author_id,rc1_0.body,rc1_0.created_at,rc1_0.updated_at from comments rc1_0 order by rc1_0.id fetch first ? rows only
+52	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+52	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+56	table	public.articles
+56	table_rows	100,000
+56	scan_filter	none
+56	paged_statement	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select 1 from art…
+56	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+56	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+58	table	public.articles
+58	table_rows	100,000
+58	scan_filter	none
+58	paged_statement	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select 1 from art…
+58	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+58	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.

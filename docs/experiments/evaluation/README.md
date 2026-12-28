@@ -1,7 +1,7 @@
 # Experiments 1-3: detection, speedup and harmful share on three applications
 
 Protocol (fixed before the runs: first run in commit `62a34d6`, second in `e6704e9`, third and fourth as a commit of their own): [PROTOCOL.md](PROTOCOL.md).
-Experiment 1 shows the **fourth run** (2026-12-26), Experiments 2 and 3 the **second run** (2026-12-22); the section
+Experiment 1 shows the **sixth run** (2026-12-28), Experiments 2 and 3 the **second run** (2026-12-22); the section
 "Runs compared" has all of them. Generated tables:
 [results/summary.md](results/summary.md). Figures: `results/figures/`. Level: **Thesis** (research question,
 CONTEXT.md).
@@ -18,7 +18,7 @@ CONTEXT.md).
 - **Defects.** 31 injected (a "reports" feature per app, `apps/<app>/inject/`, one defect per endpoint) and 13
   natural defects found by reading the unchanged code before the run; 3 control endpoints where a sequential scan
   is correct. Ground truth: `ground-truth/<app>.csv`.
-- **Platform.** Experiment 1: commit `71a3067` (detection rules of ADR 0085, counted rows of ADR 0086). Experiments 2-3:
+- **Platform.** Experiment 1: commit `b0150f6` (detection rules of ADR 0085, C21 of ADR 0098). Experiments 2-3:
   commit `e6704e9` (verdict rule of ADR 0070, replay of ADR 0071). Services as jars on the host against the
   `docker-compose.yml` infrastructure, default thresholds, analysis window 60 minutes (each project is new).
 - **Machine.** Cloud container, 4 CPUs, 15 GiB, Docker 29.9.3, JDK 25.0.5.1; replay container 2 CPUs / 1 GB.
@@ -34,39 +34,41 @@ CONTEXT.md).
 | App | Defects (injected + natural) | Platform found | B1 found | Reported problems (without C04) | FP | B1 top 10 that are defects |
 |---|---|---|---|---|---|---|
 | PetClinic | 13 (11 + 2) | 13 | 9 | 21 | 3 | 9/10 |
-| RealWorld | 19 (10 + 9) | 19 | 10 | 33 | 2 | 10/10 |
+| RealWorld | 19 (10 + 9) | 19 | 10 | 36 | 2 | 10/10 |
 | JHipster | 12 (10 + 2) | 12 | 8 | 21 | 5 | 8/10 |
-| **All** | **44 (31 + 13)** | **44** | **27** | **75** | **10** | **27/30** |
+| **All** | **44 (31 + 13)** | **44** | **27** | **78** | **10** | **27/30** |
 
 | Approach | Recall | Precision | F1 |
 |---|---|---|---|
-| Platform | 1.000 (44/44) | 0.867 (65/75) | 0.929 |
-| Platform without the mapping checks (ADR 0064) | 1.000 (44/44) | 0.886 (62/70) | 0.939 |
+| Platform | 1.000 (44/44) | 0.872 (68/78) | 0.932 |
+| Platform without the foreign key check C21 (ADR 0098) | 1.000 (44/44) | 0.867 (65/75) | 0.929 |
+| Platform without the mapping checks (ADR 0064) | 1.000 (44/44) | 0.890 (65/73) | 0.942 |
 | B1, manual top 10 by total time | 0.614 (27/44) | 0.900 (27/30) | 0.730 |
 
 ![Recall per application](results/figures/exp1-recall.png)
 ![Recall per defect class](results/figures/exp1-recall-by-check.png)
 
 - B1 finds the expensive reads (C08 unbounded results 4/4, C07 page counts 5/6) and none of the
-  repeated queries (C03, 0/3) and duplicate indexes (C09, 0/3, no statement at all); of sequence per row (C06) it
-  finds 1/3.
-- Of the 65 true findings, 13 are real inefficiencies that were not in the ground truth: the same root cause in a
+  repeated queries (C03, 0/3), sequences per row (C06, 0/3) and duplicate indexes (C09, 0/3, no statement at all).
+- Of the 68 true findings, 14 are real inefficiencies that were not in the ground truth: the same root cause in a
   second endpoint (slug lookup, user name lookup), the count query of the tag listing, a full scan of
-  `article_favorites` by user in the feed, inserts without JDBC batching next to the sequence defects,
+  `article_favorites` by user in the feed (also its foreign key without an index), inserts without JDBC batching next to the sequence defects,
   and 3 EAGER associations that load data nobody reads or cause a known N+1.
 - The 10 false positives: 2 of the 5 findings of the mapping checks (EAGER associations whose data the pages show); the 3
   controls (a sequential scan that is the right plan is still reported as a full scan); 5 full scans of the paged list
   queries of RealWorld and JHipster, where the generic plan scans the table but the page is read up to its limit (4 of
   them in JHipster's generated `GET /api/operations`).
-- Per application, precision is 0.857 (PetClinic), 0.939 (RealWorld) and 0.762 (JHipster): the well-written
+- Per application, precision is 0.857 (PetClinic), 0.944 (RealWorld) and 0.762 (JHipster): the well-written
   generated application produces most false positives, mainly from plan-based checks on paged queries.
 - C12 and C13 have no own check; the full-scan check reported all 6 such defects and correctly proposed no index for
   them ("no equality, range or prefix LIKE predicate in the filter").
+- C21 reported 3 foreign keys, all in RealWorld and all true. The full-scan check already names the same three indexes, so
+  C21 raises precision here without finding anything new.
 - C04 (chatty request) fired 11 times, always on an endpoint of an N+1, sequence or write defect; as a triage
   finding it is not counted.
 
 ### Interpretation
-KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.867 >= 0.80, F1 0.929 above B1's 0.730. Precision
+KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.872 >= 0.80, F1 0.932 above B1's 0.730. Precision
 is below B1's 0.900, and the mapping checks lower it: they are right in 3 of 5 findings. The advantage over
 B1 comes from defects whose cost is spread over many cheap statements or lies in the schema. The result must be
 read with the limitations below; the strongest is that the defects were written by the author of the checks.
@@ -82,9 +84,9 @@ read with the limitations below; the strongest is that the defects were written 
   not occur in this run.
 - **B1 is generous.** A defect counts as found when one of its statements is in the top 10; a developer still has
   to recognise the defect. The load hits every defect endpoint, which also helps B1.
-- **Four runs, same applications.** The rules were changed between the runs, so a later run is not a test on unseen
-  applications. The higher precision shows that three known false reports are gone, not how the Platform does on a new
-  application. All differences are listed in "Runs compared".
+- **Six runs, same applications.** The rules were changed between the runs, so a later run is not a test on unseen
+  applications. The higher precision shows that three known false reports are gone and three known indexes are reported
+  twice, not how the Platform does on a new application. All differences are listed in "Runs compared".
 - **Hand labels.** Each reported problem was labelled by one person (the author's agent); the reasons are in
   `results/exp1/<app>/<run>/labels.tsv`.
 
@@ -153,19 +155,24 @@ same intervals.
 | JHipster #26 | DEGRADES, then INCONCLUSIVE | DEGRADES twice |
 
 Accepted suggestions, the median speedup and the harmful share do not change. The third and fourth runs of Experiment 1
-proposed the same 21 changes, so the population of Experiments 2 and 3 did not change.
+proposed the same 21 changes. The sixth proposes 25: the same 21 and 4 `BATCH_WRITE` (2 in PetClinic, 2 in RealWorld),
+which now stay next to a cause named by the mapping. These 4 are not measured, so Experiments 2 and 3 cover 21 of the 25.
 
 ## Runs compared
-| | First run, 2026-12-21 | Second run, 2026-12-22 | Third run, 2026-12-25 | Fourth run, 2026-12-26 |
-|---|---|---|---|---|
-| Precision | 0.873 (62/71) | 0.825 (66/80) | 0.833 (65/78) | 0.867 (65/75) |
-| Recall / F1 | 1.000 / 0.932 | 1.000 / 0.904 | 1.000 / 0.909 | 1.000 / 0.929 |
-| Mapping checks: right / reported | - | 4/9 | 3/7 | 3/5 |
-| Suggestions measured | 12/20 | 20/21 | not repeated | not repeated |
-| Accepted (IMPROVES) | 9 | 15 | | |
-| Median speedup of accepted | 56.15x | 12.56x | | |
-| Harmful: P / B2 | 0/9 / 2/20 | 0/15 / 3/21 | | |
+| | First run, 2026-12-21 | Second, 2026-12-22 | Third, 2026-12-25 | Fourth, 2026-12-26 | Fifth, 2026-12-28 (faulty build) | Sixth, 2026-12-28 |
+|---|---|---|---|---|---|---|
+| Precision | 0.873 (62/71) | 0.825 (66/80) | 0.833 (65/78) | 0.867 (65/75) | 0.886 (62/70) | 0.872 (68/78) |
+| Recall / F1 | 1.000 / 0.932 | 1.000 / 0.904 | 1.000 / 0.909 | 1.000 / 0.929 | 1.000 / 0.939 | 1.000 / 0.932 |
+| Mapping checks: right / reported | - | 4/9 | 3/7 | 3/5 | 0/0 | 3/5 |
+| Suggestions measured | 12/20 | 20/21 | not repeated | not repeated | not repeated | not repeated |
+| Accepted (IMPROVES) | 9 | 15 | | | | |
+| Median speedup of accepted | 56.15x | 12.56x | | | | |
+| Harmful: P / B2 | 0/9 / 2/20 | 0/15 / 3/21 | | | | |
 
+- **Sixth run** (`b0150f6`): the findings of the fourth run and 3 of C21. No false positive is new or gone.
+- **Fifth run** (`5342b79`): its higher precision is an artefact of two faults, both found by this run and fixed before the
+  sixth. C21 did not work on a copy restored from a snapshot (DEF-65), and an application without a name lost its 5
+  mapping findings, 3 of them true (DEF-66).
 - **Fourth run:** three false positives are gone, nothing new is reported, no true finding is lost.
 
   | Gone | Rule |

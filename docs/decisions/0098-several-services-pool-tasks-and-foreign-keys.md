@@ -38,3 +38,5 @@ no name, and two kinds of fixes could not be verified.
 - Without the new collector the general advice for a held connection stays.
 - A replay without the lock clause does not measure waiting for locks.
 - C21 finds a missing index in an empty test database, where no scan is slow; it offers no measured gain itself.
+- Experiment 1 repeated (sixth run): C21 reports 3 foreign keys, all true and all known from the full scan; precision 0.872
+  (0.867 without C21), recall 44/44.

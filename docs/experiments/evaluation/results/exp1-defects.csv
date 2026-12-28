@@ -33,10 +33,10 @@ realworld,R-I9,injected,C13,False,True,False
 realworld,R-I10,injected,C07,True,True,True
 jhipster,J-N1,natural,C07,True,True,True
 jhipster,J-N2,natural,C08,True,True,True
-jhipster,J-I1,injected,C01,True,True,False
+jhipster,J-I1,injected,C01,True,True,True
 jhipster,J-I2,injected,C03,True,True,False
 jhipster,J-I3,injected,C05,True,True,True
-jhipster,J-I4,injected,C06,True,True,True
+jhipster,J-I4,injected,C06,True,True,False
 jhipster,J-I5,injected,C08,True,True,True
 jhipster,J-I6,injected,C02,True,True,True
 jhipster,J-I7,injected,C09,True,True,False
