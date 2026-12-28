@@ -464,9 +464,11 @@ function Beside(props: Partial<Parameters<typeof AssistantPanel>[0]>) {
 describe('AskAiButton and the side layout (ADR 0083)', () => {
   it('opens beside the page with the prepared question, offers the ready ones and closes', async () => {
     signInAs('developer@example.org');
-    const sent = assistantOn((body) =>
-      body.text ? exchange(body.text, 'Test answer two.', 'EN') : explained(),
-    );
+    const sent = assistantOn((body) => {
+      if (body.template === 'EXPLAIN_N_PLUS_ONE') return explained();
+      const next = exchange(body.text ?? 'How do I fix problem 101?', 'Test answer two.', 'EN');
+      return { ...next, question: { ...next.question, template: body.template } };
+    });
     const user = userEvent.setup();
     renderWithProviders(<Beside />);
     await user.click(screen.getByRole('button', { name: 'Ask AI' }));
@@ -484,7 +486,7 @@ describe('AskAiButton and the side layout (ADR 0083)', () => {
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(sent).toEqual([
       { template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' },
-      { text: 'How do I fix it?' },
+      { template: 'PROBLEM_FIX', language: 'EN' },
       { text: 'And with Hibernate?' },
     ]);
     await user.click(within(panel).getByRole('button', { name: 'Close' }));
@@ -501,6 +503,43 @@ describe('AskAiButton and the side layout (ADR 0083)', () => {
     await screen.findByRole('article', { name: 'Answer of the assistant' });
     expect(sent).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Explain this problem' })).toBeNull();
+  });
+
+  it('names the ready questions of an earlier conversation and offers again one that was sent as typed text', async () => {
+    signInAs('developer@example.org');
+    const first = explained();
+    const refused = exchange('How do I fix it?', 'Test answer: a refusal.', 'EN');
+    const place = exchange(
+      'Where in the code is problem 101? Read it with get_problem.',
+      'Test place.',
+      'EN',
+    );
+    const sent = assistantOn(() => first);
+    server.use(
+      http.get(api('/assistant/conversations/:id'), () =>
+        HttpResponse.json({
+          ...conversation,
+          messages: [
+            refused.question,
+            refused.answer,
+            { ...place.question, id: 'q-place', template: 'PROBLEM_PLACE' },
+            { ...place.answer, id: 'a-place' },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Beside />);
+    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    await screen.findByRole('article', { name: 'Answer of the assistant' });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    const log = await screen.findByRole('log', { name: 'Conversation' });
+    expect(await within(log).findByText('Where is it in the code?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Where is it in the code?' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Explain this problem' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'How do I fix it?' }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ template: 'PROBLEM_FIX', language: 'EN' }));
   });
 
   it('is a sheet on a phone and tells why an empty question is not sent', async () => {

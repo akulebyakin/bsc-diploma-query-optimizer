@@ -2643,3 +2643,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-5-change-code.png`.
 - Next: score today's session after Andrei describes its course.
 - Open questions: none.
+
+## 2026-12-28 - coding role (assistant refused "How do I fix it?")
+- Done: the three offered questions about a problem are prompt templates, and the scope of the system prompt includes
+  changes in application code. ADR 0104, API 0.17.0. Not tried with a real model yet.
+- Files: `qopt-api` (assistant prompts), `qopt-web/src/features/ask-assistant`, `docs/ai-assistant`, `docs/api`.
+- Next: ask the three questions for each problem type in production after the deployment.
+- Open questions: none.

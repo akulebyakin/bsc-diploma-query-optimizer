@@ -28,6 +28,7 @@ import {
   assistantErrorText,
   isRetryable,
   preferredLanguage,
+  PROBLEM_PROMPTS,
   textLength,
   TYPE_PROMPTS,
 } from '../model/messages';
@@ -89,7 +90,8 @@ type Template = NonNullable<SendMessageRequest['template']>;
 const shownQuestion = (m: AssistantMessage): string => {
   if (!m.template) return m.text;
   if (m.template === 'EXPLAIN_SUGGESTION') return 'Explain this suggestion';
-  return TYPE_PROMPTS.find((p) => p.template === m.template)?.label ?? 'Explain this problem';
+  const ready = [...PROBLEM_PROMPTS, ...TYPE_PROMPTS].find((p) => p.template === m.template);
+  return ready?.label ?? 'Explain this problem';
 };
 
 /**
@@ -425,16 +427,14 @@ export function AssistantPanel({
   if (side) {
     const asked = new Set([...messages.filter((m) => m.role === 'USER').map((m) => m.text), pendingQuestion]);
     const explained =
-      messages.some((m) => m.template) ||
+      messages.some((m) => m.template?.startsWith('EXPLAIN_')) ||
       asked.has(question(problemType)) ||
       asked.has('Explain this suggestion.');
-    const about = aboutType
-      ? TYPE_PROMPTS.filter(
-          (p) => pendingQuestion !== p.label && !messages.some((m) => m.template === p.template),
-        ).map((p) => ({ label: p.label, run: (c: AssistantConversation) => askPrepared(c, p) }))
-      : null;
-    const prompts = about ?? [
-      ...(explained
+    const ready = (aboutType ? TYPE_PROMPTS : PROBLEM_PROMPTS)
+      .filter((p) => pendingQuestion !== p.label && !messages.some((m) => m.template === p.template))
+      .map((p) => ({ label: p.label, run: (c: AssistantConversation) => askPrepared(c, p) }));
+    const prompts = [
+      ...(aboutType || explained
         ? []
         : [
             {
@@ -442,10 +442,7 @@ export function AssistantPanel({
               run: explain,
             },
           ]),
-      ...A.PROMPTS.filter((label) => !asked.has(label)).map((label) => ({
-        label,
-        run: (c: AssistantConversation) => ask(c, { text: label }, label),
-      })),
+      ...ready,
     ];
     const error = inputError ?? dictation.error ?? undefined;
     const panel = (

@@ -345,7 +345,8 @@ public class ConversationService {
         String language = LanguageDetector.RUSSIAN.equals(command.language()) ? LanguageDetector.RUSSIAN
                 : LanguageDetector.ENGLISH;
         return switch (command.template()) {
-            case EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK -> {
+            case EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, PROBLEM_WHY_SLOW, PROBLEM_FIX,
+                    PROBLEM_PLACE -> {
                 if (conversation.problemId() == null) {
                     throw fieldError("template", FieldErrorCode.FORMAT);
                 }
