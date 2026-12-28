@@ -4,19 +4,37 @@ import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { Chip, CodeLine, IconButton } from '@/shared/ui';
+import { cx } from '@/shared/lib/cx';
+import { Button, Chip, CodeLine, IconButton } from '@/shared/ui';
 import { effect } from './model';
 import styles from './FixPlanPage.module.css';
 
 /** One fix: what it changes, the number it is about, and where it stands. */
-export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
+export function FixRow({
+  projectId,
+  fix,
+  chosen,
+  onChoose,
+  showCode,
+}: {
+  projectId: number;
+  fix: PlannedFix;
+  chosen?: boolean;
+  onChoose?: () => void;
+  showCode?: boolean;
+}) {
   const s = fix.suggestion;
   const user = useCurrentUser();
   const remove = useRemovePlannedFix(projectId);
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
-    <li className={styles.fix}>
+    <li className={cx(styles.fix, onChoose && !chosen && styles.off)}>
+      {onChoose ? (
+        <label className={styles.tick}>
+          <input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select: ${fix.title}`} />
+        </label>
+      ) : null}
       <div className={styles.fixText}>
         <Link
           to={test ? paths.verification(projectId, test) : paths.problem(projectId, fix.problemId)}
@@ -24,9 +42,8 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
         >
           {fix.title}
         </Link>
-        {fix.placeInCode ? (
-          <code>{fix.placeInCode}</code>
-        ) : (
+        {fix.placeInCode ? <code>{fix.placeInCode}</code> : null}
+        {fix.placeInCode && !showCode ? null : (
           <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />
         )}
         {s ? <span className={styles.problem}>{fix.problemTitle}</span> : null}
@@ -39,6 +56,7 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
           </span>
         ) : null}
         <FixChip fix={fix} />
+        {showCode ? <Button>Not in the code yet</Button> : null}
         {can(user, 'verify') ? (
           <IconButton
             icon="x"

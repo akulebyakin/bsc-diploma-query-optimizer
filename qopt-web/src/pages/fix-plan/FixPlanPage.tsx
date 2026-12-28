@@ -6,10 +6,8 @@ import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
-import { FixRow } from './FixRow';
 import { count, fixCount, planSteps } from './model';
-import { NextSteps } from './NextSteps';
-import { Steps } from './Steps';
+import { PlanCards } from './PlanCards';
 import styles from './FixPlanPage.module.css';
 
 /**
@@ -50,20 +48,8 @@ export function FixPlanPage() {
         />
       ) : (
         <>
-          <Steps current={steps.current} />
-          <NextSteps
-            projectId={projectId}
-            steps={steps}
-            instructions={plan.data.instructions ?? null}
-            repository={plan.data.repository ?? null}
-            pullRequest={plan.data.pullRequest ?? null}
-          />
           <div className={styles.columns}>
-            <ul className={styles.fixes} aria-label="Fixes">
-              {fixes.map((fix) => (
-                <FixRow key={fix.id} projectId={projectId} fix={fix} />
-              ))}
-            </ul>
+            <PlanCards projectId={projectId} plan={plan.data} steps={steps} />
             <EndpointCard fixes={fixes} />
           </div>
         </>

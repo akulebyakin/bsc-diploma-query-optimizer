@@ -338,6 +338,8 @@ function toSummary(s: Suggestion): SuggestionSummary {
 
 /** The fix plan of a project (ADR 0091). The demo has no live traffic, so changed code works at the next look. */
 function toFixPlan(projectId: number): FixPlan {
+  const shown = localStorage.getItem('mockup.plan');
+  if (shown) return JSON.parse(shown) as FixPlan;
   const fixes = db.fixPlan
     .filter((x) => x.projectId === projectId)
     .flatMap((item): PlannedFix[] => {
