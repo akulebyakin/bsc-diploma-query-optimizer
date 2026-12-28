@@ -3,6 +3,7 @@ import { useCreatePullRequest, useMarkCodeChanged } from '@/entities/fix-plan';
 import { useAcceptFixes, useTestFixes } from '@/features/plan-fix';
 import type { FixPlan, PlannedFix } from '@/shared/api';
 import { S } from '@/shared/config/messages';
+import { formatTime } from '@/shared/lib/format';
 import { copyText } from '@/shared/lib/clipboard';
 import {
   Banner,
@@ -32,6 +33,9 @@ export function PlanCards({
 }) {
   const pr = plan.pullRequest;
   const busy = pr?.status === 'RUNNING' || pr?.status === 'OPEN';
+  const running = pr?.status === 'RUNNING';
+  // Prototype: the platform already stores who started it, the API does not send it yet.
+  const by = (pr as { startedBy?: string } | null)?.startedBy ?? 'D. K.';
   const inPr = busy ? steps.change.filter((f) => pr.fixIds.includes(f.id)) : [];
   const ready = steps.change.filter((f) => !inPr.includes(f));
   const [removed, setRemoved] = useState<PlannedFix | null>(null);
@@ -47,9 +51,15 @@ export function PlanCards({
           <b>{removed.title}</b> is out of the plan. Your code did not change.
         </Banner>
       ) : null}
+      {busy && localStorage.getItem('mockup.second') ? (
+        <Banner tone="info">
+          <b>{by} started a pull request first.</b> Yours did not start. Your fixes stay selected for the next
+          one.
+        </Banner>
+      ) : null}
       {busy ? (
         <Group
-          title={`Pull request #${pr.number}`}
+          title={running ? 'Claude Code is changing the code' : `Pull request #${pr.number}`}
           info="Query Optimizer reads its state from GitHub and never merges."
           action={
             <ButtonLink
@@ -67,8 +77,11 @@ export function PlanCards({
           locked
         >
           <p className={styles.live}>
-            <Icon name="circle-check" />
-            <span>Checks passed. Review and merge it in GitHub.</span>
+            <Icon name={running ? 'loader-circle' : 'circle-check'} />
+            <span>
+              {`Started by ${by} at ${formatTime(pr.startedAt)}. `}
+              {running ? 'Usually takes several minutes.' : 'Checks passed. Review and merge it in GitHub.'}
+            </span>
           </p>
         </Group>
       ) : null}
@@ -360,7 +373,11 @@ function ChangeCard({
       ) : how === 'pr' ? (
         <p className={styles.note}>
           {busy ? (
-            `One pull request at a time: merge or close #${plan.pullRequest?.number} first.`
+            plan.pullRequest?.number ? (
+              `One pull request at a time: merge or close #${plan.pullRequest.number} first.`
+            ) : (
+              'One pull request at a time: wait until this one is merged or closed.'
+            )
           ) : (
             <>
               Claude Code changes the code in <code>{plan.repository}</code> on a new branch.
