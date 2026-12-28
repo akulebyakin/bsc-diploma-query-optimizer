@@ -2691,3 +2691,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   from issue #24; all files, PDFs, pictures, issues and pull requests searched for others; the rule in `AGENTS.md` is explicit.
 - Files: `docs/university`, `AGENTS.md`.
 - Open questions: none.
+
+## 2026-12-28 - usability agent
+- Done: tester guide task 7 after the second session: Accept does not add to the plan; press "Code is changed" only after the change is applied; restart PetClinic; where to find the page to open (endpoint in the problem title).
+- Files: docs/ux/usability/tester-guide.md.
+- Next: next participant session on usability-test with platform eab7077.
