@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-28T00:36Z",
+ "generated": "2026-12-28T12:38Z",
  "linesOfCode": {
-  "java": 46832,
-  "web": 18015,
-  "total": 64847
+  "java": 48711,
+  "web": 18862,
+  "total": 67573
  },
  "cycles": {
   "0": {
@@ -204,8 +204,8 @@
    "Trivial": 3
   },
   "byStatus": {
-   "Closed": 62,
-   "Open": 4
+   "Closed": 64,
+   "Open": 2
   },
   "byStage": {
    "post-merge": 8,
@@ -232,7 +232,7 @@
    "Minor": 31,
    "Trivial": 3
   },
-  "densityPerKloc": 0.879,
+  "densityPerKloc": 0.844,
   "leakagePreMerge": 0.8772,
   "leakedProduct": [
    "DEF-01",
@@ -286,7 +286,7 @@
    "DEF-65",
    "DEF-66"
   ],
-  "closedShare": 0.9394
+  "closedShare": 0.9697
  },
  "catalogue": {
   "cases": 60,
@@ -340,7 +340,7 @@
   "all": {
    "total": 34,
    "withCases": 24,
-   "withAutomated": 28,
+   "withAutomated": 29,
    "passed": 20
   },
   "must": {
