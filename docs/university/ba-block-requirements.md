@@ -74,7 +74,7 @@ The student sends the expert one e-mail with one DOCX file in English (Introduct
 
 | Field | Value |
 |---|---|
-| To | Expert e-mail: Katsiaryna Shylina – Katsiaryna.Shylina@esdc.lt; Elena Nekrash – Elena.Nekrash@esdc.lt |
+| To | Expert e-mail: Katsiaryna Shylina; Elena Nekrash (addresses removed) |
 | Subject | Diplom [BA] Surname Name |
 | File name | BA_Surname_Name.docx, as a single attachment |
 | Body | Full name, topic, supervisor |

@@ -26,7 +26,8 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 - **Writing:** academic English, no marketing language, separate own work from existing solutions, separate results from assumptions.
 - **Documentation:** short. Prefer a table, list or Mermaid diagram to a paragraph; state a fact once and link to it
   elsewhere; no history in reference docs (it belongs in `LOG.md` and ADRs); no restating what a linked page says.
-- **Privacy:** never commit personal data, raw interview material, consent forms or secrets. Use `private/` (git-ignored) and `.env`.
+- **Privacy:** this repository is public. Never commit an e-mail address of a real person, nor put one into an issue or a
+  pull request; also not a work address, also not inside a PDF or a picture. Never commit personal data, raw interview material, consent forms or secrets. Use `private/` (git-ignored) and `.env`.
 
 ## Database
 The platform database is described in `docs/database/` (design, data dictionary, roles in `security.md`). Its
