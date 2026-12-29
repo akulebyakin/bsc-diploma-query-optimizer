@@ -116,3 +116,14 @@ Fixed on 2026-12-29 before its runs. Decides whether `qopt.run-outcomes` ([ADR 0
 | Memory | live heap after a full collection and RSS, at the end of a block |
 | Kept if | the change from `today` to `outcomes` is at most +1 point (point estimate) in p95 and in CPU per request, at most +5% CPU per run for each kind of background work, at most +5 MB live heap; and `outcomes` against `none` still meets p95 <= 5% |
 | Not claimed | with 10 blocks the interval is about +-2 points, so a cost below that cannot be ruled out |
+
+### Background work again, with a control
+Added on 2026-12-29 after the 8 blocks of background work and before the runs of this part. The first runs stay in the
+results.
+
+| Item | Value |
+|---|---|
+| Why | `@Async` changed by +8.5% [-1.4; +19.3], over the limit of +5%; but work without a name, which the switch does not touch, changed by +7.2%, so the noise is as large as the limit |
+| Variants | `today`, `outcomes`, and `control`: `today` a second time, which must show no difference |
+| Runs | 16 blocks; `async`, `scheduled` and `kafka` with four times as many runs of work each; Temporal is left out, its test server takes most of the time |
+| Judged | as before: at most +5% CPU per run (point estimate) for each kind; if `control` differs by more than 5% itself, that kind is reported as undecided |

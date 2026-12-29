@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """run_background.py <blocks> [variant ...]: overhead on background work (../background-app). Appends to
 results/background.jsonl, with named variants (none, cheaper) to results/background-second.jsonl, or (none, today,
-outcomes; ADR 0113) to results/background-outcomes.jsonl.
+outcomes; ADR 0113) to results/background-outcomes.jsonl; (today, outcomes, control)
+leaves out temporal, runs four times as much work and appends to results/background-control.jsonl.
 
 A block runs the variants none and after once, every second block also before, in random order, each in a new JVM;
 finished runs are skipped. One run of work is one
@@ -15,15 +16,19 @@ import time
 from common import (APP_CORES, JAVA, LOAD_CORE, SINK_PORT, WORK, append, rows, sink_stats, spawn, start_sink, stop)
 
 NAMED = sys.argv[2:]
-OUT = "background-outcomes.jsonl" if "outcomes" in NAMED else "background-second.jsonl" if NAMED else "background.jsonl"
+CONTROL = "control" in NAMED
+OUT = "background-control.jsonl" if CONTROL else "background-outcomes.jsonl" if "outcomes" in NAMED else "background-second.jsonl" if NAMED else "background.jsonl"
 
 
 def run(variant, block):
-    jar = WORK / "jars" / f"background-{'outcomes' if variant == 'today' else variant}.jar"
+    jar = WORK / "jars" / f"background-{'outcomes' if variant in ('today', 'control') else variant}.jar"
     sink = start_sink()
     server = spawn(LOAD_CORE, [JAVA, "-Xmx512m", "-Dloader.main=bench.TemporalServer", "-cp", jar,
                                "org.springframework.boot.loader.launch.PropertiesLauncher", "57233"], WORK / "temporal.log")
     args = [JAVA, "-Xms512m", "-Xmx512m", "-jar", jar, "--bench.kinds=async,async,scheduled,kafka,temporal,unnamed"]
+    if CONTROL:
+        args[-1] = "--bench.kinds=async,async,scheduled,kafka"
+        args.append("--bench.runs=12000")
     if variant != "none":
         args += ["--qopt.enabled=true", "--qopt.token=overhead", f"--qopt.collector-url=http://127.0.0.1:{SINK_PORT}"]
     if variant == "outcomes":
