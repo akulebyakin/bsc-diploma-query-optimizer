@@ -21,7 +21,7 @@
          application's own JPA version is used. Hibernate and H2 are test only (versions of the Boot 3.5 BOM). -->
     <jakarta-persistence.version>3.2.0</jakarta-persistence.version>
     <hibernate-test.version>6.6.59.Final</hibernate-test.version>
-    <h2-test.version>2.5.252</h2-test.version>
+    <h2-test.version>2.6.260</h2-test.version>
   </properties>
 
   <dependencies>
