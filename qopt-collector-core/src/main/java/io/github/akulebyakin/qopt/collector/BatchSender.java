@@ -2,11 +2,13 @@ package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 /**
  * Background daemon thread that takes events from the queue and sends them in batches. A batch is sent when it
@@ -15,6 +17,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * sent for {@code heartbeatInterval}, an empty batch (heartbeat) shows the platform that the application runs (ADR 0060).
  */
 final class BatchSender implements Runnable {
+
+    /** Shortest time between two readings of the Kafka topics. */
+    static final long QUEUES_NANOS = 10_000_000_000L;
 
     private final EventQueue queue;
     private final BatchTransport transport;
@@ -34,6 +39,8 @@ final class BatchSender implements Runnable {
     private final AtomicLong failedEvents = new AtomicLong();
     private final AtomicLong sentHeartbeats = new AtomicLong();
 
+    private volatile Supplier<List<QueueLag>> queues;
+    private long queuesReadNanos;
     private volatile boolean running = true;
     private volatile Thread thread;
 
@@ -169,7 +176,28 @@ final class BatchSender implements Runnable {
         return new EventBatch(Protocol.VERSION, appName, collectorVersion, System.currentTimeMillis(), dropped,
                 events.stream().map(event -> event.countedStatement(repeatedRows)).filter(Objects::nonNull).toList(), source,
                 events.stream().map(EventQueue.Queued::request).filter(Objects::nonNull).toList(),
-                appVersion);
+                appVersion, queues());
+    }
+
+    void watchQueues(Supplier<List<QueueLag>> source) {
+        queues = source;
+    }
+
+    /** Null between two readings, without Kafka and after an error, which must not cost the batch. */
+    private List<QueueLag> queues() {
+        Supplier<List<QueueLag>> source = queues;
+        long now = System.nanoTime();
+        if (source == null || (queuesReadNanos != 0 && now - queuesReadNanos < QUEUES_NANOS)) {
+            return null;
+        }
+        queuesReadNanos = now;
+        try {
+            List<QueueLag> read = source.get();
+            return read == null || read.isEmpty() ? null : read;
+        } catch (RuntimeException | LinkageError e) {
+            CollectorDiagnostics.internalError(e);
+            return null;
+        }
     }
 
     private void failed(int events) {

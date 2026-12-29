@@ -2,6 +2,7 @@
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import time
@@ -67,6 +68,15 @@ def cpu(pid):
         except OSError:
             pass
     return seconds(f"/proc/{pid}/stat"), sender, compiler
+
+
+def live_heap(pid):
+    """Megabytes in use on the heap after a full collection."""
+    jcmd = JAVA[:-len("java")] + "jcmd"
+    subprocess.run([jcmd, str(pid), "GC.run"], check=True, capture_output=True, env=CLEAN_ENV)
+    time.sleep(1)
+    text = subprocess.run([jcmd, str(pid), "GC.heap_info"], check=True, capture_output=True, text=True, env=CLEAN_ENV).stdout
+    return round(int(re.search(r"used (\d+)K", text).group(1)) / 1024, 1)
 
 
 def start_sink(mode="ok", port=SINK_PORT):

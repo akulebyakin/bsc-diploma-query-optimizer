@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 mode = sys.argv[2] if len(sys.argv) > 2 else "ok"
 lock = threading.Lock()
-EMPTY = {"batches": 0, "statements": 0, "requests": 0, "dropped": 0, "bytes": 0, "endpoints": {}}
+EMPTY = {"batches": 0, "statements": 0, "requests": 0, "dropped": 0, "bytes": 0, "outcomes": 0, "waits": 0, "queues": 0,
+         "endpoints": {}}
 totals = json.loads(json.dumps(EMPTY))
 
 
@@ -43,7 +44,10 @@ class Handler(BaseHTTPRequestHandler):
                 totals["statements"] += len(batch["statements"])
                 totals["requests"] += len(batch.get("requests") or [])
                 totals["dropped"] += batch["droppedEvents"]
+                totals["queues"] += len(batch.get("queues") or [])
                 for r in batch.get("requests") or []:
+                    totals["outcomes"] += "outcome" in r
+                    totals["waits"] += "waitedNanos" in (r.get("outcome") or {})
                     totals["endpoints"][r["endpoint"]] = totals["endpoints"].get(r["endpoint"], 0) + 1
         self.answer(202)
 

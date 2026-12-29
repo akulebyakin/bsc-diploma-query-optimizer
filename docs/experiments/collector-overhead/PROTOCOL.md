@@ -104,3 +104,15 @@ Fixed on 2026-12-27 before its runs. Exploratory: it looks for the cause of the 
 | Variants, side by side | without; the same jar a second time (`same`: must show no difference); starter in the jar, switched off (`off`); switched on, `qopt.sample-rate=0` (`idle`); all requests (`ownconn`) |
 | Runs | part A, 10 blocks, evaluated once, after the last one |
 | Read as | cost of the library in the jar, of filter and interceptor, of collecting |
+
+## Outcomes series
+Fixed on 2026-12-29 before its runs. Decides whether `qopt.run-outcomes` ([ADR 0113](../../decisions/0113-outcomes-of-requests-and-runs.md)) is worth its cost.
+
+| Item | Value |
+|---|---|
+| Variants, side by side, one jar | without the collector (`none`); collector as today (`today`); the same with `qopt.run-outcomes=true` (`outcomes`) |
+| HTTP | part A, 10 blocks, warm-up 260 s per JVM, evaluated once, after the last one |
+| Background work | part C, 8 blocks: Kafka with its lag, Temporal with wait and attempt, `@Scheduled`, `@Async` |
+| Memory | live heap after a full collection and RSS, at the end of a block |
+| Kept if | the change from `today` to `outcomes` is at most +1 point (point estimate) in p95 and in CPU per request, at most +5% CPU per run for each kind of background work, at most +5 MB live heap; and `outcomes` against `none` still meets p95 <= 5% |
+| Not claimed | with 10 blocks the interval is about +-2 points, so a cost below that cannot be ruled out |

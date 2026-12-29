@@ -14,6 +14,7 @@ import io.temporal.common.interceptors.WorkflowOutboundCallsInterceptor;
 import io.temporal.worker.WorkerFactoryOptions;
 import io.temporal.workflow.Workflow;
 import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Makes every attempt of a Temporal activity, local ones included, a run of background work (ADR 0086) with the name
@@ -116,6 +117,8 @@ public class QoptTemporalInterceptor extends WorkerInterceptorBase {
         private final ActivityInboundCallsInterceptor next;
         private final BackgroundRuns runs;
         private String name = "unknown";
+        private Integer attempt;
+        private Long waitedNanos;
 
         ActivityRuns(ActivityInboundCallsInterceptor next, BackgroundRuns runs) {
             super(next);
@@ -128,6 +131,10 @@ public class QoptTemporalInterceptor extends WorkerInterceptorBase {
             try {
                 ActivityInfo info = context.getInfo();
                 name = info.getWorkflowType() + "/" + info.getActivityType();
+                attempt = info.getAttempt() < 1 ? null : info.getAttempt();
+                // both times are of the Temporal server; a local activity waits in no task queue
+                waitedNanos = info.isLocal() ? null : TimeUnit.MILLISECONDS.toNanos(
+                        Math.max(0, info.getStartedTimestamp() - info.getCurrentAttemptScheduledTimestamp()));
             } catch (RuntimeException e) {
                 // the activity runs without a name
             }
@@ -136,8 +143,13 @@ public class QoptTemporalInterceptor extends WorkerInterceptorBase {
 
         @Override
         public ActivityOutput execute(ActivityInput input) {
-            try (BackgroundRuns.Run run = runs.start(WorkKind.ACTIVITY, name)) {
-                return next.execute(input);
+            try (BackgroundRuns.Run run = runs.start(WorkKind.ACTIVITY, name, attempt, waitedNanos)) {
+                try {
+                    return next.execute(input);
+                } catch (Throwable e) {
+                    run.failed();
+                    throw e;
+                }
             } catch (Throwable e) {
                 StackTraces.withoutOwnFrames(e);
                 throw e;

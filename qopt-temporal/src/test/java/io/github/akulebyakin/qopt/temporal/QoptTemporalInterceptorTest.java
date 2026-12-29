@@ -84,6 +84,28 @@ class QoptTemporalInterceptorTest {
     }
 
     @Test
+    void reportsAttemptsWaitAndFailures() throws Exception {
+        try (Collector collector = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "orders",
+                List.of()).withRunOutcomes(true), batches::add)) {
+            run(() -> collector, new Orders(collector));
+        }
+        List<JsonNode> ship = new ArrayList<>();
+        for (String batch : batches) {
+            new ObjectMapper().readTree(batch).get("requests").forEach(r -> {
+                if (r.get("endpoint").asText().endsWith("/Ship")) {
+                    ship.add(r.get("outcome"));
+                } else {
+                    // a local activity waits in no task queue
+                    assertThat(r.get("outcome").has("waitedNanos")).isFalse();
+                }
+            });
+        }
+        assertThat(ship).hasSize(2).allSatisfy(o -> assertThat(o.get("waitedNanos").asLong()).isNotNegative());
+        assertThat(ship).extracting(o -> o.get("attempt").asInt()).containsExactly(1, 2);
+        assertThat(ship).extracting(o -> o.get("failed").asBoolean()).containsExactly(true, false);
+    }
+
+    @Test
     void aBrokenCollectorDoesNotFailTheActivity() {
         Supplier<Collector> broken = () -> {
             throw new IllegalStateException("no collector");

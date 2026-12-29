@@ -2782,3 +2782,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/decisions/0112-figures-per-query-on-the-live-page.md`, `V53__query_hourly.sql`, `docs/database/`, `docs/api/`, `qopt-ingest/.../IngestRepository.java`, `qopt-api/.../live`.
 - Next: the Live page in the look the owner chooses; then the cheap new signals of the collector with an overhead measurement.
 - Open questions: the look of the page (three mockups).
+
+## 2026-12-29 - coding role (outcomes of requests and runs)
+- Done: `qopt.run-outcomes`, off by default: failed requests, messages, jobs and activities, wait and attempt of Temporal activities, unread messages of Kafka topics (ADR 0113). The rule for the measurement is fixed before its runs.
+- Files: `docs/decisions/0113-outcomes-of-requests-and-runs.md`, `qopt-protocol`, `qopt-collector-core`, both starters, `qopt-temporal`, `docs/experiments/collector-overhead/PROTOCOL.md` and `scripts/`.
+- Next: outcomes series; if it passes, store and show the values.
+- Open questions: none.

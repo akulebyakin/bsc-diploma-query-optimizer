@@ -70,7 +70,12 @@ class QoptWorkPostProcessor extends AbstractBeanFactoryAwareAdvisingPostProcesso
             return call.proceed();
         }
         try (BackgroundRuns.Run run = active.start(work.kind(), work.name())) {
-            return call.proceed();
+            try {
+                return call.proceed();
+            } catch (Throwable e) {
+                run.failed();
+                throw e;
+            }
         }
     }
 

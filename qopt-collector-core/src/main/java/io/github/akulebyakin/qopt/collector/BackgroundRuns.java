@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
@@ -32,13 +33,23 @@ public final class BackgroundRuns {
 
     /** Starts a run on the current thread; inside a request or another run the work belongs to that one. */
     public Run start(WorkKind kind, String name) {
+        return start(kind, name, null, null);
+    }
+
+    /**
+     * Starts a run that knows its attempt and how long it waited in a queue (ADR 0113).
+     *
+     * @param attempt     number of the attempt from 1, or null
+     * @param waitedNanos time in the queue, or null
+     */
+    public Run start(WorkKind kind, String name, Integer attempt, Long waitedNanos) {
         try {
             Collector target = collector.get();
             if (target == null || !RequestContext.beginUnit(kind, name,
                     sampled(ThreadLocalRandom.current().nextInt(), target.backgroundSampleRate()))) {
                 return NOT_STARTED;
             }
-            return () -> finish(target);
+            return new Started(target, attempt, waitedNanos);
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);
             return NOT_STARTED;
@@ -102,11 +113,33 @@ public final class BackgroundRuns {
         return THREAD_WORK.get();
     }
 
-    private static void finish(Collector target) {
-        try {
-            target.record(RequestContext.finish());
-        } catch (RuntimeException e) {
-            CollectorDiagnostics.internalError(e);
+    private static final class Started implements Run {
+
+        private final Collector target;
+        private final Integer attempt;
+        private final Long waitedNanos;
+        private boolean failed;
+
+        Started(Collector target, Integer attempt, Long waitedNanos) {
+            this.target = target;
+            this.attempt = attempt;
+            this.waitedNanos = waitedNanos;
+        }
+
+        @Override
+        public void failed() {
+            failed = true;
+        }
+
+        @Override
+        public void close() {
+            try {
+                RequestEvent event = RequestContext.finish();
+                target.record(event != null && target.reportsOutcomes()
+                        ? event.withOutcome(new RunOutcome(failed, null, attempt, waitedNanos)) : event);
+            } catch (RuntimeException e) {
+                CollectorDiagnostics.internalError(e);
+            }
         }
     }
 
@@ -123,6 +156,11 @@ public final class BackgroundRuns {
     /** A started run; closing it reports its time. */
     @FunctionalInterface
     public interface Run extends AutoCloseable {
+
+        /** Says before closing that the work ended with an exception (ADR 0113). */
+        default void failed() {
+            // a run that was not started reports nothing
+        }
 
         @Override
         void close();

@@ -11,7 +11,9 @@ import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.util.List;
@@ -63,7 +65,11 @@ class JsonWriterTest {
         EventBatch batch = new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 5, 0, List.of(), TrafficSource.TESTS,
                 List.of(new RequestEvent("6f1c2a", "GET /owners", 1793567999120L, 1_000_000, 412_000, 3,
                                 new ConnectionUse(900_000, 412_000, 300_000, 1793567999121L, false)),
-                        new RequestEvent("6f1c2b", "GET /a\"b", 1793567999121L, 5, 0, 0)));
+                        new RequestEvent("6f1c2b", "GET /a\"b", 1793567999121L, 5, 0, 0)
+                                .withOutcome(new RunOutcome(true, 503, null, null)),
+                        new RequestEvent("6f1c2c", "ACTIVITY Order/Ship", 1793567999121L, 5, 0, 0)
+                                .withOutcome(new RunOutcome(false, null, 3, 7L))),
+                null, List.of(new QueueLag("g", "a.\"b\"", 0), new QueueLag("g", "c", 9)));
 
         assertThat(MAPPER.readValue(JsonWriter.write(batch), EventBatch.class)).isEqualTo(batch);
     }

@@ -3,7 +3,8 @@
 results/http.jsonl; with named variants to results/failures.jsonl (error, hang) or results/http-second.jsonl;
 "none cheaper" alone is the third series: twice the warm-up, results/http-third.jsonl; "none onejar" the fourth and
 "none ownconn" the fifth: part A only, results/http-fourth.jsonl, http-fifth.jsonl; "none same off
-idle ownconn" shows where the cost arises, results/http-steps.jsonl.
+idle ownconn" shows where the cost arises, results/http-steps.jsonl; "none today outcomes" is the outcomes series
+(ADR 0113), results/http-outcomes.jsonl.
 
 A block starts a new JVM of every variant, warms all of them up, and then sends the load to one of them at a time, in
 short windows of changing order, so that a slower or faster minute of the machine meets every variant. Finished blocks
@@ -18,10 +19,10 @@ import subprocess
 import sys
 import time
 
-from common import (APP_CORES, JAVA, LOAD_CORE, WORK, append, cpu, rows, sink_stats, spawn, start_sink, stop,
+from common import (APP_CORES, JAVA, LOAD_CORE, WORK, append, cpu, live_heap, rows, sink_stats, spawn, start_sink, stop,
                     wait_http)
 
-VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "main", "onejar", "ownconn", "same", "off", "idle"]
+VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "main", "onejar", "ownconn", "same", "off", "idle", "today", "outcomes"]
 WITHOUT_PLATFORM = ("none", "same", "off", "hang")  # nothing arrives
 WARM_UP = [("mix", 130), ("many-statements", 10)]  # seconds per variant of the block, as fast as it answers
 SCENARIOS = [("mix", 200, 8, 10), ("many-statements", 20, 6, 10)]  # name, requests/s, windows per variant, seconds
@@ -30,9 +31,10 @@ THIRD = sys.argv[2:] == ["none", "cheaper"]
 FOURTH = sys.argv[2:] == ["none", "onejar"]
 FIFTH = sys.argv[2:] == ["none", "ownconn"]
 STEPS = sys.argv[2:] == ["none", "same", "off", "idle", "ownconn"]
-if THIRD or FOURTH or FIFTH or STEPS:
+OUTCOMES = sys.argv[2:] == ["none", "today", "outcomes"]
+if THIRD or FOURTH or FIFTH or STEPS or OUTCOMES:
     WARM_UP[0] = ("mix", 260)
-if FOURTH or FIFTH or STEPS:
+if FOURTH or FIFTH or STEPS or OUTCOMES:
     del WARM_UP[1], SCENARIOS[1]
 
 
@@ -87,7 +89,8 @@ def report(files):
 
 def start(variant):
     jar = {"none": "none", "before": "before", "main": "main", "cheaper": "cheaper", "sampled": "cheaper", "onejar": "onejar", "ownconn": "ownconn",
-           "same": "none", "off": "ownconn", "idle": "ownconn"}.get(variant, "after")
+           "same": "none", "off": "ownconn", "idle": "ownconn",
+           "today": "outcomes", "outcomes": "outcomes"}.get(variant, "after")
     jar = WORK / "jars" / f"petclinic-{jar}.jar"
     args = [JAVA, "-Xms512m", "-Xmx512m", "-jar", jar, "--spring.profiles.active=postgres",
             "--spring.sql.init.mode=never", f"--server.port={port(variant)}",
@@ -98,6 +101,8 @@ def start(variant):
                  f"--qopt.collector-url=http://127.0.0.1:{sink_port(variant)}"]
     if variant == "sampled":
         args.append("--qopt.sample-rate=0.2")
+    if variant == "outcomes":
+        args.append("--qopt.run-outcomes=true")
     if variant == "idle":
         args.append("--qopt.sample-rate=0")
     log = WORK / f"petclinic-{variant}.log"
@@ -163,6 +168,7 @@ def run(block, variants, out):
         for v, app in apps.items():
             text = (WORK / f"petclinic-{v}.log").read_text()
             result[v]["rssMb"] = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{app.pid}/status").read()).group(1)) // 1024
+            result[v]["liveHeapMb"] = live_heap(app.pid)
             result[v]["errorsInLog"] = len(re.findall(r" ERROR ", text))
             result[v]["qoptWarnings"] = len(re.findall(r" WARN .*qopt", text))
     finally:
@@ -178,12 +184,12 @@ def run(block, variants, out):
 
 if __name__ == "__main__":
     named = sys.argv[2:]
-    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-third.jsonl" if THIRD else "http-fourth.jsonl" if FOURTH else "http-fifth.jsonl" if FIFTH else "http-steps.jsonl" if STEPS else "http-second.jsonl" if named else "http.jsonl"
+    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-third.jsonl" if THIRD else "http-fourth.jsonl" if FOURTH else "http-fifth.jsonl" if FIFTH else "http-steps.jsonl" if STEPS else "http-outcomes.jsonl" if OUTCOMES else "http-second.jsonl" if named else "http.jsonl"
     targets(VARIANTS)
     for block in range(1, int(sys.argv[1]) + 1):
         chosen = named or ["none", "after"] + ["before"] * (block % 3 == 1)
         if not any(r["block"] == block and r["variant"] in chosen for r in rows(out)):
-            if FOURTH or FIFTH or STEPS:  # the visits that the load has added would make the pages longer from block to block
+            if FOURTH or FIFTH or STEPS or OUTCOMES:  # the visits that the load has added would make the pages longer from block to block
                 subprocess.run(["docker", "exec", "oh-pg", "psql", "-U", "eval", "-d", "petclinic", "-qc",
                                 "delete from visits where description = 'overhead'", "-c", "vacuum analyze visits"], check=True)
             run(block, chosen[:], out)

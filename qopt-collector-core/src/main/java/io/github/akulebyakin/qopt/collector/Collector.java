@@ -2,13 +2,16 @@ package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 import net.ttddyy.dsproxy.listener.QueryExecutionListener;
 import net.ttddyy.dsproxy.support.ProxyDataSource;
@@ -34,6 +37,7 @@ public final class Collector implements AutoCloseable {
     private final double backgroundSampleRate;
     private final double requestSampleRate;
     private final boolean countRows;
+    private final boolean runOutcomes;
 
     private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
                       BiConsumer<StatementEvent, RowCounter> sinkOverride) {
@@ -41,6 +45,7 @@ public final class Collector implements AutoCloseable {
         this.backgroundSampleRate = config.backgroundSampleRate();
         this.requestSampleRate = config.requestSampleRate();
         this.countRows = config.countRows();
+        this.runOutcomes = config.runOutcomes();
         this.queue = new EventQueue(config.queueCapacity(), config.batchSize());
         this.sender = new BatchSender(queue, transport, config, VERSION);
         this.listener = new StatementListener(new CodeLocator(config.appPackages()), config.backgroundSampleRate(),
@@ -128,6 +133,21 @@ public final class Collector implements AutoCloseable {
     public void record(RequestEvent request) {
         if (request != null) {
             queue.offer(request);
+        }
+    }
+
+    /** Whether requests and runs are reported with their outcome (ADR 0113). */
+    public boolean reportsOutcomes() {
+        return runOutcomes;
+    }
+
+    /**
+     * Sets where the unread messages of Kafka topics are read (ADR 0113). The sender thread asks at most every
+     * 10 seconds, never the threads of the application. Ignored unless {@link #reportsOutcomes()}.
+     */
+    public void watchQueues(Supplier<List<QueueLag>> queues) {
+        if (runOutcomes) {
+            sender.watchQueues(queues);
         }
     }
 

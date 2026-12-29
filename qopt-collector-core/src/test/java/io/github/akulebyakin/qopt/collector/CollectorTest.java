@@ -372,4 +372,39 @@ class CollectorTest {
             Await.until("the failure is counted", () -> collector.stats().internalErrors() > before);
         }
     }
+
+    @Test
+    void readsTheQueuesOnTheSenderThreadAndNotWithEveryBatch() {
+        List<String> batches = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> threads = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Collector collector = Collector.start(
+                TestConfigs.config(100, 1, Duration.ofMillis(10)).withRunOutcomes(true), batches::add);
+        collector.watchQueues(() -> {
+            threads.add(Thread.currentThread().getName());
+            return List.of(new io.github.akulebyakin.qopt.protocol.QueueLag("billing", "orders", 128));
+        });
+        for (int i = 0; i < 3; i++) {
+            collector.record(new RequestEvent("r" + i, "GET /vets", 1, 2_000, 0, 0));
+        }
+        collector.close();
+
+        assertThat(threads).containsExactly("qopt-sender");
+        assertThat(batches).hasSize(3);
+        assertThat(batches.stream().filter(b -> b.contains(
+                "\"queues\":[{\"group\":\"billing\",\"topic\":\"orders\",\"messages\":128}]"))).hasSize(1);
+    }
+
+    @Test
+    void anErrorWhileReadingTheQueuesDoesNotCostTheBatch() {
+        List<String> batches = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Collector collector = Collector.start(
+                TestConfigs.config(100, 1, Duration.ofMillis(10)).withRunOutcomes(true), batches::add);
+        collector.watchQueues(() -> {
+            throw new IllegalStateException("closed");
+        });
+        collector.record(new RequestEvent("r1", "GET /vets", 1, 2_000, 0, 0));
+        collector.close();
+
+        assertThat(batches).singleElement().asString().contains("GET /vets").doesNotContain("queues");
+    }
 }
