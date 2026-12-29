@@ -8,7 +8,9 @@ import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 /**
@@ -49,7 +51,43 @@ public final class JsonWriter {
         sb.append(',');
         field(sb, "appVersion");
         string(sb, batch.appVersion());
+        // an older platform rejects a field it does not know, so the new ones appear only when they are used
+        if (batch.queues() != null) {
+            queues(sb, batch.queues());
+        }
         return sb.append('}').toString();
+    }
+
+    private static void queues(StringBuilder sb, List<QueueLag> queues) {
+        field(sb.append(','), "queues").append('[');
+        boolean first = true;
+        for (QueueLag q : queues) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            field(sb.append('{'), "group");
+            string(sb, q.group()).append(',');
+            field(sb, "topic");
+            string(sb, q.topic()).append(',');
+            field(sb, "messages").append(q.messages()).append('}');
+        }
+        sb.append(']');
+    }
+
+    private static void outcome(StringBuilder sb, RunOutcome o) {
+        field(sb.append(','), "outcome").append('{');
+        field(sb, "failed").append(o.failed());
+        if (o.httpStatus() != null) {
+            field(sb.append(','), "httpStatus").append(o.httpStatus());
+        }
+        if (o.attempt() != null) {
+            field(sb.append(','), "attempt").append(o.attempt());
+        }
+        if (o.waitedNanos() != null) {
+            field(sb.append(','), "waitedNanos").append(o.waitedNanos());
+        }
+        sb.append('}');
     }
 
     private static void requests(StringBuilder sb, List<RequestEvent> requests) {
@@ -81,6 +119,9 @@ public final class JsonWriter {
                 field(sb, "idleNanos").append(c.idleNanos()).append(',');
                 field(sb, "idleSinceEpochMillis").append(c.idleSinceEpochMillis()).append(',');
                 field(sb, "idleInTransaction").append(c.idleInTransaction()).append('}');
+            }
+            if (r.outcome() != null) {
+                outcome(sb, r.outcome());
             }
             sb.append('}');
         }

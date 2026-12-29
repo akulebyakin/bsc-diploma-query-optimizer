@@ -2776,3 +2776,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/tester-guide.md`, `petclinic-demo-answers.md`, `img/guide-*.png`; demo branch `usability-test` at `b4e8af8`.
 - Next: participant P5 on this version. Open from P3 and P4: one fix for several problems shown once, tests that start by themselves, a button instead of opening pages by hand, a search in the demo that is really slow.
 - Open questions: none.
+
+## 2026-12-29 - coding role (figures per query)
+- Done: hourly totals per query (V53) written by qopt-ingest, `getQueryStatistics` with origins (HTTP, Kafka, Temporal, jobs and others), queries by time, mean or number, and their open problems (ADR 0112). No change of the collector. API 0.25.0.
+- Files: `docs/decisions/0112-figures-per-query-on-the-live-page.md`, `V53__query_hourly.sql`, `docs/database/`, `docs/api/`, `qopt-ingest/.../IngestRepository.java`, `qopt-api/.../live`.
+- Next: the Live page in the look the owner chooses; then the cheap new signals of the collector with an overhead measurement.
+- Open questions: the look of the page (three mockups).
+
+## 2026-12-29 - coding role (outcomes of requests and runs)
+- Done: `qopt.run-outcomes`, off by default: failed requests, messages, jobs and activities, wait and attempt of Temporal activities, unread messages of Kafka topics (ADR 0113). The rule for the measurement is fixed before its runs.
+- Files: `docs/decisions/0113-outcomes-of-requests-and-runs.md`, `qopt-protocol`, `qopt-collector-core`, both starters, `qopt-temporal`, `docs/experiments/collector-overhead/PROTOCOL.md` and `scripts/`.
+- Next: outcomes series; if it passes, store and show the values.
+- Open questions: none.
+
+## 2026-12-29 - coding role (Live page with moving dots)
+- Done: the Live page in the look the owner chose (ADR 0112): queries of the last minute as moving dots, one filter by type (HTTP, Kafka, Temporal, jobs, async), list of queries that opens to SQL, code and problems; endpoints stay as a second list. `getQueryStatistics` also answers with single executions (`latest`). Layout, zoom and accessibility checks pass on all devices.
+- Files: `qopt-web/src/pages/live`, `qopt-api/.../live`, `docs/api/`, `docs/ux/ux-specification.md`, `docs/ux/mockups/live-monitoring/`, `docs/decisions/0112-figures-per-query-on-the-live-page.md`.
+- Next: finish the overhead series of `qopt.run-outcomes` (4 of 10 HTTP blocks done) and the background series with a control, then keep only what fits the rule.
+- Open questions: none.

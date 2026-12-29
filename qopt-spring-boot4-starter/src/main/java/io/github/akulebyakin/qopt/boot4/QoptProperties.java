@@ -66,6 +66,12 @@ public class QoptProperties {
     private boolean countRows = true;
 
     /**
+     * Reports failed requests and runs, the wait and attempts of Temporal activities, and unread messages of Kafka
+     * topics (ADR 0113). Needs a platform that knows these fields.
+     */
+    private boolean runOutcomes;
+
+    /**
      * Version of the application, by which two versions are compared, e.g. the commit; defaults to
      * {@code spring.application.version} (ADR 0090).
      */
@@ -213,5 +219,13 @@ public class QoptProperties {
 
     public void setCountRows(boolean countRows) {
         this.countRows = countRows;
+    }
+
+    public boolean isRunOutcomes() {
+        return runOutcomes;
+    }
+
+    public void setRunOutcomes(boolean runOutcomes) {
+        this.runOutcomes = runOutcomes;
     }
 }

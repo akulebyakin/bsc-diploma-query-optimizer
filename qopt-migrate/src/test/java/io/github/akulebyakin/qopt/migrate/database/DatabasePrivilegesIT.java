@@ -113,6 +113,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             // V34, ADR 0076: request times and their hourly totals; route patterns and times, no personal data
             Map.entry("request_event", Access.READ_WRITE),
             Map.entry("endpoint_hourly", Access.READ_WRITE),
+            // V53, ADR 0112: hourly totals per query; references, times and counts, no personal data
+            Map.entry("query_hourly", Access.READ_WRITE),
             // V41, ADR 0091: fix plan of a project; account ids and counts only, no personal data
             Map.entry("fix_plan_item", Access.READ_WRITE),
             // V42, ADR 0092: app_read reads the connection without the token
@@ -213,6 +215,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("request_event", new Rights(READ, "SELECT INSERT UPDATE(database_ns,statement_count)", READ)),
             Map.entry("endpoint_hourly", new Rights(READ, "SELECT INSERT UPDATE(database_ns,duration_ns,"
                     + "max_duration_ns,min_duration_ns,requests,statement_count)", NONE)),
+            Map.entry("query_hourly", new Rights(READ, "SELECT INSERT UPDATE(duration_ns,executions,failed,"
+                    + "max_duration_ns,min_duration_ns,rows_counted,rows_read)", NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),

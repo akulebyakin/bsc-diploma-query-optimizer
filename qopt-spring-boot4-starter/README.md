@@ -20,6 +20,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and se
 | `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086) and of the tasks they give to a pool, `JOB X [pool]` (ADR 0098). |
 | `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |
 | `qopt.count-rows` | `true` | Counts the rows the application reads from each result; for jobs and activities also how many the previous run read (ADR 0087). |
+| `qopt.run-outcomes` | `false` | Also reports failed requests and runs, wait and attempt of Temporal activities, and unread messages of Kafka topics (ADR 0113). Needs a platform that knows these fields. |
 | `qopt.queue-capacity` | `10000` | Events waiting to be sent; more are dropped and counted. |
 | `qopt.batch-size` | `500` | Maximum events per batch. |
 | `qopt.flush-interval` | `5s` | Maximum wait of an event before its batch is sent. |

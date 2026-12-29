@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.boot4;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akulebyakin.qopt.collector.BackgroundRuns;
 import io.github.akulebyakin.qopt.collector.WorkKind;
@@ -125,6 +126,20 @@ class QoptWorkPostProcessorTest {
             // both statements of the transactional job belong to one run
             assertThat(runs.get("JOB Jobs.sendPending")).hasSize(2).containsOnly(
                     runs.get("JOB Jobs.sendPending").get(0));
+        });
+    }
+
+    @Test
+    void reportsAFailedListenerAndPassesTheExceptionOn() {
+        runner.withPropertyValues("qopt.run-outcomes=true").run(context -> {
+            Listeners listeners = context.getBean(Listeners.class);
+            assertThatThrownBy(() -> listeners.onKafka("bad")).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("bad message");
+            context.getBean(Work.class).query();
+            runsByName("OTHER Work.query");
+            context.close();
+            assertThat(String.join("", batches)).containsPattern(
+                    "\"endpoint\":\"KAFKA Listeners.onKafka\"[^{}]*\"outcome\":\\{\"failed\":true}");
         });
     }
 
@@ -295,6 +310,9 @@ class QoptWorkPostProcessorTest {
         @KafkaListener(topics = "t")
         public void onKafka(String message) {
             work.query();
+            if (message.equals("bad")) {
+                throw new IllegalArgumentException("bad message");
+            }
         }
 
         @RabbitListener(queues = "q")

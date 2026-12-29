@@ -114,4 +114,33 @@ class QoptRequestFilterTest {
         properties.setSource(TrafficSource.APPLICATION);
         assertThat(properties.getSource()).isEqualTo(TrafficSource.APPLICATION);
     }
+
+    @Test
+    void saysHowTheRequestEndedOnlyWhenAskedTo() throws Exception {
+        filter.doFilter(request, response, route((req, res) -> { }));
+        try (Collector asked = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "app",
+                List.of()).withRunOutcomes(true), sent::add)) {
+            QoptRequestFilter outcomes = new QoptRequestFilter(Sampler.ALWAYS, () -> asked);
+            for (int status : new int[] {200, 404, 503}) {
+                MockHttpServletResponse answer = new MockHttpServletResponse();
+                outcomes.doFilter(request, answer, route((req, res) -> answer.setStatus(status)));
+            }
+            // the container sends 500 only after the filters
+            assertThatThrownBy(() -> outcomes.doFilter(request, new MockHttpServletResponse(), route((req, res) -> {
+                throw new IllegalStateException("application error");
+            }))).isInstanceOf(IllegalStateException.class);
+            request.setAsyncSupported(true);
+            MockHttpServletResponse answer = new MockHttpServletResponse();
+            outcomes.doFilter(request, answer, route((req, res) -> req.startAsync()));
+            answer.setStatus(502);
+            ((MockAsyncContext) request.getAsyncContext()).complete();
+        }
+
+        List<JsonNode> requests = reported();
+        assertThat(requests.stream().filter(r -> !r.has("outcome"))).hasSize(1);
+        assertThat(requests.stream().filter(r -> r.has("outcome")).map(r -> r.get("outcome").toString()))
+                .containsExactly("{\"failed\":false,\"httpStatus\":200}", "{\"failed\":false,\"httpStatus\":404}",
+                        "{\"failed\":true,\"httpStatus\":503}", "{\"failed\":true,\"httpStatus\":500}",
+                        "{\"failed\":true,\"httpStatus\":502}");
+    }
 }

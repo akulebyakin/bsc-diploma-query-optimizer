@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.24.0
+  version: 0.25.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -457,6 +457,59 @@ paths:
               examples:
                 200-all-time: { $ref: ./examples/getEndpointAnalytics/200-all-time.json }
                 200-no-requests: { $ref: ./examples/getEndpointAnalytics/200-no-requests.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/live/query-statistics:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getQueryStatistics
+      summary: Get figures per query and per origin
+      description: |
+        Which queries ran in a period, how often and how long, and what ran them: HTTP requests, message listeners,
+        Temporal activities, jobs or asynchronous methods (Live page, ADR 0112). The last hour is read statement by
+        statement; longer periods come from hourly totals, so they start at a full hour. `origin`, `endpoint` and
+        `sort` change `queries`, which has at most 50 entries; `origin` also changes `latest`, the single executions of
+        the last minute.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: period
+          in: query
+          description: Statements that started within this time before the request; `all` = since the first one
+          schema: { type: string, enum: [5m, 1h, 24h, 7d, all], default: all }
+        - name: source
+          in: query
+          description: What the application ran for; ALL turns the filter off
+          schema: { type: string, enum: [ALL, APPLICATION, TESTS], default: ALL }
+        - name: origin
+          in: query
+          description: What ran the query; ALL turns the filter off
+          schema:
+            type: string
+            enum: [ALL, HTTP, KAFKA, RABBIT, JMS, TEMPORAL, JOB, ASYNC, OTHER]
+            default: ALL
+        - name: endpoint
+          in: query
+          description: Only queries of this endpoint, compared exactly ("GET /owners")
+          schema: { type: string }
+        - name: sort
+          in: query
+          description: 'Order of the queries, the largest first: total time, mean time or number of executions'
+          schema: { type: string, enum: [TIME, SLOWEST, FREQUENT], default: TIME }
+      responses:
+        '200':
+          description: Statistics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueryStatistics' }
+              examples:
+                200-all-time: { $ref: ./examples/getQueryStatistics/200-all-time.json }
+                200-no-queries: { $ref: ./examples/getQueryStatistics/200-no-queries.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3637,6 +3690,205 @@ components:
           description: 'Upper bound of the interval'
         verdict:
           $ref: '#/components/schemas/Verdict'
+    QueryStatistics:
+      type: object
+      description: Figures of the queries of a period (ADR 0112)
+      required: [startAt, endAt, total, stepSeconds, series, origins, queries, omittedQueries, latest]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+          description: 'Start of the period'
+        endAt:
+          type: string
+          format: date-time
+          description: 'End of the period, the moment of the answer'
+        total: { $ref: '#/components/schemas/QueryFigures' }
+        stepSeconds:
+          type: integer
+          description: 'Length of one step of the series'
+        series:
+          type: array
+          description: 'All queries over time; steps without executions are left out'
+          items: { $ref: '#/components/schemas/QueryStatisticsPoint' }
+        origins:
+          type: array
+          description: 'What ran the queries, the most time first'
+          items: { $ref: '#/components/schemas/OriginStatistics' }
+        queries:
+          type: array
+          description: 'The first queries in the wanted order'
+          items: { $ref: '#/components/schemas/QueryEntry' }
+        omittedQueries:
+          type: integer
+          description: 'Queries left out of `queries`'
+        latest: { $ref: '#/components/schemas/LatestQueries' }
+    LatestQueries:
+      type: object
+      description: Single executions of the last minute, or of the minute before the last execution when nothing ran since
+      required: [startAt, endAt, executions, queries, shown]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+          description: 'Start of this minute'
+        endAt:
+          type: string
+          format: date-time
+          description: 'End of this minute; the `endAt` of the answer when it is the last one'
+        executions:
+          type: integer
+          description: 'Executions that started in this minute'
+        queries:
+          type: array
+          description: 'What ran, each query of an endpoint once'
+          items: { $ref: '#/components/schemas/LatestQuery' }
+        shown:
+          type: array
+          description: 'Executions, oldest first. Of many: those that failed or took longest and a sample, about 500'
+          items: { $ref: '#/components/schemas/QueryExecution' }
+    LatestQuery:
+      type: object
+      description: A query of an endpoint
+      required: [query, origin]
+      properties:
+        query:
+          type: string
+          description: 'SQL without values'
+        origin:
+          type: string
+          enum: [HTTP, KAFKA, RABBIT, JMS, TEMPORAL, JOB, ASYNC, OTHER]
+          description: 'What ran it'
+        endpoint:
+          type: [string, 'null']
+          description: 'Name of the endpoint; null outside any work'
+    QueryExecution:
+      type: object
+      description: One execution of a query
+      required: [id, startedAt, durationMs, failed, queryIndex]
+      properties:
+        id:
+          type: integer
+          description: 'Id of the execution'
+        startedAt:
+          type: string
+          format: date-time
+          description: 'Start'
+        durationMs:
+          type: number
+          description: 'Duration'
+        failed:
+          type: boolean
+          description: 'Whether it ended with an error of the database or the driver'
+        queryIndex:
+          type: integer
+          description: 'Position of its query in `queries`, from 0'
+    QueryFigures:
+      type: object
+      description: Executions of a group of queries; the times are null without executions
+      required: [executions, failed, totalMs]
+      properties:
+        executions:
+          type: integer
+          description: 'Executions'
+        failed:
+          type: integer
+          description: 'Executions that ended with an error of the database or the driver'
+        totalMs:
+          type: number
+          description: 'Time of all executions together'
+        meanMs:
+          type: [number, 'null']
+          description: 'Mean time of one execution'
+        p95Ms:
+          type: [number, 'null']
+          description: '95th percentile, from a histogram (less than 9 % off)'
+        maxMs:
+          type: [number, 'null']
+          description: 'Longest execution'
+    QueryStatisticsPoint:
+      type: object
+      description: Executions that started in one step
+      required: [startAt, executions, failed, totalMs]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+          description: 'Start of the step'
+        executions:
+          type: integer
+          description: 'Executions'
+        failed:
+          type: integer
+          description: 'Executions that ended with an error'
+        totalMs:
+          type: number
+          description: 'Time of these executions together'
+    OriginStatistics:
+      type: object
+      description: One technology that ran queries
+      required: [origin, figures, series, endpoints]
+      properties:
+        origin:
+          type: string
+          enum: [HTTP, KAFKA, RABBIT, JMS, TEMPORAL, JOB, ASYNC, OTHER]
+          description: 'OTHER = threads without a known origin and statements outside any work, such as at start-up'
+        figures: { $ref: '#/components/schemas/QueryFigures' }
+        series:
+          type: array
+          description: 'Its queries over time; steps without executions are left out'
+          items: { $ref: '#/components/schemas/QueryStatisticsPoint' }
+        endpoints:
+          type: array
+          description: 'Its endpoints, listeners, activities or jobs, the most time first'
+          items: { $ref: '#/components/schemas/EndpointQueryFigures' }
+    EndpointQueryFigures:
+      type: object
+      description: The queries of one endpoint or background work
+      required: [figures]
+      properties:
+        name:
+          type: [string, 'null']
+          description: 'Name of the endpoint; null for statements outside any work'
+        figures: { $ref: '#/components/schemas/QueryFigures' }
+    QueryEntry:
+      type: object
+      description: The same query from the same place in the code and the same endpoint
+      required: [id, query, origin, figures, problems]
+      properties:
+        id:
+          type: integer
+          description: 'Id of the query, the same for all its places and endpoints'
+        query:
+          type: string
+          description: 'SQL without values'
+        origin:
+          type: string
+          enum: [HTTP, KAFKA, RABBIT, JMS, TEMPORAL, JOB, ASYNC, OTHER]
+          description: 'What ran it'
+        endpoint:
+          type: [string, 'null']
+          description: 'Name of the endpoint; null outside any work'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Class, method and line that ran it; null when unknown'
+        figures: { $ref: '#/components/schemas/QueryFigures' }
+        rowsRead:
+          type: [number, 'null']
+          description: 'Mean rows of one execution; null when not counted'
+        problems:
+          type: array
+          description: 'Open problems of this query at this endpoint'
+          items: { $ref: '#/components/schemas/QueryProblem' }
+    QueryProblem:
+      type: object
+      description: An open problem of a query
+      required: [id, type]
+      properties:
+        id:
+          type: integer
+          description: 'Id of the problem'
+        type: { $ref: '#/components/schemas/ProblemType' }
     RunQueries:
       type: object
       description: Queries inside the runs of one endpoint (ADR 0101)

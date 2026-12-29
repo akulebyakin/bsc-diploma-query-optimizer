@@ -63,11 +63,11 @@ public class IngestRepository {
     public long store(long projectId, EventBatch batch, Instant receivedAt) {
         long batchId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name,
-                                          collector_version, dropped_events, statement_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
+                                          collector_version, dropped_events, statement_count, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
                 projectId, Timestamp.from(receivedAt), new Timestamp(batch.sentAtEpochMillis()),
                 batch.protocolVersion(), batch.appName(), batch.collectorVersion(), batch.droppedEvents(),
-                batch.statements().size()), "the insert into ingest_batch returned no id");
+                batch.statements().size(), batch.source().name()), "the insert into ingest_batch returned no id");
         List<StatementEvent> statements = batch.statements();
         Collection<RequestRow> requests = RequestRow.of(batch);
         Map<String, Long> endpoints = endpointIds(projectId, statements, requests);
@@ -99,7 +99,37 @@ public class IngestRepository {
                     setNullableLong(ps, 13, s.rowsRepeated());
                     setNullableLong(ps, 14, s.transaction() == null ? null : s.transaction().longValue());
                 });
+        addToQueryTotals(batchId);
         return batchId;
+    }
+
+    /**
+     * Adds the stored statements of the batch to the hourly totals per query (ADR 0112), in the transaction of the
+     * batch, so the totals always equal the sum of the rows. Updated in key order, as the totals per endpoint.
+     */
+    private void addToQueryTotals(long batchId) {
+        jdbc.update("""
+                INSERT INTO query_hourly AS h (project_id, hour, fingerprint_id, endpoint_id, code_location_id, source,
+                                               duration_bucket, executions, failed, duration_ns, min_duration_ns,
+                                               max_duration_ns, rows_read, rows_counted)
+                SELECT s.project_id, date_trunc('hour', s.started_at, 'UTC') AS hour, t.fingerprint_id, s.endpoint_id,
+                       s.code_location_id, b.source, duration_bucket(s.duration_ns) AS bucket, count(*),
+                       count(*) FILTER (WHERE NOT s.success), sum(s.duration_ns), min(s.duration_ns),
+                       max(s.duration_ns), coalesce(sum(s.rows_read), 0), count(s.rows_read)
+                  FROM statement_event s
+                  JOIN statement_text t ON t.id = s.statement_text_id
+                  JOIN ingest_batch b ON b.id = s.batch_id
+                 WHERE s.batch_id = ?
+                 GROUP BY s.project_id, hour, t.fingerprint_id, s.endpoint_id, s.code_location_id, b.source, bucket
+                 ORDER BY hour, t.fingerprint_id, s.endpoint_id, s.code_location_id, b.source, bucket
+                ON CONFLICT ON CONSTRAINT query_hourly_uq DO UPDATE
+                   SET executions = h.executions + EXCLUDED.executions,
+                       failed = h.failed + EXCLUDED.failed,
+                       duration_ns = h.duration_ns + EXCLUDED.duration_ns,
+                       min_duration_ns = least(h.min_duration_ns, EXCLUDED.min_duration_ns),
+                       max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns),
+                       rows_read = h.rows_read + EXCLUDED.rows_read,
+                       rows_counted = h.rows_counted + EXCLUDED.rows_counted""", batchId);
     }
 
     /** Stores a validated mapping report (ADR 0064) as received and returns its id. */

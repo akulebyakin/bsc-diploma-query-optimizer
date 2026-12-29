@@ -1,0 +1,1062 @@
+{
+  "summary" : "What ran the queries of the demo project, and the queries with the most time",
+  "value" : {
+    "startAt" : "2026-12-23T07:00:00Z",
+    "endAt" : "2026-12-29T21:39:17.443552942Z",
+    "total" : {
+      "executions" : 1026,
+      "failed" : 1,
+      "totalMs" : 911.475,
+      "meanMs" : 0.888,
+      "p95Ms" : 7.653,
+      "maxMs" : 10.5
+    },
+    "stepSeconds" : 25200,
+    "series" : [ {
+      "startAt" : "2026-12-23T07:00:00Z",
+      "executions" : 1026,
+      "failed" : 1,
+      "totalMs" : 911.475
+    } ],
+    "origins" : [ {
+      "origin" : "HTTP",
+      "figures" : {
+        "executions" : 1025,
+        "failed" : 1,
+        "totalMs" : 904.975,
+        "meanMs" : 0.883,
+        "p95Ms" : 7.653,
+        "maxMs" : 10.5
+      },
+      "series" : [ {
+        "startAt" : "2026-12-23T07:00:00Z",
+        "executions" : 1025,
+        "failed" : 1,
+        "totalMs" : 904.975
+      } ],
+      "endpoints" : [ {
+        "name" : "GET /owners",
+        "figures" : {
+          "executions" : 640,
+          "failed" : 0,
+          "totalMs" : 820.085,
+          "meanMs" : 1.281,
+          "p95Ms" : 9.219,
+          "maxMs" : 10.5
+        }
+      }, {
+        "name" : "GET /owners/{ownerId}",
+        "figures" : {
+          "executions" : 380,
+          "failed" : 0,
+          "totalMs" : 83.34,
+          "meanMs" : 0.219,
+          "p95Ms" : 0.28,
+          "maxMs" : 0.28
+        }
+      }, {
+        "name" : "POST /owners/new",
+        "figures" : {
+          "executions" : 2,
+          "failed" : 1,
+          "totalMs" : 0.9,
+          "meanMs" : 0.45,
+          "p95Ms" : 0.9,
+          "maxMs" : 0.9
+        }
+      }, {
+        "name" : "GET /vets.html",
+        "figures" : {
+          "executions" : 3,
+          "failed" : 0,
+          "totalMs" : 0.65,
+          "meanMs" : 0.217,
+          "p95Ms" : 0.4,
+          "maxMs" : 0.4
+        }
+      } ]
+    }, {
+      "origin" : "OTHER",
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5,
+        "meanMs" : 6.5,
+        "p95Ms" : 6.5,
+        "maxMs" : 6.5
+      },
+      "series" : [ {
+        "startAt" : "2026-12-23T07:00:00Z",
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5
+      } ],
+      "endpoints" : [ {
+        "name" : null,
+        "figures" : {
+          "executions" : 1,
+          "failed" : 0,
+          "totalMs" : 6.5,
+          "meanMs" : 6.5,
+          "p95Ms" : 6.5,
+          "maxMs" : 6.5
+        }
+      } ]
+    } ],
+    "queries" : [ {
+      "id" : 6,
+      "query" : "select o1_0.id,o1_0.first_name,o1_0.last_name from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 40,
+        "failed" : 0,
+        "totalMs" : 390.0,
+        "meanMs" : 9.75,
+        "p95Ms" : 10.432,
+        "maxMs" : 10.5
+      },
+      "rowsRead" : null,
+      "problems" : [ {
+        "id" : 1,
+        "type" : "FULL_SCAN"
+      } ]
+    }, {
+      "id" : 8,
+      "query" : "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 40,
+        "failed" : 0,
+        "totalMs" : 296.0,
+        "meanMs" : 7.4,
+        "p95Ms" : 7.773,
+        "maxMs" : 7.8
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 7,
+      "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 360,
+        "failed" : 0,
+        "totalMs" : 82.8,
+        "meanMs" : 0.23,
+        "p95Ms" : 0.31,
+        "maxMs" : 0.31
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 7,
+      "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "figures" : {
+        "executions" : 360,
+        "failed" : 0,
+        "totalMs" : 79.14,
+        "meanMs" : 0.22,
+        "p95Ms" : 0.28,
+        "maxMs" : 0.28
+      },
+      "rowsRead" : null,
+      "problems" : [ {
+        "id" : 3,
+        "type" : "N_PLUS_ONE"
+      } ]
+    }, {
+      "id" : 5,
+      "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 200,
+        "failed" : 0,
+        "totalMs" : 51.285,
+        "meanMs" : 0.256,
+        "p95Ms" : 0.326,
+        "maxMs" : 0.33
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 8,
+      "query" : "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "OTHER",
+      "endpoint" : null,
+      "placeInCode" : null,
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5,
+        "meanMs" : 6.5,
+        "p95Ms" : 6.5,
+        "maxMs" : 6.5
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 5,
+      "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "figures" : {
+        "executions" : 20,
+        "failed" : 0,
+        "totalMs" : 4.2,
+        "meanMs" : 0.21,
+        "p95Ms" : 0.21,
+        "maxMs" : 0.21
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 1,
+      "query" : "insert into owners (address,city,first_name,last_name,telephone,id) values (?,?,?,?,?,default)",
+      "origin" : "HTTP",
+      "endpoint" : "POST /owners/new",
+      "placeInCode" : "OwnerController.processCreationForm",
+      "figures" : {
+        "executions" : 2,
+        "failed" : 1,
+        "totalMs" : 0.9,
+        "meanMs" : 0.45,
+        "p95Ms" : 0.9,
+        "maxMs" : 0.9
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 2,
+      "query" : "select v1_0.id,v1_0.first_name,v1_0.last_name from vets v1_0",
+      "origin" : "HTTP",
+      "endpoint" : "GET /vets.html",
+      "placeInCode" : "VetController.showVetList:51",
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 0.4,
+        "meanMs" : 0.4,
+        "p95Ms" : 0.4,
+        "maxMs" : 0.4
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 4,
+      "query" : "select s1_0.vet_id,s1_0.specialty_id from vet_specialties s1_0 where s1_0.vet_id in (?,?)",
+      "origin" : "HTTP",
+      "endpoint" : "GET /vets.html",
+      "placeInCode" : "VetController.showVetList:51",
+      "figures" : {
+        "executions" : 2,
+        "failed" : 0,
+        "totalMs" : 0.25,
+        "meanMs" : 0.125,
+        "p95Ms" : 0.13,
+        "maxMs" : 0.13
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    } ],
+    "omittedQueries" : 0,
+    "latest" : {
+      "startAt" : "2026-12-23T07:41:19.771108Z",
+      "endAt" : "2026-12-23T07:42:19.771108Z",
+      "executions" : 126,
+      "queries" : [ {
+        "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+        "origin" : "HTTP",
+        "endpoint" : "GET /owners/{ownerId}"
+      }, {
+        "query" : "select v1_0.id,v1_0.first_name,v1_0.last_name from vets v1_0",
+        "origin" : "HTTP",
+        "endpoint" : "GET /vets.html"
+      }, {
+        "query" : "select s1_0.vet_id,s1_0.specialty_id from vet_specialties s1_0 where s1_0.vet_id in (?,?)",
+        "origin" : "HTTP",
+        "endpoint" : "GET /vets.html"
+      }, {
+        "query" : "select s1_0.vet_id,s1_0.specialty_id from vet_specialties s1_0 where s1_0.vet_id in (?,?,?,?,?,?)",
+        "origin" : "HTTP",
+        "endpoint" : "GET /vets.html"
+      }, {
+        "query" : "insert into owners (address,city,first_name,last_name,telephone,id) values (?,?,?,?,?,default)",
+        "origin" : "HTTP",
+        "endpoint" : "POST /owners/new"
+      }, {
+        "query" : "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+        "origin" : "OTHER",
+        "endpoint" : null
+      } ],
+      "shown" : [ {
+        "id" : 881,
+        "startedAt" : "2026-12-23T07:41:19.772108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 882,
+        "startedAt" : "2026-12-23T07:41:19.773108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 883,
+        "startedAt" : "2026-12-23T07:41:19.774108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 884,
+        "startedAt" : "2026-12-23T07:41:19.775108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 885,
+        "startedAt" : "2026-12-23T07:41:19.776108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 886,
+        "startedAt" : "2026-12-23T07:41:19.777108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 887,
+        "startedAt" : "2026-12-23T07:41:19.778108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 888,
+        "startedAt" : "2026-12-23T07:41:19.779108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 889,
+        "startedAt" : "2026-12-23T07:41:19.780108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 890,
+        "startedAt" : "2026-12-23T07:41:19.781108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 891,
+        "startedAt" : "2026-12-23T07:41:19.782108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 892,
+        "startedAt" : "2026-12-23T07:41:19.783108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 893,
+        "startedAt" : "2026-12-23T07:41:25.772108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 894,
+        "startedAt" : "2026-12-23T07:41:25.773108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 895,
+        "startedAt" : "2026-12-23T07:41:25.774108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 896,
+        "startedAt" : "2026-12-23T07:41:25.775108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 897,
+        "startedAt" : "2026-12-23T07:41:25.776108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 898,
+        "startedAt" : "2026-12-23T07:41:25.777108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 899,
+        "startedAt" : "2026-12-23T07:41:25.778108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 900,
+        "startedAt" : "2026-12-23T07:41:25.779108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 901,
+        "startedAt" : "2026-12-23T07:41:25.780108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 902,
+        "startedAt" : "2026-12-23T07:41:25.781108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 903,
+        "startedAt" : "2026-12-23T07:41:25.782108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 904,
+        "startedAt" : "2026-12-23T07:41:25.783108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 905,
+        "startedAt" : "2026-12-23T07:41:31.772108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 906,
+        "startedAt" : "2026-12-23T07:41:31.773108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 907,
+        "startedAt" : "2026-12-23T07:41:31.774108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 908,
+        "startedAt" : "2026-12-23T07:41:31.775108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 909,
+        "startedAt" : "2026-12-23T07:41:31.776108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 910,
+        "startedAt" : "2026-12-23T07:41:31.777108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 911,
+        "startedAt" : "2026-12-23T07:41:31.778108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 912,
+        "startedAt" : "2026-12-23T07:41:31.779108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 913,
+        "startedAt" : "2026-12-23T07:41:31.780108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 914,
+        "startedAt" : "2026-12-23T07:41:31.781108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 915,
+        "startedAt" : "2026-12-23T07:41:31.782108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 916,
+        "startedAt" : "2026-12-23T07:41:31.783108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 917,
+        "startedAt" : "2026-12-23T07:41:37.772108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 918,
+        "startedAt" : "2026-12-23T07:41:37.773108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 919,
+        "startedAt" : "2026-12-23T07:41:37.774108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 920,
+        "startedAt" : "2026-12-23T07:41:37.775108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 921,
+        "startedAt" : "2026-12-23T07:41:37.776108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 922,
+        "startedAt" : "2026-12-23T07:41:37.777108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 923,
+        "startedAt" : "2026-12-23T07:41:37.778108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 924,
+        "startedAt" : "2026-12-23T07:41:37.779108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 925,
+        "startedAt" : "2026-12-23T07:41:37.780108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 926,
+        "startedAt" : "2026-12-23T07:41:37.781108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 927,
+        "startedAt" : "2026-12-23T07:41:37.782108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 928,
+        "startedAt" : "2026-12-23T07:41:37.783108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 929,
+        "startedAt" : "2026-12-23T07:41:43.772108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 930,
+        "startedAt" : "2026-12-23T07:41:43.773108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 931,
+        "startedAt" : "2026-12-23T07:41:43.774108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 932,
+        "startedAt" : "2026-12-23T07:41:43.775108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 933,
+        "startedAt" : "2026-12-23T07:41:43.776108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 934,
+        "startedAt" : "2026-12-23T07:41:43.777108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 935,
+        "startedAt" : "2026-12-23T07:41:43.778108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 936,
+        "startedAt" : "2026-12-23T07:41:43.779108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 937,
+        "startedAt" : "2026-12-23T07:41:43.780108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 938,
+        "startedAt" : "2026-12-23T07:41:43.781108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 939,
+        "startedAt" : "2026-12-23T07:41:43.782108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 940,
+        "startedAt" : "2026-12-23T07:41:43.783108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 941,
+        "startedAt" : "2026-12-23T07:41:49.772108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 942,
+        "startedAt" : "2026-12-23T07:41:49.773108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 943,
+        "startedAt" : "2026-12-23T07:41:49.774108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 944,
+        "startedAt" : "2026-12-23T07:41:49.775108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 945,
+        "startedAt" : "2026-12-23T07:41:49.776108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 946,
+        "startedAt" : "2026-12-23T07:41:49.777108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 947,
+        "startedAt" : "2026-12-23T07:41:49.778108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 948,
+        "startedAt" : "2026-12-23T07:41:49.779108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 949,
+        "startedAt" : "2026-12-23T07:41:49.780108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 950,
+        "startedAt" : "2026-12-23T07:41:49.781108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 951,
+        "startedAt" : "2026-12-23T07:41:49.782108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 952,
+        "startedAt" : "2026-12-23T07:41:49.783108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 953,
+        "startedAt" : "2026-12-23T07:41:55.772108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 954,
+        "startedAt" : "2026-12-23T07:41:55.773108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 955,
+        "startedAt" : "2026-12-23T07:41:55.774108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 956,
+        "startedAt" : "2026-12-23T07:41:55.775108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 957,
+        "startedAt" : "2026-12-23T07:41:55.776108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 958,
+        "startedAt" : "2026-12-23T07:41:55.777108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 959,
+        "startedAt" : "2026-12-23T07:41:55.778108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 960,
+        "startedAt" : "2026-12-23T07:41:55.779108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 961,
+        "startedAt" : "2026-12-23T07:41:55.780108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 962,
+        "startedAt" : "2026-12-23T07:41:55.781108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 963,
+        "startedAt" : "2026-12-23T07:41:55.782108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 964,
+        "startedAt" : "2026-12-23T07:41:55.783108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 965,
+        "startedAt" : "2026-12-23T07:42:01.772108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 966,
+        "startedAt" : "2026-12-23T07:42:01.773108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 967,
+        "startedAt" : "2026-12-23T07:42:01.774108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 968,
+        "startedAt" : "2026-12-23T07:42:01.775108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 969,
+        "startedAt" : "2026-12-23T07:42:01.776108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 970,
+        "startedAt" : "2026-12-23T07:42:01.777108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 971,
+        "startedAt" : "2026-12-23T07:42:01.778108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 972,
+        "startedAt" : "2026-12-23T07:42:01.779108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 973,
+        "startedAt" : "2026-12-23T07:42:01.780108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 974,
+        "startedAt" : "2026-12-23T07:42:01.781108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 975,
+        "startedAt" : "2026-12-23T07:42:01.782108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 976,
+        "startedAt" : "2026-12-23T07:42:01.783108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 977,
+        "startedAt" : "2026-12-23T07:42:07.772108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 978,
+        "startedAt" : "2026-12-23T07:42:07.773108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 979,
+        "startedAt" : "2026-12-23T07:42:07.774108Z",
+        "durationMs" : 0.28,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 980,
+        "startedAt" : "2026-12-23T07:42:07.775108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 981,
+        "startedAt" : "2026-12-23T07:42:07.776108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 982,
+        "startedAt" : "2026-12-23T07:42:07.777108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 983,
+        "startedAt" : "2026-12-23T07:42:07.778108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 984,
+        "startedAt" : "2026-12-23T07:42:07.779108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 985,
+        "startedAt" : "2026-12-23T07:42:07.780108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 986,
+        "startedAt" : "2026-12-23T07:42:07.781108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 987,
+        "startedAt" : "2026-12-23T07:42:07.782108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 988,
+        "startedAt" : "2026-12-23T07:42:07.783108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 989,
+        "startedAt" : "2026-12-23T07:42:13.772108Z",
+        "durationMs" : 0.16,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 990,
+        "startedAt" : "2026-12-23T07:42:13.773108Z",
+        "durationMs" : 0.17,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 991,
+        "startedAt" : "2026-12-23T07:42:13.774108Z",
+        "durationMs" : 0.18,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 992,
+        "startedAt" : "2026-12-23T07:42:13.775108Z",
+        "durationMs" : 0.19,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 993,
+        "startedAt" : "2026-12-23T07:42:13.776108Z",
+        "durationMs" : 0.2,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 994,
+        "startedAt" : "2026-12-23T07:42:13.777108Z",
+        "durationMs" : 0.21,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 995,
+        "startedAt" : "2026-12-23T07:42:13.778108Z",
+        "durationMs" : 0.22,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 996,
+        "startedAt" : "2026-12-23T07:42:13.779108Z",
+        "durationMs" : 0.23,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 997,
+        "startedAt" : "2026-12-23T07:42:13.780108Z",
+        "durationMs" : 0.24,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 998,
+        "startedAt" : "2026-12-23T07:42:13.781108Z",
+        "durationMs" : 0.25,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 999,
+        "startedAt" : "2026-12-23T07:42:13.782108Z",
+        "durationMs" : 0.26,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 1000,
+        "startedAt" : "2026-12-23T07:42:13.783108Z",
+        "durationMs" : 0.27,
+        "failed" : false,
+        "queryIndex" : 0
+      }, {
+        "id" : 1022,
+        "startedAt" : "2026-12-23T07:42:14.771108Z",
+        "durationMs" : 0.4,
+        "failed" : false,
+        "queryIndex" : 1
+      }, {
+        "id" : 1023,
+        "startedAt" : "2026-12-23T07:42:15.771108Z",
+        "durationMs" : 0.12,
+        "failed" : false,
+        "queryIndex" : 2
+      }, {
+        "id" : 1024,
+        "startedAt" : "2026-12-23T07:42:16.771108Z",
+        "durationMs" : 0.13,
+        "failed" : false,
+        "queryIndex" : 3
+      }, {
+        "id" : 1026,
+        "startedAt" : "2026-12-23T07:42:17.771108Z",
+        "durationMs" : 0.9,
+        "failed" : false,
+        "queryIndex" : 4
+      }, {
+        "id" : 1025,
+        "startedAt" : "2026-12-23T07:42:18.771108Z",
+        "durationMs" : 0.0,
+        "failed" : true,
+        "queryIndex" : 4
+      }, {
+        "id" : 1021,
+        "startedAt" : "2026-12-23T07:42:19.771108Z",
+        "durationMs" : 6.5,
+        "failed" : false,
+        "queryIndex" : 5
+      } ]
+    }
+  }
+}

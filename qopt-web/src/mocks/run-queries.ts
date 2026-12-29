@@ -58,6 +58,19 @@ const QUERIES: Record<string, MockQuery[]> = {
     ['insert into payments (order_id, amount, paid_at) values (?, ?, ?)', 'PaymentService.store:66', 1, 0.22],
     ['update orders set status = ? where id = ?', 'PaymentService.store:71', 1, 0.62],
   ],
+  'ACTIVITY ReminderWorkflow/LoadVisits': [
+    [
+      'select v.id, v.pet_id, v.visit_date from visits v where v.visit_date between ? and ?',
+      'LoadVisitsActivity.load:28',
+      1,
+      0.9,
+      42,
+    ],
+    ['select t.id, t.name from types t order by t.name', 'LoadVisitsActivity.load:31', 1, 0.1, 6],
+  ],
+  'ASYNC AuditLog.write': [
+    ['insert into audit_log (actor, action, at) values (?, ?, ?)', 'AuditLog.write:19', 1, 1],
+  ],
   'JOB VisitReminderJob.send': [
     ['select v.id, v.pet_id from visits v where v.visit_date = ?', 'VisitReminderJob.send:37', 1, 0.1, 60],
     [PETS, 'VisitReminderJob.send:40', 60, 0.45, 1],
@@ -98,6 +111,11 @@ function runOf(
   };
 }
 
+/** The queries of an endpoint; `queriesPerRequest` of its times gives the main query of the others. */
+export const mockQueriesOf = (endpoint: string, queriesPerRequest: number): MockQuery[] =>
+  QUERIES[endpoint] ??
+  (queriesPerRequest === 0 ? [] : [[OWNER, 'OwnerController.findOwner:68', queriesPerRequest, 1, 1]]);
+
 /** Response of getRunQueries (ADR 0101) for a mock project. */
 export function runQueriesOf(
   project: MockProject,
@@ -107,11 +125,7 @@ export function runQueriesOf(
 ): RunQueries {
   const [times] = analyticsOf(project, period, source, 'ALL', endpoint).endpoints;
   if (!times) return { runs: 0, average: [], omittedQueries: 0, recorded: [], latest: [] };
-  const queries =
-    QUERIES[endpoint] ??
-    (times.queriesPerRequest === 0
-      ? []
-      : [[OWNER, 'OwnerController.findOwner:68', times.queriesPerRequest, 1, 1] satisfies MockQuery]);
+  const queries = mockQueriesOf(endpoint, times.queriesPerRequest);
   const always = queries.filter((q) => q[5] === undefined);
   const mean = { response: times.meanResponseMs ?? null, database: times.meanDatabaseMs };
   const factor = mean.response && times.maxResponseMs ? times.maxResponseMs / mean.response : 1;

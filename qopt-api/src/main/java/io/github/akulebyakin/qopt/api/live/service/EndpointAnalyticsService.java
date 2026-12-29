@@ -186,14 +186,19 @@ public class EndpointAnalyticsService {
     record Window(Instant from, boolean hourly, long stepSeconds, int steps) {
 
         static Window of(AnalyticsPeriod period, Instant first, Instant now) {
+            return of(period, first, now, SINGLE_REQUESTS);
+        }
+
+        /** @param single the longest period that is read row by row instead of from the hourly totals */
+        static Window of(AnalyticsPeriod period, Instant first, Instant now, Duration single) {
             if (period != AnalyticsPeriod.ALL) {
-                boolean hourly = period.length().compareTo(SINGLE_REQUESTS) > 0;
+                boolean hourly = period.length().compareTo(single) > 0;
                 Instant from = now.minus(period.length());
                 return of(hourly ? from.truncatedTo(ChronoUnit.HOURS) : from, now, hourly, period.step().toSeconds());
             }
             Instant from = first == null || first.isAfter(now) ? now.minus(SINGLE_REQUESTS) : first;
             long seconds = Duration.between(from, now).toSeconds() + 1;
-            if (seconds <= SINGLE_REQUESTS.toSeconds()) {
+            if (seconds <= single.toSeconds()) {
                 return of(from, now, false, Math.max(1, Math.ceilDiv(seconds, STEPS)));
             }
             Instant hour = from.truncatedTo(ChronoUnit.HOURS);

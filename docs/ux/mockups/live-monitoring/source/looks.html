@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live page, three looks</title>
+<meta name="claude:search" content="Three clickable design variants of a query monitoring page for Query Optimizer: a stream of dots, a two-level ring and time lanes per source (HTTP, Kafka, Temporal, jobs, async). Switch between them at the top. Sample data, light and dark theme, desktop and phone.">
+<style>
+@@CSS@@
+.pick{position:sticky;top:0;z-index:8;display:flex;justify-content:center;align-items:center;gap:6px;padding:8px 12px;background:#14171c;color:#fff}
+.pick span{margin-right:8px;color:#a6aebb}
+.pick button{min-height:40px;padding:0 16px;border:1px solid #3a414e;border-radius:8px;background:none;color:#eceef2;font-weight:500}
+.pick [aria-pressed=true]{background:#fff;color:#14171c;border-color:#fff}
+.app{min-height:calc(100vh - 57px)}
+main{display:flex;flex-direction:column;gap:20px;padding:22px 28px 40px;max-width:1500px;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+h1{font-size:24px;line-height:32px;font-weight:600}h2{font-size:15px;line-height:22px;font-weight:600}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--color-border-default);border-radius:8px;background:var(--color-bg-surface)}
+.seg button{border:0;background:none;border-radius:6px;padding:0 12px;min-height:30px;color:var(--color-text-secondary);white-space:nowrap}
+.seg [aria-pressed=true]{background:var(--color-indicator);color:var(--color-bg-surface);font-weight:500}
+.card{border:1px solid var(--color-border-default);border-radius:12px;background:var(--color-bg-surface)}
+.big{font-size:32px;line-height:38px;font-weight:600;letter-spacing:-.02em}
+.stats{display:flex;flex-wrap:wrap;gap:10px 36px}.stats div{display:grid}.stats dt{color:var(--color-text-secondary)}.stats dd{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+.q code,.q .cap{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows button{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:52px;padding:6px 0;border:0;border-top:1px solid var(--color-border-default);background:none;text-align:left}
+.rows li:first-child button{border-top:0}
+.rows button:hover code{text-decoration:underline}
+.rows .num{display:grid;font-weight:600;font-size:14px}.rows .num .cap{font-weight:400}
+.prob{color:var(--color-danger-text);font-weight:500}
+
+/* 1 stream */
+.sky{position:relative;border-radius:16px;background:radial-gradient(60% 90% at 75% 0,#16304a,transparent),radial-gradient(50% 80% at 10% 100%,#14291f,transparent),#0b0d10;color:#eceef2;overflow:hidden;--HTTP:#5b93ff;--KAFKA:#ff8d4d;--TEMPORAL:#2cc7b2;--JOB:#c488ff;--ASYNC:#d9b83a}
+.sky .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 32px;padding:20px 24px 0}
+.sky dt,.sky .cap{color:#a6aebb}
+.sky .stats dd{font-size:28px;line-height:34px}
+.sky canvas{display:block;width:100%;height:400px;cursor:pointer;touch-action:pan-y}
+.keys{display:flex;flex-wrap:wrap;gap:6px;align-content:start}
+.keys button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid #2f3743;border-radius:99px;background:#15181e99;color:#eceef2}
+.keys [aria-pressed=false]{opacity:.45}
+.list{padding:8px 20px 10px}.listh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 0}
+
+/* 2 ring */
+.orbit{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}
+.ring{position:relative;width:100%;max-width:460px;margin:auto}
+.ring svg{display:block;width:100%}
+.ring path{cursor:pointer;transition:opacity .15s}
+.names{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px;margin-top:16px}.names button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:99px;background:none}.names button:hover,.names [aria-pressed=true]{background:var(--color-nav-active-bg)}
+.hub{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.hub b{font-size:clamp(34px,4.4vw,56px);line-height:1.1;letter-spacing:-.03em;font-weight:600}
+.part{display:grid;gap:20px}
+.part h2{display:flex;align-items:center;gap:10px;font-size:20px;line-height:28px;overflow-wrap:anywhere}
+.part h2 .dot{width:12px;height:12px}
+.part svg.sp{display:block;width:100%;height:84px}
+.back{justify-self:start;min-height:32px;padding:0;border:0;background:none;color:var(--color-action-primary);font-weight:500}
+
+/* 3 lanes */
+.lanes{overflow:hidden}
+.lane{border-top:1px solid var(--color-border-default)}.lane:first-child{border-top:0}
+.lh{display:grid;grid-template-columns:190px minmax(0,1fr) 250px 20px;gap:24px;align-items:center;width:100%;padding:14px 20px;border:0;background:none;text-align:left}
+.lh:hover{background:var(--color-bg-subtle)}
+.lh .n{display:grid;grid-template-columns:12px 1fr;column-gap:10px;align-items:center}.lh .n .dot{width:12px;height:12px}.lh .n b{font-size:16px;line-height:22px;font-weight:600}.lh .n .cap{grid-column:2}
+.strip{position:relative;display:grid;grid-template-columns:repeat(48,1fr);gap:2px;height:52px;align-items:end}
+.strip i{display:block;background:var(--c);border-radius:2px;min-height:2px;opacity:.9}.strip i.f{background:var(--color-danger-strong);opacity:1}
+.r3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:right}.r3 b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
+.lh svg.i{transition:transform .15s;color:var(--color-text-muted)}.lh[aria-expanded=true] svg.i{transform:rotate(180deg)}
+.more{display:grid;gap:14px;padding:4px 20px 18px 42px;background:var(--color-bg-subtle)}
+.work{display:grid;grid-template-columns:168px minmax(0,1fr) 250px 20px;gap:24px;align-items:center;padding-top:12px}
+.work .strip{height:24px}.work code{overflow-wrap:anywhere}
+.axis{display:grid;grid-template-columns:190px minmax(0,1fr) 250px 20px;gap:24px;padding:10px 20px;border-bottom:1px solid var(--color-border-default)}
+.axis div{display:flex;justify-content:space-between;font:400 11px/16px "Geist Mono",monospace;color:var(--color-text-muted)}
+.total{display:grid;gap:12px}.total .bar{display:flex;gap:3px;height:14px}.total .bar i{border-radius:4px;background:var(--c)}
+
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* details, the same in all three */
+.sheet{position:fixed;z-index:20;inset:0 0 0 auto;width:min(420px,100vw);padding:20px;display:grid;gap:18px;align-content:start;background:var(--color-bg-surface);border-left:1px solid var(--color-border-default);box-shadow:-12px 0 40px rgb(0 0 0/.18);overflow:auto}
+.sheet header{display:flex;justify-content:space-between;align-items:center}
+.x{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:8px;background:none}
+pre{margin:0;padding:12px 14px;border-radius:8px;background:var(--color-bg-code);font:400 12px/19px "Geist Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.primary{min-height:44px;border:0;border-radius:8px;background:var(--color-action-primary);color:var(--color-text-on-action);font-weight:500}
+.toast{position:fixed;z-index:30;left:50%;bottom:76px;transform:translateX(-50%);padding:10px 14px;border-radius:8px;background:var(--color-indicator);color:var(--color-bg-surface);white-space:nowrap}
+.tabbar{display:none}
+@media(max-width:1100px){.orbit{grid-template-columns:minmax(0,1fr);gap:24px}.ring{max-width:380px}}
+@media(max-width:900px){
+.app{grid-template-columns:minmax(0,1fr);align-content:start;padding-bottom:56px}.side{flex-direction:row;align-items:center;gap:12px;padding:8px 16px;border-right:0;border-bottom:1px solid var(--color-border-default)}
+.brand span,.side .nav{display:none}.proj{flex:1;display:flex;align-items:stretch}.proj div:first-child{flex:1}.proj .st{padding:0 12px}
+.tabbar{position:fixed;inset:auto 0 0;display:flex;justify-content:space-around;align-items:center;height:56px;background:var(--color-bg-sidebar);border-top:1px solid var(--color-border-default);z-index:5;color:var(--color-text-secondary)}
+.tabbar .on{color:var(--color-text-primary);display:grid;justify-items:center;font-size:12px}
+main{padding:16px;gap:16px}
+.axis{grid-template-columns:minmax(0,1fr);padding:10px 16px}.axis>span{display:none}
+.lh{grid-template-columns:minmax(0,1fr) auto 16px;gap:10px 12px;padding:14px 16px}.lh .strip{grid-column:1/-1;grid-row:2}.r3{grid-template-columns:1fr}.r3 .w{display:none}.lh svg.i{grid-column:3;grid-row:1}
+.more{padding:4px 16px 16px}.work{grid-template-columns:minmax(0,1fr);gap:8px}.work{grid-template-columns:minmax(0,1fr) auto}.work .strip{grid-column:1/-1;grid-row:2}.work>span:empty{display:none}
+}
+@media(max-width:600px){
+.pick span{display:none}.pick{gap:6px}.pick button{flex:1;padding:0 6px}
+.seg button{min-height:40px}
+.sky{margin:0 -16px;border-radius:0}.sky .top{padding:16px 16px 0}.sky canvas{height:330px}.sky .stats{gap:8px 24px}.sky .stats dd{font-size:22px;line-height:28px}
+.keys button{min-height:40px;padding:0 11px}
+.list{padding:4px 14px 8px}
+.sheet{inset:auto 0 0;width:100%;max-height:86vh;border-left:0;border-radius:16px 16px 0 0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">@@SPRITE@@</svg>
+<div class="pick" id="pick" role="group" aria-label="Вариант" lang="ru"><span>Данные вымышленные</span><button type="button" data-view="stream">1. Поток</button><button type="button" data-view="ring">2. Круг</button><button type="button" data-view="lanes">3. Дорожки</button></div>
+<div class="app">
+<aside class="side">
+<div class="brand"><svg class="logo" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="var(--color-indicator)"/><path d="M8 10.5h10M8 15.5h5.5" stroke="var(--color-bg-surface)" stroke-width="3" stroke-linecap="round"/></svg><span>Query Optimizer</span></div>
+<div class="proj"><div><small class="cap">Project</small><b>Spring PetClinic</b></div><div class="st cap"><i class="dot" style="--c:var(--color-success-strong)"></i>Live</div></div>
+<ul class="nav" id="nav"></ul>
+</aside>
+<main id="main"><div class="head"><h1>Live</h1><div class="seg" id="period" role="group" aria-label="Period"></div></div><div id="view" style="display:contents"></div></main></div>
+<nav class="tabbar" id="tabbar" aria-label="Pages"></nav>
+<div id="over"></div><div class="toast" id="toast" role="status" hidden></div>
+<script>
+{
+const $=id=>document.getElementById(id),ic=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+const S={HTTP:'HTTP',KAFKA:'Kafka',TEMPORAL:'Temporal',JOB:'Jobs',ASYNC:'Async'},SK=Object.keys(S);
+@@DATA@@
+const st={view:'stream',period:'24h',off:new Set,sort:'total',part:null,open:new Set};
+@@UTIL@@
+const k=()=>P[st.period][0],cnt=q=>Math.max(1,Math.round(q.n*k())),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),T=q=>cnt(q)*q.avg;
+const stat=a=>{const n=sum(a,cnt),t=sum(a,T);return{n,t,avg:n?t/n:0,fail:Math.round(sum(a,q=>q.fail*k()))}};
+const N=48,rnd=s=>{const x=Math.sin(s*127.1)*43758.5453;return x-Math.floor(x)};
+const shape=(src,i,z=0)=>{const d=.55+.45*Math.sin((i-10)/N*6.28),r=rnd(i*7+z*13+SK.indexOf(src)*91+P[st.period][1]);
+return src==='HTTP'?d*(.7+.5*r):src==='KAFKA'?.45+.3*r+(i%16===5?.5:0):src==='TEMPORAL'?.3+.3*r+(i>24&&i<31?.7:0):src==='JOB'?(i%6===2?1:.06):d*(.6+.6*r)};
+const label=i=>{const m=P[st.period][1]*(1-i/(N-1));if(m<.5)return'now';const d=new Date(Date.now()-m*6e4);return P[st.period][1]>1440?d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}):d.toTimeString().slice(0,5)};
+const strip=(src,z,fails)=>{const v=[...Array(N)].map((_,i)=>shape(src,i,z)),m=Math.max(...v),f=new Set([...Array(Math.min(fails,8))].map((_,j)=>Math.floor(rnd(j*5+z+fails)*N)));
+return`<span class="strip" style="--c:var(--${src})" aria-hidden="true">${v.map((x,i)=>`<i class="${f.has(i)?'f':''}" style="height:${x/m*100}%"></i>`).join('')}</span>`};
+const dl=a=>`<dl class="stats">${a.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const base=s=>[['Queries',short(s.n)],['Average',ms(s.avg)],['In the database',tot(s.t)],['Failed',int(s.fail)]];
+const own={KAFKA:[['Lag','128 messages']],TEMPORAL:[['Queue wait','202 ms'],['Retries','1.0%']],HTTP:[['Error responses','0.3%']],JOB:[['Failed runs','0']],ASYNC:[]};
+const row=(q,right,sub)=>`<li><button type="button" data-q="${q.id}"><i class="dot" style="--c:var(--${q.src})"></i><span class="q"><code>${esc(q.one)}</code><span class="cap">${esc(q.work)}${q.prob?` · <span class="prob">${q.prob}</span>`:''}</span></span><span class="num">${right}<span class="cap">${sub}</span></span></button></li>`;
+
+/* 1: every query is a dot, time to the right, slowness upwards */
+let dots=[],raf;const pickQ=()=>{let r=Math.random()*sum(Q,q=>Math.sqrt(q.n));return Q.find(q=>(r-=Math.sqrt(q.n))<0)||Q[0]};
+const mk=t=>{const q=pickQ(),z=(Math.random()+Math.random()+Math.random()-1.5)*1.5,late=Math.random()<.012;return{q,t,ms:Math.max(.3,q.avg*Math.exp(z*.75)*(late?12:1)),bad:q.fail&&Math.random()<.02}};
+const SPAN=60000;
+function stream(){const s=stat(Q);
+$('view').innerHTML=`<section class="sky" aria-label="Queries of the last minute"><div class="top"><div id="skys">${dl(base(s))}</div><div class="keys" role="group" aria-label="Sources">${SK.map(x=>`<button type="button" data-key="${x}" aria-pressed="${!st.off.has(x)}"><i class="dot" style="--c:var(--${x})"></i>${S[x]}</button>`).join('')}</div></div><canvas id="cv" role="img" aria-label="Each dot is a query: later to the right, slower to the top"></canvas></section>
+<section class="card list"><div class="listh"><h2>Queries</h2><div class="seg" role="group" aria-label="Order">${[['total','Most time'],['avg','Slowest'],['n','Most frequent']].map(([v,l])=>`<button type="button" data-sort="${v}" aria-pressed="${st.sort===v}">${l}</button>`).join('')}</div></div><ul class="rows" id="qs"></ul></section>`;
+if(!dots.length)for(let i=0;i<620;i++)dots.push(mk(Date.now()-Math.random()*SPAN));
+qs();cancelAnimationFrame(raf);paint()}
+function qs(){const f={total:T,avg:q=>q.avg,n:cnt}[st.sort];$('qs').innerHTML=Q.filter(q=>!st.off.has(q.src)).sort((a,b)=>f(b)-f(a)).slice(0,6).map(q=>st.sort==='total'?row(q,tot(T(q)),`${int(cnt(q))} runs`):st.sort==='avg'?row(q,ms(q.avg),`p95 ${ms(q.p95)}`):row(q,int(cnt(q)),`${ms(q.avg)} each`)).join('')}
+const Y=v=>1-Math.log10(Math.max(1,Math.min(3000,v)))/Math.log10(3000);
+let last=0,hot=null;
+function paint(){const cv=$('cv');if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(2,devicePixelRatio||1);if(cv.width!==w*r){cv.width=w*r;cv.height=h*r}
+const c=cv.getContext('2d'),cs=getComputedStyle(cv),col=Object.fromEntries(SK.map(s=>[s,cs.getPropertyValue('--'+s).trim()]));c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
+const L=54,R=18,B=30,TT=26,now=Date.now(),X=t=>L+(w-L-R)*(1-(now-t)/SPAN),yy=v=>TT+(h-B-TT)*Y(v);
+c.font='11px "Geist Mono",monospace';c.textBaseline='middle';[1,10,100,1000].forEach(v=>{c.strokeStyle='rgba(255,255,255,.08)';c.beginPath();c.moveTo(L,yy(v));c.lineTo(w-R,yy(v));c.stroke();c.fillStyle='#8d95a3';c.textAlign='right';c.fillText(v<1000?v+' ms':'1 s',L-8,yy(v))});
+c.textAlign='left';c.fillText('1 min ago',L,h-12);c.textAlign='right';c.fillText('now',w-R,h-12);
+for(const d of dots){if(st.off.has(d.q.src))continue;const x=X(d.t),y=yy(d.ms),age=(now-d.t);if(x<L)continue;const slow=d.ms>d.q.p95*2.2&&d.ms>40;
+c.globalAlpha=Math.min(1,(x-L)/60)*(slow||d.bad?1:.72);c.fillStyle=d.bad?'#ff6f64':col[d.q.src];const s=(slow?5.5:2.6)+(age<700?(1-age/700)*5:0);
+if(slow){c.globalAlpha*=.25;c.beginPath();c.arc(x,y,s*2.2,0,7);c.fill();c.globalAlpha=Math.min(1,(x-L)/60)}
+c.beginPath();c.arc(x,y,s,0,7);c.fill();d.x=x;d.y=y}
+c.globalAlpha=1;if(hot&&dots.includes(hot)){const t=`${ms(hot.ms)}  ${hot.q.work}`;c.font='500 12px Geist,sans-serif';const tw=c.measureText(t).width+20,bx=Math.min(w-tw-8,Math.max(8,hot.x-tw/2)),by=hot.y<60?hot.y+14:hot.y-40;c.fillStyle='#fff';c.beginPath();c.roundRect(bx,by,tw,28,7);c.fill();c.fillStyle='#14171c';c.textAlign='left';c.fillText(t,bx+10,by+14);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(hot.x,hot.y,8,0,7);c.stroke();c.lineWidth=1}
+if(now-last>90&&!document.hidden){last=now;dots.push(mk(now));dots=dots.filter(d=>now-d.t<SPAN)}
+raf=matchMedia('(prefers-reduced-motion:reduce)').matches?setTimeout(paint,2000):requestAnimationFrame(paint)}
+const near=e=>{const b=$('cv').getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let m=28,o=null;for(const d of dots){if(st.off.has(d.q.src)||d.x==null)continue;const l=Math.hypot(d.x-x,d.y-y)-(d.ms>100?6:0);if(l<m){m=l;o=d}}return o};
+
+/* 2: inner ring sources, outer ring what runs there */
+function ring(){const Tt=sum(Q,T),pt=(r,a)=>`${50+r*Math.cos(a)} ${50+r*Math.sin(a)}`;
+const arc=(a,b,r0,r1,key,fill,l)=>{b=Math.min(b,a+6.28);const g=b-a>Math.PI?1:0;return`<path data-part="${esc(key)}" d="M${pt(r1,a)}A${r1} ${r1} 0 ${g} 1 ${pt(r1,b)}L${pt(r0,b)}A${r0} ${r0} 0 ${g} 0 ${pt(r0,a)}Z" fill="${fill}" stroke="var(--color-bg-page)" stroke-width=".7" opacity="${!st.part||st.part===key||st.part.startsWith(key+'|')||key.startsWith(st.part+'|')?1:.22}"><title>${esc(l)}</title></path>`};
+let a=-Math.PI/2,g='',tx='';for(const s of SK){const ws=W.filter(w=>w.src===s).map(w=>({w,t:sum(Q.filter(q=>q.work===w.name),T)})).sort((x,y)=>y.t-x.t),t=sum(ws,x=>x.t),b=a+t/Tt*2*Math.PI;
+g+=arc(a,b,35,43,s,`var(--${s})`,`${S[s]} ${pct(t/Tt)}`);tx+=`<button type="button" data-part="${s}" aria-pressed="${(st.part||'').split('|')[0]===s}"><i class="dot" style="--c:var(--${s})"></i>${S[s]} <span class="muted">${pct(t/Tt)}</span></button>`;
+let c=a;ws.forEach((x,i)=>{const e=c+x.t/Tt*2*Math.PI;g+=arc(c,e,44.5,48.5,s+'|'+x.w.name,`color-mix(in srgb,var(--${s}) ${[72,50,34,24][i]}%,var(--color-bg-surface))`,`${x.w.name} ${pct(x.t/Tt)}`);c=e});a=b}
+const [ps,pw]=(st.part||'').split('|'),list=Q.filter(q=>(!ps||q.src===ps)&&(!pw||q.work===pw)),s=stat(list),c=ps?`var(--${ps})`:'var(--color-action-primary)';
+const v=[...Array(N)].map((_,i)=>sum(ps?[ps]:SK,x=>shape(x,i,pw?W.findIndex(w=>w.name===pw):0)*(ps?1:sum(Q.filter(q=>q.src===x),cnt)))),m=Math.max(...v),line=v.map((y,i)=>(i?'L':'M')+(i*400/(N-1)).toFixed(1)+' '+(80-74*y/m).toFixed(1)).join('');
+$('view').innerHTML=`<div class="orbit"><div><div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="Database time by source: ${SK.map(x=>S[x]+' '+pct(sum(Q.filter(q=>q.src===x),T)/Tt)).join(', ')}">${g}</svg><div class="hub"><b>${st.part?pct(s.t/Tt):tot(Tt)}</b><span class="muted">${st.part?'of database time':'in the database'}</span></div></div><div class="names">${tx}</div></div>
+<section class="part" aria-live="polite">${st.part?`<button type="button" class="back" data-part="${pw?ps:''}">← ${pw?S[ps]:'All queries'}</button>`:''}<h2>${ps?`<i class="dot" style="--c:${c}"></i>`:''}${pw?`<code style="font-size:17px">${esc(pw)}</code>`:ps?S[ps]:'All queries'}</h2>${dl([...base(s).filter(x=>x[0]!=='In the database'||st.part),...(ps&&!pw?own[ps]:[])])}
+<div><svg class="sp" viewBox="0 0 400 82" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L400 82L0 82Z" fill="${c}" opacity=".14"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="cap" style="display:flex;justify-content:space-between"><span>${label(0)}</span><span>now</span></div></div>
+<ul class="rows">${list.sort((x,y)=>T(y)-T(x)).slice(0,3).map(q=>row(q,tot(T(q)),`${int(cnt(q))} runs`)).join('')}</ul></section></div>`}
+
+/* 3: one lane per source on a common time axis */
+function lanes(){const s=stat(Q);const r3=x=>`<span class="r3"><b><span class="visually-hidden">Average </span>${ms(x.avg)}</b><b class="w"><span class="visually-hidden">SQL time </span>${tot(x.t)}</b><b class="w ${x.fail?'prob':'muted'}"><span class="visually-hidden">Failed </span>${x.fail}</b></span>`;
+$('view').innerHTML=`<div class="total">${dl(base(s))}</div>
+<section class="card lanes"><div class="axis"><span></span><div>${[0,16,32,47].map(i=>`<span style="display:inline">${label(i)}</span>`).join('')}</div><span class="r3 cap"><span>Average</span><span>SQL time</span><span>Failed</span></span></div>${SK.map(x=>{const list=Q.filter(q=>q.src===x),a=stat(list),o=st.open.has(x);
+return`<div class="lane"><button type="button" class="lh" data-lane="${x}" aria-expanded="${o}"><span class="n"><i class="dot" style="--c:var(--${x})"></i><b>${S[x]}</b><span class="cap">${short(a.n)} queries</span></span>${strip(x,0,a.fail)}${r3(a)}${ic('chevron-down')}</button>${o?`<div class="more">${W.map((w,i)=>[w,i]).filter(([w])=>w.src===x).map(([w,i])=>{const b=stat(Q.filter(q=>q.work===w.name));return`<div class="work"><code>${esc(w.name)}</code>${strip(x,i+1,b.fail)}${r3(b)}<span></span></div>`}).join('')}${own[x].length?dl(own[x]):''}<ul class="rows">${list.sort((p,q)=>T(q)-T(p)).slice(0,3).map(q=>row(q,tot(T(q)),`${int(cnt(q))} runs`)).join('')}</ul></div>`:''}</div>`}).join('')}</section>`}
+
+function sheet(q){$('over').innerHTML=q?`<aside class="sheet" aria-label="Query details"><header><span style="display:flex;gap:8px;align-items:center"><i class="dot" style="--c:var(--${q.src})"></i><b>${esc(q.work)}</b></span><button type="button" class="x" id="close" aria-label="Close">${ic('x')}</button></header><pre>${esc(q.sql)}</pre>${dl([['Runs',int(cnt(q))],['Average',ms(q.avg)],['p95',ms(q.p95)],['Rows',int(q.rows)]])}<code class="muted">${esc(q.at)}</code>${q.prob?`<button type="button" class="primary" data-prob>Open problem: ${q.prob}</button>`:''}</aside>`:'';if(q)$('close').focus()}
+function draw(){cancelAnimationFrame(raf);clearTimeout(raf);document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===st.view));
+$('period').innerHTML=[['5m','5 min'],['1h','1 h'],['24h','24 h'],['7d','7 d']].map(([v,l])=>`<button type="button" data-p="${v}" aria-pressed="${st.period===v}">${l}</button>`).join('');({stream,ring,lanes})[st.view]()}
+let tt;addEventListener('click',e=>{const f=s=>e.target.closest(s);let t;
+if(t=f('[data-view]')){st.view=t.dataset.view;history.replaceState(null,'','#'+st.view);sheet();draw();return scrollTo(0,0)}
+if(t=f('[data-p]')){st.period=t.dataset.p;return draw()}
+if(f('[data-prob]')){$('toast').textContent='На сайте откроется проблема';$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,2400);return}
+if(t=f('[data-key]')){const s=t.dataset.key;st.off.has(s)?st.off.delete(s):st.off.add(s);if(st.off.size===SK.length)st.off.clear();document.querySelectorAll('[data-key]').forEach(b=>b.setAttribute('aria-pressed',!st.off.has(b.dataset.key)));$('skys').innerHTML=dl(base(stat(Q.filter(q=>!st.off.has(q.src)))));return qs()}
+if(t=f('[data-sort]')){st.sort=t.dataset.sort;document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',b===t));return qs()}
+if(t=f('[data-part]')){const p=t.dataset.part;st.part=p===st.part?null:p||null;return ring()}
+if(t=f('[data-lane]')){const s=t.dataset.lane;st.open.has(s)?st.open.delete(s):st.open.add(s);lanes();return document.querySelector(`[data-lane=${s}]`).focus({preventScroll:true})}
+if(t=f('[data-q]'))return sheet(Q[+t.dataset.q]);
+if(e.target.id==='cv'){const d=near(e);if(d){hot=d;sheet(d.q)}return}
+if(f('#close')||!f('.sheet'))sheet()});
+addEventListener('pointermove',e=>{if(e.target.id==='cv')hot=near(e)});
+addEventListener('keydown',e=>{if(e.key==='Escape')sheet()});
+const NAV=[['circle-alert','Problems','5'],['list-checks','Fix plan',''],['circle-check','Fixed','1'],['clock','Live',''],['square-split-horizontal','Versions',''],['sliders-horizontal','Project settings','']];
+$('nav').innerHTML=NAV.map(([i,l,n])=>`<li class="${l==='Live'?'on':''}">${ic(i)}${l}<span>${n}</span></li>`).join('');
+$('tabbar').innerHTML=NAV.map(([i,l])=>`<span class="${l==='Live'?'on':''}">${ic(i)}${l==='Live'?l:''}</span>`).join('');
+const h=()=>{const v=location.hash.slice(1);if(['stream','ring','lanes'].includes(v))st.view=v;draw()};addEventListener('hashchange',h);h();
+}
+</script>
+</body></html>

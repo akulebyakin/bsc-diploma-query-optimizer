@@ -29,12 +29,16 @@ export {
 export {
   ANALYTICS_REFRESH_MS,
   analyticsPeriods,
+  querySorts,
   useEndpointAnalytics,
+  useQueryStatistics,
   useRunQueries,
   workKinds,
   type AnalyticsFilter,
   type AnalyticsPeriod,
   type AnalyticsSource,
+  type QueryFilter,
+  type QuerySort,
   type WorkKind,
 } from './api/analytics';
 export {

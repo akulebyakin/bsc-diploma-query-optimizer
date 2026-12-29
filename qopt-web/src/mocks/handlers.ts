@@ -69,6 +69,7 @@ import {
   type MockVerification,
 } from './data';
 import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
+import { isOrigin, isQuerySort, queryStatisticsOf } from './query-statistics';
 import { runQueriesOf } from './run-queries';
 import problemTypes from './problem-types.json';
 import { comparisonOf, testedVersionsOf, versionsOf, versionTestsOf } from './versions';
@@ -895,6 +896,23 @@ export const handlers = [
     if (!isPeriod(period) || !isSource(source) || !isKind(kind))
       return problem(422, { code: 'VALIDATION_FAILED' });
     return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
+  }),
+  http.get(api('/projects/:projectId/live/query-statistics'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const period = query.get('period') ?? 'all';
+    const source = query.get('source') ?? 'ALL';
+    const origin = query.get('origin') ?? 'ALL';
+    const sort = query.get('sort') ?? 'TIME';
+    if (!isPeriod(period) || !isSource(source) || !isOrigin(origin) || !isQuerySort(sort))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(
+      queryStatisticsOf(p, period, source, { origin, endpoint: query.get('endpoint'), sort }),
+    );
   }),
   http.get(api('/projects/:projectId/live/queries'), async ({ params, request }) => {
     await latency();

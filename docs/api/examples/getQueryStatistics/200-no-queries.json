@@ -1,0 +1,27 @@
+{
+  "summary" : "Nothing received yet",
+  "value" : {
+    "startAt" : "2026-12-28T21:00:00Z",
+    "endAt" : "2026-12-29T21:39:17.575603929Z",
+    "total" : {
+      "executions" : 0,
+      "failed" : 0,
+      "totalMs" : 0.0,
+      "meanMs" : null,
+      "p95Ms" : null,
+      "maxMs" : null
+    },
+    "stepSeconds" : 7200,
+    "series" : [ ],
+    "origins" : [ ],
+    "queries" : [ ],
+    "omittedQueries" : 0,
+    "latest" : {
+      "startAt" : "2026-12-29T21:38:17.575603929Z",
+      "endAt" : "2026-12-29T21:39:17.575603929Z",
+      "executions" : 0,
+      "queries" : [ ],
+      "shown" : [ ]
+    }
+  }
+}

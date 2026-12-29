@@ -6,19 +6,18 @@ import {
   ConnectionBanner,
   useConnection,
   useEndpointAnalytics,
+  useQueryStatistics,
   useLiveIngest,
   useProjectId,
   type AnalyticsPeriod,
   type AnalyticsSource,
-  type LiveIngestState,
-  type WorkKind,
+  type QuerySort,
 } from '@/entities/project';
-import type { EndpointAnalytics } from '@/shared/api';
 import { L } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatCount, formatDate, formatShare, formatTimeWithSeconds } from '@/shared/lib/format';
+import { formatTimeWithSeconds } from '@/shared/lib/format';
 import { useDevice } from '@/shared/lib/device';
-import { useDelayedFlag, useElapsedSeconds } from '@/shared/lib/hooks';
+import { useDelayedFlag } from '@/shared/lib/hooks';
 import { useEscape } from '@/shared/lib/use-escape';
 import {
   Banner,
@@ -28,30 +27,21 @@ import {
   FilterSelect,
   Icon,
   IconButton,
-  InfoTip,
   InlineError,
-  NextStep,
   PageHeader,
   SegmentedControl,
   SkeletonRows,
 } from '@/shared/ui';
 import { EndpointDetails } from './EndpointDetails';
 import { EndpointList, EndpointTable } from './EndpointTable';
-import {
-  averageOf,
-  databaseShare,
-  extremes,
-  hasBackground,
-  meansOf,
-  ms,
-  namedShare,
-  plural,
-  visibleEndpoints,
-  type SortKey,
-} from './figures';
-import { Legend, ResponseChart } from './ResponseChart';
-import { useLiveFilters } from './useLiveFilters';
+import { visibleEndpoints, type SortKey } from './figures';
+import { OriginFilter } from './OriginFilter';
+import { originOf } from './origins';
+import { QueryList } from './QueryList';
+import { QueryStream } from './QueryStream';
+import { useLiveFilters, type LiveView } from './useLiveFilters';
 import styles from './LivePage.module.css';
+import monitor from './Monitor.module.css';
 
 const PERIODS: { value: AnalyticsPeriod; label: string }[] = [
   { value: '5m', label: '5 min' },
@@ -65,20 +55,20 @@ const SOURCES: { value: AnalyticsSource; label: string }[] = [
   { value: 'APPLICATION', label: 'Application' },
   { value: 'TESTS', label: 'Tests' },
 ];
-const KINDS: { value: WorkKind; label: string }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'HTTP', label: 'Requests' },
-  { value: 'ACTIVITY', label: 'Activities' },
-  { value: 'JOB', label: 'Jobs' },
-  { value: 'LISTENER', label: 'Listeners' },
-  { value: 'ASYNC', label: 'Async' },
-  { value: 'OTHER', label: 'Other' },
+const VIEWS: { value: LiveView; label: string }[] = [
+  { value: 'queries', label: 'Queries' },
+  { value: 'endpoints', label: 'Endpoints' },
+];
+const ORDERS: { value: QuerySort; label: string }[] = [
+  { value: 'TIME', label: 'Most time' },
+  { value: 'SLOWEST', label: 'Slowest' },
+  { value: 'FREQUENT', label: 'Most frequent' },
 ];
 
 const rate = (perSecond: number) =>
   perSecond === 0 ? '0' : perSecond >= 1 ? perSecond.toFixed(1) : perSecond.toFixed(2);
 
-/** "Live": how long each endpoint takes, how much of it is the database, and what was found there (ADR 0076). */
+/** "Live": the queries as they run, by what runs them (ADR 0112), and the times of the endpoints (ADR 0076). */
 export function LivePage() {
   const projectId = useProjectId();
   const navigate = useNavigate();
@@ -88,29 +78,39 @@ export function LivePage() {
   const [q, setQ] = useState('');
   const device = useDevice();
   const phone = device.widthClass === 'mobile' || device.widthClass === 'watch';
-  const { period, source, kind, endpoint: selected } = filters;
+  const { period, source, origin, view, endpoint: selected } = filters;
+  const endpointsShown = view === 'endpoints';
+  const statistics = useQueryStatistics(
+    projectId,
+    { period, source, origin, sort: filters.by },
+    { batches: live.data?.totalBatches },
+  );
   const analytics = useEndpointAnalytics(
     projectId,
-    { period, source, kind },
-    { batches: live.data?.totalBatches },
+    { period, source, kind: 'ALL' },
+    { enabled: endpointsShown },
   );
   const details = useEndpointAnalytics(
     projectId,
-    { period, source, kind, endpoint: selected ?? '' },
+    { period, source, kind: 'ALL', endpoint: selected ?? '' },
     { enabled: selected !== null },
   );
-  const skeleton = useDelayedFlag(analytics.isPending);
-  const data = analytics.data;
+  const skeleton = useDelayedFlag(statistics.isPending);
+  const data = statistics.data;
+  const endpoints = useMemo(
+    () => (analytics.data?.endpoints ?? []).filter((e) => origin === null || originOf(e) === origin),
+    [analytics.data, origin],
+  );
 
   useEffect(() => {
     document.title = 'Live - Query Optimizer';
   }, []);
 
   const visible = useMemo(
-    () => visibleEndpoints(data?.endpoints ?? [], { q, sort: filters.sort, order: filters.order }),
-    [data, q, filters.sort, filters.order],
+    () => visibleEndpoints(endpoints, { q, sort: filters.sort, order: filters.order }),
+    [endpoints, q, filters.sort, filters.order],
   );
-  const current = selected === null ? undefined : data?.endpoints.find((e) => e.name === selected);
+  const current = selected === null ? undefined : analytics.data?.endpoints.find((e) => e.name === selected);
   // the previous endpoint's series must not show under the new name
   const series = details.isPlaceholderData ? undefined : details.data;
 
@@ -124,10 +124,7 @@ export function LivePage() {
 
   const state = connection.data?.state;
   const requestsNow = live.data ? `${rate(live.data.requestsPerSecond)} requests / s` : null;
-  // the filter appears with the first background work; a project without it keeps the simple page
-  const background = kind !== 'ALL' || hasBackground(data?.endpoints ?? []);
-  const named = kind === 'ALL' && background ? namedShare(data?.endpoints ?? []) : null;
-  const nothingYet = data !== undefined && !data.firstRequestAt;
+  const nothingYet = state === 'WAITING' && data?.total.executions === 0;
 
   if (current && device.panes === 1)
     return (
@@ -183,16 +180,16 @@ export function LivePage() {
             : L.UNAVAILABLE_NO_DATA}
         </Banner>
       ) : null}
-      {analytics.isError ? (
+      {statistics.isError ? (
         <InlineError
-          noun="request times"
-          onRetry={() => void analytics.refetch()}
-          retrying={analytics.isFetching}
+          noun="queries"
+          onRetry={() => void statistics.refetch()}
+          retrying={statistics.isFetching}
         />
       ) : null}
       {!data ? (
-        analytics.isError || !skeleton ? null : (
-          <SkeletonRows rows={6} label="Loading request times" />
+        statistics.isError || !skeleton ? null : (
+          <SkeletonRows rows={6} label="Loading queries" />
         )
       ) : nothingYet ? (
         <section className={styles.empty} aria-labelledby="live-empty">
@@ -204,86 +201,127 @@ export function LivePage() {
         </section>
       ) : (
         <>
-          {phone ? (
-            <div className={styles.selects} role="group" aria-label="Filters">
+          <div className={monitor.bar} role="group" aria-label="Filters">
+            <OriginFilter
+              value={origin}
+              present={data.origins.map((o) => o.origin)}
+              onChange={(o) => update({ origin: o, endpoint: null, view })}
+            />
+            {phone ? (
               <FilterSelect
                 label="Period"
                 value={period}
                 options={PERIODS}
                 onChange={(p) => update({ period: p as AnalyticsPeriod })}
               />
-              <SourceSelect source={source} onChange={(s) => update({ source: s })} />
-              {background ? <KindSelect kind={kind} onChange={(k) => update({ kind: k })} /> : null}
-            </div>
-          ) : null}
-          {current ? null : <SlowestNext projectId={projectId} data={data} hrefFor={hrefFor} />}
-          <Tiles data={data} live={live} phone={phone} />
-          {phone ? null : (
-            <div className={styles.filters} role="group" aria-label="Filters">
-              <label className={styles.search}>
-                <Icon name="search" />
-                <span className="visually-hidden">Search endpoints</span>
-                <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-              </label>
-              <SourceSelect source={source} onChange={(s) => update({ source: s })} />
-              {background ? <KindSelect kind={kind} onChange={(k) => update({ kind: k })} /> : null}
-              {named === null ? null : (
-                <span className={styles.named}>
-                  {`${formatShare(named)} of queries named`}
-                  <InfoTip label="About named queries">{L.NAMED_HINT}</InfoTip>
-                </span>
-              )}
-            </div>
-          )}
-          <div
-            className={current ? styles.withPane : undefined}
-            aria-busy={analytics.isFetching || undefined}
-          >
-            {data.endpoints.length === 0 ? (
-              <EmptyState
-                message={L.NO_REQUESTS}
-                action={
-                  <Button onClick={() => update({ period: 'all', source: 'ALL', kind: 'ALL' })}>
-                    Show all requests
-                  </Button>
-                }
-              />
-            ) : visible.length === 0 ? (
-              <EmptyState
-                message={L.NO_MATCH}
-                action={<Button onClick={() => setQ('')}>Clear search</Button>}
-              />
-            ) : phone ? (
-              <EndpointList projectId={projectId} endpoints={visible} hrefFor={hrefFor} />
+            ) : null}
+            <SourceSelect source={source} onChange={(s) => update({ source: s })} />
+          </div>
+          <QueryStream data={data} origin={origin} receivedAt={statistics.dataUpdatedAt} />
+          <div className={monitor.head}>
+            <SegmentedControl
+              legend="List"
+              name="live-view"
+              value={view}
+              options={VIEWS}
+              onChange={(v) => update({ view: v, endpoint: null })}
+              hideLegend
+            />
+            {endpointsShown ? (
+              phone ? null : (
+                <label className={styles.search}>
+                  <Icon name="search" />
+                  <span className="visually-hidden">Search endpoints</span>
+                  <input
+                    type="search"
+                    placeholder="Search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                  />
+                </label>
+              )
             ) : (
-              <EndpointTable
-                projectId={projectId}
-                endpoints={visible}
-                selected={current?.name ?? null}
-                hrefFor={hrefFor}
-                sort={filters.sort}
-                order={filters.order}
-                onSort={(sort: SortKey) =>
-                  update({ sort, order: filters.sort === sort && filters.order === 'desc' ? 'asc' : 'desc' })
-                }
+              <FilterSelect
+                label="Order"
+                value={filters.by}
+                options={ORDERS}
+                onChange={(by) => update({ by: by as QuerySort })}
               />
             )}
-            {current ? (
-              <aside className={styles.pane} aria-label="Endpoint details">
-                <div className={styles.paneHead}>
-                  <PaneTitle key={current.name} as="h2" name={current.name} />
-                  <IconButton icon="x" label="Close details" onClick={close} />
-                </div>
-                <EndpointDetails
-                  projectId={projectId}
-                  endpoint={current}
-                  analytics={series}
-                  period={period}
-                  source={source}
-                />
-              </aside>
-            ) : null}
           </div>
+          {endpointsShown ? (
+            <>
+              {analytics.isError ? (
+                <InlineError
+                  noun="request times"
+                  onRetry={() => void analytics.refetch()}
+                  retrying={analytics.isFetching}
+                />
+              ) : null}
+              <div
+                className={current ? styles.withPane : undefined}
+                aria-busy={analytics.isFetching || undefined}
+              >
+                {!analytics.data ? null : endpoints.length === 0 ? (
+                  <EmptyState
+                    message={L.NO_REQUESTS}
+                    action={
+                      <Button onClick={() => update({ period: 'all', source: 'ALL', origin: null })}>
+                        Show all requests
+                      </Button>
+                    }
+                  />
+                ) : visible.length === 0 ? (
+                  <EmptyState
+                    message={L.NO_MATCH}
+                    action={<Button onClick={() => setQ('')}>Clear search</Button>}
+                  />
+                ) : phone ? (
+                  <EndpointList projectId={projectId} endpoints={visible} hrefFor={hrefFor} />
+                ) : (
+                  <EndpointTable
+                    projectId={projectId}
+                    endpoints={visible}
+                    selected={current?.name ?? null}
+                    hrefFor={hrefFor}
+                    sort={filters.sort}
+                    order={filters.order}
+                    onSort={(sort: SortKey) =>
+                      update({
+                        sort,
+                        order: filters.sort === sort && filters.order === 'desc' ? 'asc' : 'desc',
+                      })
+                    }
+                  />
+                )}
+                {current ? (
+                  <aside className={styles.pane} aria-label="Endpoint details">
+                    <div className={styles.paneHead}>
+                      <PaneTitle key={current.name} as="h2" name={current.name} />
+                      <IconButton icon="x" label="Close details" onClick={close} />
+                    </div>
+                    <EndpointDetails
+                      projectId={projectId}
+                      endpoint={current}
+                      analytics={series}
+                      period={period}
+                      source={source}
+                    />
+                  </aside>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <section className={monitor.card} aria-label="Queries">
+              <QueryList
+                key={`${origin} ${filters.by} ${period} ${source}`}
+                projectId={projectId}
+                data={data}
+                sort={filters.by}
+                hrefFor={hrefFor}
+              />
+            </section>
+          )}
         </>
       )}
     </>
@@ -307,11 +345,6 @@ function SourceSelect({
   );
 }
 
-/** Kind of work next to the source: requests or one kind of background work (ADR 0086). */
-function KindSelect({ kind, onChange }: { kind: WorkKind; onChange: (kind: WorkKind) => void }) {
-  return <FilterSelect label="Work" value={kind} options={KINDS} onChange={(k) => onChange(k as WorkKind)} />;
-}
-
 /** The endpoint's name takes the focus when its details open. */
 function PaneTitle({ as: Heading, name }: { as: 'h1' | 'h2'; name: string }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -322,105 +355,3 @@ function PaneTitle({ as: Heading, name }: { as: 'h1' | 'h2'; name: string }) {
     </Heading>
   );
 }
-
-function Tiles({ data, live, phone }: { data: EndpointAnalytics; live: LiveIngestState; phone: boolean }) {
-  const means = meansOf(data);
-  const measured = data.measuredRequests > 0;
-  return (
-    <div className={styles.tiles}>
-      <section className={styles.averageTile} aria-label={L.AVERAGE(measured)}>
-        <div className={styles.averageText}>
-          <span className={styles.tileLabel}>
-            {L.AVERAGE(measured)}
-            <InfoTip label="About this time">
-              {L.AVERAGE_HINT(measured)}
-              {data.measuredRequests > 0 && data.measuredRequests < data.requests
-                ? ` ${L.PARTLY_MEASURED(formatCount(data.measuredRequests), formatCount(data.requests))}`
-                : null}
-            </InfoTip>
-          </span>
-          <span className={styles.value}>{means ? ms(means.response ?? means.database) : '–'}</span>
-          <span className={styles.note}>{means ? databaseShare(means) : null}</span>
-        </div>
-        <div className={styles.averageChart}>
-          <Legend response={measured} />
-          <ResponseChart
-            data={data}
-            label="Average response over the period, split into database and application time, and p95"
-            width={480}
-            height={84}
-          />
-        </div>
-      </section>
-      {phone ? null : <NowTile live={live} firstRequestAt={data.firstRequestAt} />}
-    </div>
-  );
-}
-
-/** Where to start on this page: the slowest endpoint and what was found there. */
-function SlowestNext({
-  projectId,
-  data,
-  hrefFor,
-}: {
-  projectId: number;
-  data: EndpointAnalytics;
-  hrefFor: (endpoint: string) => string;
-}) {
-  const e = extremes(data.endpoints)?.slowest;
-  if (!e) return null;
-  return (
-    <NextStep label="Slowest" title={<code>{e.name}</code>} fact={ms(averageOf(e))}>
-      {e.problems.length ? (
-        <ButtonLink
-          variant="primary"
-          to={`${paths.problems(projectId)}?${new URLSearchParams({ endpoint: e.name, period: '30d' })}`}
-        >
-          {`Open ${plural(e.problems.length, 'problem')}`}
-        </ButtonLink>
-      ) : (
-        <ButtonLink to={hrefFor(e.name)}>See its queries</ButtonLink>
-      )}
-    </NextStep>
-  );
-}
-
-function NowTile({
-  live,
-  firstRequestAt,
-}: {
-  live: LiveIngestState;
-  firstRequestAt: string | null | undefined;
-}) {
-  const d = live.data;
-  // the age when the snapshot was made, by the server's clock, plus the time since it arrived here
-  const elapsed = useElapsedSeconds(live.receivedAt ? new Date(live.receivedAt).toISOString() : null);
-  const age = d?.lastReceivedAt
-    ? Math.max(0, Math.round((Date.parse(d.generatedAt) - Date.parse(d.lastReceivedAt)) / 1000)) +
-      Math.floor(elapsed)
-    : null;
-  return (
-    <section className={styles.tile} aria-label="Now">
-      <span className={styles.tileLabel}>
-        Requests per second
-        {d ? (
-          <InfoTip label="Received in total">
-            {`${formatCount(d.totalStatements)} queries in ${formatCount(d.totalBatches)} batches received`}
-            {firstRequestAt ? ` since ${formatDate(firstRequestAt)}` : null}
-            {age === null ? null : `. Last data ${ago(age)}`}
-          </InfoTip>
-        ) : null}
-      </span>
-      <span className={styles.value}>{d ? rate(d.requestsPerSecond) : '–'}</span>
-    </section>
-  );
-}
-
-const ago = (seconds: number) =>
-  seconds < 60
-    ? `${seconds} s ago`
-    : seconds < 3600
-      ? `${Math.floor(seconds / 60)} min ago`
-      : seconds < 86_400
-        ? `${Math.floor(seconds / 3600)} h ago`
-        : `${Math.floor(seconds / 86_400)} d ago`;

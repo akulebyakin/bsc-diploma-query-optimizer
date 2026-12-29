@@ -7,29 +7,6 @@ const DAY_MS = 24 * 3600 * 1000;
 const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
-export function Legend({ response }: { response: boolean }) {
-  return (
-    <span className={styles.legend}>
-      <span>
-        <span className={styles.swatch} data-part="database" />
-        Database
-      </span>
-      {response ? (
-        <span>
-          <span className={styles.swatch} data-part="application" />
-          Application
-        </span>
-      ) : null}
-      {response ? (
-        <span>
-          <span className={styles.p95Swatch} />
-          p95
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 /**
  * Mean response over the period as two stacked areas, time in the database and the rest above it, and the 95th
  * percentile as a dashed line on the same scale.

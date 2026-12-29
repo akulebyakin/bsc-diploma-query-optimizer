@@ -158,23 +158,21 @@ export const VERSIONS = {
 
 /** Live page (I-15 to I-17 of the UX specification; ADR 0076). */
 export const L = {
-  AVERAGE: (measured: boolean) => (measured ? 'Average response' : 'Average DB time'),
-  AVERAGE_HINT: (measured: boolean) =>
-    measured
-      ? 'Mean time of a request, from its arrival to the response. Includes all endpoints of the period.'
-      : 'Mean time a request spends in the database. A newer collector also measures the whole response.',
-  PARTLY_MEASURED: (measured: string, all: string) =>
-    `Measured for ${measured} of ${all} requests; for the others only the database time is known.`,
   EMPTY_TITLE: 'No requests yet',
   EMPTY_TEXT: 'Start the application or its tests with the collector.',
   NO_REQUESTS: 'No requests in this period.',
-  NAMED_HINT:
-    'Share of the queries that belong to a request, a job, an activity, a listener or an async method. The rest is under "Other", by the code that started it.',
   NEW_HINT: 'Ran for the first time in the last 7 days.',
   GROWTH_HINT: 'Database time per run in the last 24 hours, against the 7 days before.',
   QUERIES_HINT: (runs: string) =>
     `Typical and Slowest are one recorded run each: a bar shows when the query ran, exact to a millisecond, and the gaps are the application. Average is over the last ${runs} runs of the period.`,
   NO_QUERIES: 'No queries.',
+  STREAM_HINT: (shown: number, executions: number) =>
+    `Each dot is one query: later to the right, slower to the top, failed in red. The figures are those of the period.${
+      shown < executions
+        ? ` ${shown} of ${executions} dots are drawn; the slowest are always among them.`
+        : ''
+    }`,
+  NO_PERIOD_QUERIES: 'No queries in this period.',
   NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,

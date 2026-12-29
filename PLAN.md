@@ -58,6 +58,9 @@ least 5 working days before the pre-defense.
 - [x] New design of the settings, account, projects, Live, versions and problem types (ADR 0109) (2026-12-28)
 - [x] Groups of problems, page Fixed, fixes without a test, banner during an update (ADR 0110) (2026-12-28)
 - [x] Changes after usability sessions P3 and P4: problems by endpoint, two ways to change the code, explained live check (ADR 0111) (2026-12-29)
+- [x] Figures per query and per origin for Live: hourly totals, API (ADR 0112) (2026-12-29)
+- [x] Live page with moving dots, a filter by type and the list of queries (ADR 0112) (2026-12-29)
+- [ ] Cheap new signals of the collector (errors of HTTP, Kafka and jobs, waiting and attempts of Temporal, Kafka lag) behind a switch (ADR 0113): the collector part is built and off by default; overhead still to be measured
 - [ ] Overhead: CPU to 3% (connections, sending, stack walks); measure sampling again
 
 ### Owner

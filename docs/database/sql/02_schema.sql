@@ -163,10 +163,13 @@ CREATE TABLE ingest_batch (
     collector_version varchar(50)  NOT NULL,
     dropped_events    bigint       NOT NULL CHECK (dropped_events >= 0),
     statement_count   integer      NOT NULL CHECK (statement_count >= 0),
-    CONSTRAINT ingest_batch_id_project_uq UNIQUE (id, project_id)
+    CONSTRAINT ingest_batch_id_project_uq UNIQUE (id, project_id),
+    source            varchar(20)  NOT NULL DEFAULT 'APPLICATION'  -- V53, ADR 0112
+        CONSTRAINT ingest_batch_source_ck CHECK (source IN ('APPLICATION', 'TESTS'))
 );
 CREATE INDEX ingest_batch_project_received_idx ON ingest_batch (project_id, received_at);
 COMMENT ON TABLE ingest_batch IS 'One HTTP request of the collector with a batch of statements';
+COMMENT ON COLUMN ingest_batch.source IS 'What the application ran for: APPLICATION (normal run) or TESTS (ADR 0112)';
 
 -- ADR 0064: JPA mapping of the application, sent once after start; the worker reads the newest per project
 CREATE TABLE mapping_report (
@@ -871,6 +874,38 @@ CREATE TABLE endpoint_hourly (
 COMMENT ON TABLE endpoint_hourly IS
     'Totals of request_event per hour, endpoint, source and duration bucket (ADR 0076), so that long periods read fast';
 COMMENT ON COLUMN endpoint_hourly.duration_bucket IS 'duration_bucket(duration_ns) of the requests; -1 = not measured';
+
+-- the same per query (V53, ADR 0112)
+CREATE TABLE query_hourly (
+    id               bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id       bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    hour             timestamptz NOT NULL,
+    fingerprint_id   bigint      NOT NULL,
+    endpoint_id      bigint,     -- NULL = outside a request or run
+    code_location_id bigint,     -- NULL = no application frame found
+    source           varchar(20) NOT NULL CHECK (source IN ('APPLICATION', 'TESTS')),
+    duration_bucket  smallint    NOT NULL CHECK (duration_bucket >= 0),
+    executions       bigint      NOT NULL CHECK (executions > 0),
+    failed           bigint      NOT NULL CHECK (failed BETWEEN 0 AND executions),
+    duration_ns      bigint      NOT NULL CHECK (duration_ns >= 0),
+    min_duration_ns  bigint      NOT NULL,
+    max_duration_ns  bigint      NOT NULL,
+    rows_read        bigint      NOT NULL CHECK (rows_read >= 0),
+    rows_counted     bigint      NOT NULL CHECK (rows_counted BETWEEN 0 AND executions),
+    CONSTRAINT query_hourly_uq UNIQUE NULLS NOT DISTINCT
+        (project_id, hour, fingerprint_id, endpoint_id, code_location_id, source, duration_bucket),
+    CONSTRAINT query_hourly_fingerprint_fk FOREIGN KEY (fingerprint_id, project_id)
+        REFERENCES query_fingerprint (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT query_hourly_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
+        REFERENCES endpoint (id, project_id),
+    CONSTRAINT query_hourly_location_fk FOREIGN KEY (code_location_id, project_id)
+        REFERENCES code_location (id, project_id),
+    CONSTRAINT query_hourly_times_ck CHECK (min_duration_ns BETWEEN 0 AND max_duration_ns)
+);
+COMMENT ON TABLE query_hourly IS
+    'Totals of statement_event per hour, query, endpoint, place in the code, source and duration bucket (ADR 0112)';
+COMMENT ON COLUMN query_hourly.duration_bucket IS 'duration_bucket(duration_ns) of the executions';
+COMMENT ON COLUMN query_hourly.rows_counted IS 'Executions whose rows were counted; rows_read is the sum over these';
 
 -- Fix plan of a project (V41, ADR 0091)
 CREATE TABLE fix_plan_item (

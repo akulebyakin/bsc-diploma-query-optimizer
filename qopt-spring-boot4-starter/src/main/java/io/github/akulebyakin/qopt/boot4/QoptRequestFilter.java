@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.RequestContext;
 import io.github.akulebyakin.qopt.collector.Sampler;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.Filter;
@@ -12,9 +13,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.springframework.core.Ordered;
 
@@ -48,46 +51,57 @@ public class QoptRequestFilter implements Filter, Ordered {
         } catch (RuntimeException e) {
             // collection for this request is skipped
         }
+        boolean returned = false;
         try {
             chain.doFilter(request, response);
+            returned = true;
         } finally {
             if (opened) {
-                finish(request, response);
+                finish(request, response, !returned);
             }
         }
     }
 
-    private void finish(ServletRequest request, ServletResponse response) {
+    private void finish(ServletRequest request, ServletResponse response, boolean threw) {
         Supplier<RequestEvent> measurement = RequestContext.detach();
         try {
             if (request.isAsyncStarted()) {
-                request.getAsyncContext().addListener(new Completion(() -> report(measurement, response)));
+                request.getAsyncContext().addListener(new Completion(error -> report(measurement, response, error)));
             } else {
-                report(measurement, response);
+                report(measurement, response, threw);
             }
         } catch (RuntimeException e) {
             // the request is not reported, e.g. because its asynchronous part has completed meanwhile
         }
     }
 
-    private void report(Supplier<RequestEvent> measurement, ServletResponse response) {
+    private void report(Supplier<RequestEvent> measurement, ServletResponse response, boolean threw) {
         String contentType = response.getContentType();
         if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("text/event-stream")) {
             return;
         }
         Collector target = collector.get();
         if (target != null) {
-            target.record(measurement.get());
+            RequestEvent event = measurement.get();
+            target.record(event != null && target.reportsOutcomes() && response instanceof HttpServletResponse http
+                    ? event.withOutcome(outcome(http.getStatus(), threw)) : event);
         }
+    }
+
+    /** The container answers an exception that leaves the filters with 500, but only after this filter (ADR 0113). */
+    private static RunOutcome outcome(int status, boolean threw) {
+        int sent = threw && status < 400 ? HttpServletResponse.SC_INTERNAL_SERVER_ERROR : status;
+        return new RunOutcome(sent >= 500, sent, null, null);
     }
 
     /** Runs the action once when the asynchronous request completes, also after a timeout or an error. */
     private static final class Completion implements AsyncListener {
 
-        private final Runnable action;
+        private final Consumer<Boolean> action;
         private final AtomicBoolean done = new AtomicBoolean();
+        private volatile boolean error;
 
-        Completion(Runnable action) {
+        Completion(Consumer<Boolean> action) {
             this.action = action;
         }
 
@@ -95,7 +109,7 @@ public class QoptRequestFilter implements Filter, Ordered {
         public void onComplete(AsyncEvent event) {
             if (done.compareAndSet(false, true)) {
                 try {
-                    action.run();
+                    action.accept(error);
                 } catch (RuntimeException e) {
                     // the request is not reported
                 }
@@ -109,7 +123,7 @@ public class QoptRequestFilter implements Filter, Ordered {
 
         @Override
         public void onError(AsyncEvent event) {
-            // onComplete follows
+            error = true; // onComplete follows
         }
 
         @Override

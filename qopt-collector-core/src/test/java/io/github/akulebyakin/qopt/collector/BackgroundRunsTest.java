@@ -231,4 +231,30 @@ class BackgroundRunsTest {
                 .isEqualTo("ImportRunner.call");
         assertThat(locator.outermost(Stream.of(new Frame("java.lang.Thread", "run", 1)))).isEqualTo("unknown");
     }
+
+    @Test
+    void reportsHowARunEndedOnlyWhenAskedTo() {
+        for (boolean asked : new boolean[] {false, true}) {
+            sent.clear();
+            try (Collector collector = Collector.start(TestConfigs.withBackgroundRate(1).withRunOutcomes(asked),
+                    sent::add)) {
+                BackgroundRuns runs = new BackgroundRuns(() -> collector);
+                try (BackgroundRuns.Run run = runs.start(WorkKind.ACTIVITY, "Order/Ship", 2, 5_000_000L)) {
+                    run.failed();
+                }
+                try (BackgroundRuns.Run run = runs.start(WorkKind.JOB, "A.b")) {
+                    try (BackgroundRuns.Run inner = runs.start(WorkKind.ASYNC, "C.d")) {
+                        inner.failed(); // the job caught the exception
+                    }
+                }
+            }
+            String json = String.join("", sent);
+            if (asked) {
+                assertThat(json).contains("\"outcome\":{\"failed\":true,\"attempt\":2,\"waitedNanos\":5000000}",
+                        "\"outcome\":{\"failed\":false}");
+            } else {
+                assertThat(json).contains("Order/Ship").doesNotContain("outcome");
+            }
+        }
+    }
 }

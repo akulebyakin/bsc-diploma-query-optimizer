@@ -212,6 +212,30 @@ const cases: Case[] = [
   },
   { operationId: 'getEndpointAnalytics', path: '/projects/99/live/analytics', as: 'developer', status: 404 },
   {
+    operationId: 'getQueryStatistics',
+    path: '/projects/1/live/query-statistics',
+    as: 'developer',
+    status: 200,
+  },
+  {
+    operationId: 'getQueryStatistics',
+    path: '/projects/2/live/query-statistics?period=24h&origin=KAFKA&sort=SLOWEST',
+    as: 'developer',
+    status: 200,
+  },
+  {
+    operationId: 'getQueryStatistics',
+    path: '/projects/1/live/query-statistics?sort=x',
+    as: 'developer',
+    status: 422,
+  },
+  {
+    operationId: 'getQueryStatistics',
+    path: '/projects/99/live/query-statistics',
+    as: 'developer',
+    status: 404,
+  },
+  {
     operationId: 'getRunQueries',
     path: '/projects/1/live/queries?endpoint=GET%20/owners/%7BownerId%7D',
     as: 'developer',

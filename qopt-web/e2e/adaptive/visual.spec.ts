@@ -17,10 +17,14 @@ for (const scheme of ['light', 'dark'] as const) {
       test.skip(!linux, 'reference images are made on Linux');
       await useScheme(page, scheme);
       await openScreen(page, screen);
-      // Relative times ("2 minutes ago") and the running clock change between runs.
+      // Relative times ("2 minutes ago"), the running clock and the moving dots of Live change between runs.
       await expect(page).toHaveScreenshot(`${screen.id}-${scheme}.png`, {
         fullPage: !screen.open,
-        mask: [page.locator('time'), page.locator('[data-elapsed]')],
+        mask: [
+          page.locator('time'),
+          page.locator('[data-elapsed]'),
+          page.getByRole('img', { name: /of one minute/ }),
+        ],
       });
     });
   }

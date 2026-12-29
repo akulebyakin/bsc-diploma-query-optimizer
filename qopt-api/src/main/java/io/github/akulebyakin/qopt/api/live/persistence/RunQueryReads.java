@@ -158,7 +158,7 @@ public class RunQueryReads {
     }
 
     /** {@code OwnerController.showOwner:171}; the line is left out when it is unknown. */
-    private static String place(ResultSet rs) throws SQLException {
+    static String place(ResultSet rs) throws SQLException {
         String type = rs.getString("class_name");
         if (type == null) {
             return null;

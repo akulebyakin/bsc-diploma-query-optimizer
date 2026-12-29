@@ -25,37 +25,89 @@ const rowOf = async (name: string | RegExp) =>
     .getByRole('rowheader', { name })
     .closest('tr')!;
 
-describe('LivePage (SCR-15, ADR 0076)', () => {
+const statisticsUrl = '*/api/v1/projects/:projectId/live/query-statistics';
+const queries = async () =>
+  within(await screen.findByRole('list', { name: 'Queries' })).getAllByRole('listitem');
+
+describe('LivePage, queries (SCR-15, ADR 0112)', () => {
   const width = window.innerWidth;
   beforeEach(() => resize(1440));
   afterEach(() => resize(width));
 
-  it('shows the average response of all time, its database share, and the slowest endpoint as the next step', async () => {
+  it('shows the figures of the period, a dot per query and the queries with the most time', async () => {
     renderApp('/projects/1/live', { as });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Live' })).toBeInTheDocument();
-    const average = await screen.findByRole('region', { name: 'Average response' });
-    expect(average).toHaveTextContent('290 ms');
-    expect(average).toHaveTextContent('84% in the database');
-    const next = screen.getByRole('region', { name: 'Next step' });
-    expect(next).toHaveTextContent('SlowestGET /owners412 ms');
-    expect(within(next).getByRole('link', { name: 'Open 3 problems' })).toHaveAttribute(
-      'href',
-      '/projects/1/problems?endpoint=GET+%2Fowners&period=30d',
-    );
+    const now = await screen.findByRole('region', { name: 'Queries now' });
+    expect(now).toHaveTextContent(/Queries.*Average.*ms.*In the database.*Failed/);
+    expect(within(now).getByRole('img', { name: /queries of one minute/ })).toBeInTheDocument();
+    expect(now.querySelectorAll('i').length).toBeGreaterThan(100);
+    expect(now).toHaveTextContent('1 min ago');
+    expect((await queries())[0]).toHaveTextContent('GET /owners');
   });
 
-  it('draws the p95 over time and names it for every step', async () => {
-    renderApp('/projects/1/live?period=5m', { as });
-    const chart = await screen.findByRole('img', { name: /^Average response over the period.* and p95$/ });
-    const steps = [...chart.querySelectorAll('title')].map((t) => t.textContent);
-    expect(steps.length).toBeGreaterThan(1);
-    for (const step of steps) expect(step).toMatch(/\np95 [\d.,]+ ms$/);
-    expect(screen.getByRole('region', { name: 'Average response' })).toHaveTextContent('p95');
+  it('one press on a type leaves only its dots, figures and queries', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/2/live', { as });
+    const all = (await screen.findByRole('region', { name: 'Queries now' })).querySelectorAll('i').length;
+    await user.click(screen.getByRole('radio', { name: 'Kafka' }));
+    const now = await screen.findByRole('region', { name: 'Kafka queries now' });
+    expect(now.querySelectorAll('i').length).toBeLessThanOrEqual(all);
+    await waitFor(async () => {
+      for (const q of await queries()) expect(q).toHaveTextContent('KAFKA PaymentListener.onPaid');
+    });
+    expect(window.location.search).toBe('?origin=KAFKA');
+    await user.click(screen.getByRole('radio', { name: 'All' }));
+    await waitFor(async () => expect((await queries()).length).toBeGreaterThan(3));
+    expect(window.location.search).toBe('');
   });
+
+  it('opens a query with its whole SQL, its place and links to the problem and the endpoint', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/live', { as });
+    await screen.findByRole('list', { name: 'Queries' });
+    const row = (await queries()).find((q) => /GET \/vets\.html Repeated/.test(q.textContent))!;
+    await user.click(within(row).getByRole('button', { expanded: false }));
+    expect(within(row).getByRole('button', { name: 'Copy SQL' })).toBeInTheDocument();
+    expect(row).toHaveTextContent('Vet.getSpecialties:58');
+    expect(row).toHaveTextContent(/Slowest[\d.,]+ ms/);
+    expect(
+      within(row)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/projects/1/problems/104', '/projects/1/live?view=endpoints&endpoint=GET+%2Fvets.html']);
+  });
+
+  it('sorts the queries and keeps the order in the address', async () => {
+    renderApp('/projects/1/live', { as });
+    await queries();
+    fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'FREQUENT' } });
+    await waitFor(async () => expect((await queries())[0]).toHaveTextContent(/ each/));
+    expect(window.location.search).toBe('?by=FREQUENT');
+  });
+
+  it('says when the last queries ran instead of "now"', async () => {
+    renderApp('/projects/2/live', { as });
+    const now = await screen.findByRole('region', { name: 'Queries now' });
+    expect(now).toHaveTextContent(/\d\d:\d\d:\d\d/);
+    expect(now).not.toHaveTextContent('1 min ago');
+  });
+
+  it('offers a retry when the queries cannot be read', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(statisticsUrl, () => HttpResponse.json({}, { status: 500 }), { once: true }));
+    renderApp('/projects/1/live', { as });
+    await user.click(await screen.findByRole('button', { name: /Try again|Retry/ }));
+    expect(await queries()).not.toHaveLength(0);
+  });
+});
+
+describe('LivePage, endpoints (SCR-15, ADR 0076)', () => {
+  const width = window.innerWidth;
+  beforeEach(() => resize(1440));
+  afterEach(() => resize(width));
 
   it('lists the endpoints, the slowest first, and sorts by another column and direction', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     expect((await rowNames()).slice(0, 3)).toEqual([
       'GET /owners',
       'GET /owners/{ownerId}',
@@ -65,12 +117,12 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     expect((await rowNames())[0]).toBe('GET /oups');
     await user.click(screen.getByRole('button', { name: /^Requests/ }));
     expect((await rowNames()).at(-1)).toBe('GET /oups');
-    expect(window.location.search).toBe('?sort=requests');
+    expect(window.location.search).toBe('?view=endpoints&sort=requests');
   });
 
   it('finds endpoints by name', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     await table();
     await user.type(screen.getByRole('searchbox', { name: 'Search endpoints' }), 'vets');
     expect(await rowNames()).toEqual(['GET /vets.html']);
@@ -82,17 +134,17 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
 
   it('filters by period and source and keeps both in the address', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     await table();
     await user.click(screen.getByRole('radio', { name: '24 h' }));
     expect(await screen.findByRole('radio', { name: '24 h' })).toBeChecked();
     fireEvent.change(screen.getByLabelText(/Source/), { target: { value: 'TESTS' } });
-    expect(window.location.search).toBe('?period=24h&source=TESTS');
+    expect(window.location.search).toBe('?period=24h&source=TESTS&view=endpoints');
     expect(await table()).toBeInTheDocument();
   });
 
   it('links one finding directly, several problems to the filtered list', async () => {
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     const vets = within(await rowOf('GET /vets.html'));
     expect(vets.getByRole('link', { name: '1 problem' })).toHaveAttribute('href', '/projects/1/problems/104');
     const owners = within(await rowOf('GET /owners'));
@@ -105,7 +157,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
 
   it('opens an endpoint beside the list and closes it with Escape, the focus back in the list', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     await user.click(within(await rowOf('GET /owners')).getByText('48,210'));
     const pane = await screen.findByRole('complementary', { name: 'Endpoint details' });
     expect(within(pane).getByRole('heading', { name: 'GET /owners' })).toHaveFocus();
@@ -140,9 +192,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
         });
       }),
     );
-    renderApp('/projects/2/live', { as });
-    const average = await screen.findByRole('region', { name: 'Average DB time' });
-    expect(average).not.toHaveTextContent('in the database');
+    renderApp('/projects/2/live?view=endpoints', { as });
     expect(within(await rowOf('GET /visits')).getByText('DB')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Check' })).toHaveAttribute(
       'href',
@@ -150,11 +200,10 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     );
   });
 
-  it('filters background work by its kind and marks what is new or got slower (ADR 0086)', async () => {
+  it('filters background work by what runs it and marks what is new or got slower (ADR 0086)', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/2/live', { as });
+    renderApp('/projects/2/live?view=endpoints', { as });
     await table();
-    expect(screen.getByText('98% of queries named')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Runs/ })).toBeInTheDocument();
     expect(
       within(await rowOf(/^JOB VisitReminderJob\.send/)).getByText('SQL 2.4× longer'),
@@ -163,15 +212,15 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     await user.click(screen.getByRole('button', { name: /^Total SQL/ }));
     expect((await rowNames())[0]).toBe('GET /visits');
 
-    fireEvent.change(screen.getByLabelText(/Work/), { target: { value: 'JOB' } });
+    await user.click(screen.getByRole('radio', { name: 'Jobs' }));
     await waitFor(async () => expect(await rowNames()).toEqual(['JOB VisitReminderJob.sendSQL 2.4× longer']));
-    expect(window.location.search).toBe('?kind=JOB&sort=database');
+    expect(window.location.search).toBe('?origin=JOB&view=endpoints&sort=database');
   });
 
-  it('shows no kind filter without background work', async () => {
-    renderApp('/projects/1/live', { as });
+  it('offers only what runs queries', async () => {
+    renderApp('/projects/1/live?view=endpoints', { as });
     await table();
-    expect(screen.queryByLabelText(/Work/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Type' })).getAllByRole('radio')).toHaveLength(2);
     expect(within(await rowOf('GET /owners')).getByText('4.8 h')).toBeInTheDocument();
   });
 
@@ -188,7 +237,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
   it('offers a retry when the request times cannot be read', async () => {
     const user = userEvent.setup();
     server.use(http.get(analyticsUrl, () => HttpResponse.json({}, { status: 500 }), { once: true }));
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     await user.click(await screen.findByRole('button', { name: /Try again|Retry/ }));
     expect(await table()).toBeInTheDocument();
   });
@@ -196,7 +245,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
   it('on a phone lists the endpoints as blocks and opens one in place of the list', async () => {
     resize(390);
     const user = userEvent.setup();
-    renderApp('/projects/1/live', { as });
+    renderApp('/projects/1/live?view=endpoints', { as });
     const list = await screen.findByRole('list', { name: 'Endpoints' });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

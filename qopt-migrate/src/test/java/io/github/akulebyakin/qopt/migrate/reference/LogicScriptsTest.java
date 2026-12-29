@@ -54,8 +54,9 @@ class LogicScriptsTest {
 
     /**
      * 03 = the functions and triggers of V10, then the refresh function of V15, then the detail-type trigger of V30
-     * (ADR 0066), the functions of V34 (ADR 0076) and the audit trigger of V47, which also redefines the procedure
-     * {@code complete_analysis_run} (ADR 0099); {@code trg_audit_row} is the one of V49 (ADR 0103); 03 grants nothing.
+     * (ADR 0066), the functions of V34 (ADR 0076) and of V53 (ADR 0112), and the audit trigger of V47, which also
+     * redefines the procedure {@code complete_analysis_run} (ADR 0099);
+     * {@code trg_audit_row} is the one of V49 (ADR 0103); 03 grants nothing.
      */
     @Test
     void functionsScriptHoldsTheBodiesOfV10AndV15AndTheLaterFunctionsAndTriggers() throws IOException {
@@ -69,6 +70,7 @@ class LogicScriptsTest {
                         "CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON"
                                 + " batch_write_recommendation"),
                 functions(parts("V34__request_times.sql").body()),
+                queryTotals(parts("V53__query_hourly.sql").body()),
                 statement(wontFix, "CREATE TRIGGER problem_wont_fix_audit AFTER UPDATE ON problem")));
     }
 
@@ -141,6 +143,12 @@ class LogicScriptsTest {
         return concat(views.subList(0, start), latest, views.subList(start + old.size(), views.size()));
     }
 
+    /** The function of V53 with its comment, up to the call that fills the totals. */
+    private static List<String> queryTotals(List<String> body) {
+        return body.subList(body.indexOf("CREATE FUNCTION rebuild_query_hourly(p_project_id bigint) RETURNS void"),
+                body.indexOf("SELECT rebuild_query_hourly(id) FROM project;"));
+    }
+
     /** The lines of the statement that starts with {@code firstLine}, up to the line that ends in a semicolon. */
     private static List<String> statement(List<String> lines, String firstLine) {
         int start = lines.indexOf(firstLine);
@@ -161,7 +169,8 @@ class LogicScriptsTest {
      * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
      * (request times, ADR 0076), V37 (uploaded copies, ADR 0078), V38 (background runs, ADR 0086), V41 (fix plan,
      * ADR 0091), V42 (pull requests, ADR 0092), V43 (versions, ADR 0093), V47 (won't fix, ADR 0099), V48
-     * (GitHub App, ADR 0102) and V49 (verification progress, ADR 0103), in this order.
+     * (GitHub App, ADR 0102), V49 (verification progress, ADR 0103), V52 (fixed problems) and V53 (totals per query,
+     * ADR 0112), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -186,7 +195,8 @@ class LogicScriptsTest {
                 parts("V47__wont_fix.sql").grants(),
                 parts("V48__github_app.sql").grants(),
                 parts("V49__verification_progress.sql").grants(),
-                parts("V52__fixed_problems.sql").grants());
+                parts("V52__fixed_problems.sql").grants(),
+                parts("V53__query_hourly.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

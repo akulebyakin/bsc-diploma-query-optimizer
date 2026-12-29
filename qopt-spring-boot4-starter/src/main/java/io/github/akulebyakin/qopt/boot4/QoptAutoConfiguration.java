@@ -69,7 +69,7 @@ public class QoptAutoConfiguration {
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
                     properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource(),
                     properties.getBackgroundSampleRate(), properties.isCountRows(), appVersion,
-                    properties.getSampleRate());
+                    properties.getSampleRate(), properties.isRunOutcomes());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {
@@ -159,6 +159,24 @@ public class QoptAutoConfiguration {
                         && !beans.containsBean("qoptTemporalInterceptor")) {
                     LOG.warn("qopt does not name the Temporal activities of this application:"
                             + " add the dependency qopt-temporal");
+                }
+            };
+        }
+    }
+
+    /** Unread messages of the Kafka topics (ADR 0113); only with {@code qopt.run-outcomes=true}. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.kafka.config.KafkaListenerEndpointRegistry")
+    @ConditionalOnProperty(prefix = "qopt", name = "run-outcomes", havingValue = "true")
+    static class KafkaConfiguration {
+
+        @Bean
+        SmartInitializingSingleton qoptKafkaLag(ObjectProvider<Collector> collector,
+                ObjectProvider<org.springframework.kafka.config.KafkaListenerEndpointRegistry> listeners) {
+            return () -> {
+                Collector target = collector.getIfAvailable();
+                if (target != null) {
+                    target.watchQueues(new KafkaLag(new Once<>(listeners::getIfAvailable)));
                 }
             };
         }

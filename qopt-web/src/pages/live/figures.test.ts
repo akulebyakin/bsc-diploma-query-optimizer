@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EndpointTimes } from '@/shared/api';
-import {
-  chartPoints,
-  databaseShare,
-  extremes,
-  hasBackground,
-  ms,
-  namedShare,
-  totalTime,
-  visibleEndpoints,
-} from './figures';
+import { chartPoints, hasBackground, ms, totalTime, visibleEndpoints } from './figures';
 
 const endpoint = (over: Partial<EndpointTimes>): EndpointTimes => ({
   name: 'GET /',
@@ -43,10 +34,8 @@ describe('figures of the Live page (ADR 0076)', () => {
     ]);
   });
 
-  it('knows how many queries ran in work with a name (ADR 0086)', () => {
-    const other = endpoint({ name: 'OTHER Report.run', kind: 'OTHER', requests: 5, queriesPerRequest: 2 });
-    expect(namedShare([])).toBeNull();
-    expect(namedShare([fast, other])).toBe(0.75);
+  it('knows background work (ADR 0086)', () => {
+    const other = endpoint({ name: 'OTHER Report.run', kind: 'OTHER' });
     expect(hasBackground([fast, slow])).toBe(false);
     expect(hasBackground([fast, other])).toBe(true);
   });
@@ -61,11 +50,6 @@ describe('figures of the Live page (ADR 0076)', () => {
       '412 ms',
       '2,140 ms',
     ]);
-  });
-
-  it('gives the database share only when the response was measured', () => {
-    expect(databaseShare({ response: 412, database: 356 })).toBe('86% in the database');
-    expect(databaseShare({ response: null, database: 356 })).toBeNull();
   });
 
   it('sorts by the chosen column, endpoints without that time last, and filters by name', () => {
@@ -83,11 +67,6 @@ describe('figures of the Live page (ADR 0076)', () => {
     expect(names(visibleEndpoints(all, { q: ' JOB ', sort: 'requests', order: 'desc' }))).toEqual([
       'JOB Old.run',
     ]);
-  });
-
-  it('names the slowest and the fastest endpoint, none without requests', () => {
-    expect(extremes([old, fast, slow])).toEqual({ slowest: slow, fastest: fast });
-    expect(extremes([])).toBeNull();
   });
 
   it('puts the points on the time axis of the whole period, gaps included', () => {

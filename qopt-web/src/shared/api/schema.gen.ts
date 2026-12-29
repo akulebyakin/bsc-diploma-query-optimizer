@@ -270,6 +270,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/live/query-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get figures per query and per origin
+         * @description Which queries ran in a period, how often and how long, and what ran them: HTTP requests, message listeners,
+         *     Temporal activities, jobs or asynchronous methods (Live page, ADR 0112). The last hour is read statement by
+         *     statement; longer periods come from hourly totals, so they start at a full hour. `origin`, `endpoint` and
+         *     `sort` change `queries`, which has at most 50 entries; `origin` also changes `latest`, the single executions of
+         *     the last minute.
+         */
+        get: operations["getQueryStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/live/queries": {
         parameters: {
             query?: never;
@@ -2269,6 +2296,153 @@ export interface components {
             /** @description Upper bound of the interval */
             ciUpper: number;
             verdict: components["schemas"]["Verdict"];
+        };
+        /** @description Figures of the queries of a period (ADR 0112) */
+        QueryStatistics: {
+            /**
+             * Format: date-time
+             * @description Start of the period
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description End of the period, the moment of the answer
+             */
+            endAt: string;
+            total: components["schemas"]["QueryFigures"];
+            /** @description Length of one step of the series */
+            stepSeconds: number;
+            /** @description All queries over time; steps without executions are left out */
+            series: components["schemas"]["QueryStatisticsPoint"][];
+            /** @description What ran the queries, the most time first */
+            origins: components["schemas"]["OriginStatistics"][];
+            /** @description The first queries in the wanted order */
+            queries: components["schemas"]["QueryEntry"][];
+            /** @description Queries left out of `queries` */
+            omittedQueries: number;
+            latest: components["schemas"]["LatestQueries"];
+        };
+        /** @description Single executions of the last minute, or of the minute before the last execution when nothing ran since */
+        LatestQueries: {
+            /**
+             * Format: date-time
+             * @description Start of this minute
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description End of this minute; the `endAt` of the answer when it is the last one
+             */
+            endAt: string;
+            /** @description Executions that started in this minute */
+            executions: number;
+            /** @description What ran, each query of an endpoint once */
+            queries: components["schemas"]["LatestQuery"][];
+            /** @description Executions, oldest first. Of many: those that failed or took longest and a sample, about 500 */
+            shown: components["schemas"]["QueryExecution"][];
+        };
+        /** @description A query of an endpoint */
+        LatestQuery: {
+            /** @description SQL without values */
+            query: string;
+            /**
+             * @description What ran it
+             * @enum {string}
+             */
+            origin: "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+            /** @description Name of the endpoint; null outside any work */
+            endpoint?: string | null;
+        };
+        /** @description One execution of a query */
+        QueryExecution: {
+            /** @description Id of the execution */
+            id: number;
+            /**
+             * Format: date-time
+             * @description Start
+             */
+            startedAt: string;
+            /** @description Duration */
+            durationMs: number;
+            /** @description Whether it ended with an error of the database or the driver */
+            failed: boolean;
+            /** @description Position of its query in `queries`, from 0 */
+            queryIndex: number;
+        };
+        /** @description Executions of a group of queries; the times are null without executions */
+        QueryFigures: {
+            /** @description Executions */
+            executions: number;
+            /** @description Executions that ended with an error of the database or the driver */
+            failed: number;
+            /** @description Time of all executions together */
+            totalMs: number;
+            /** @description Mean time of one execution */
+            meanMs?: number | null;
+            /** @description 95th percentile, from a histogram (less than 9 % off) */
+            p95Ms?: number | null;
+            /** @description Longest execution */
+            maxMs?: number | null;
+        };
+        /** @description Executions that started in one step */
+        QueryStatisticsPoint: {
+            /**
+             * Format: date-time
+             * @description Start of the step
+             */
+            startAt: string;
+            /** @description Executions */
+            executions: number;
+            /** @description Executions that ended with an error */
+            failed: number;
+            /** @description Time of these executions together */
+            totalMs: number;
+        };
+        /** @description One technology that ran queries */
+        OriginStatistics: {
+            /**
+             * @description OTHER = threads without a known origin and statements outside any work, such as at start-up
+             * @enum {string}
+             */
+            origin: "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+            figures: components["schemas"]["QueryFigures"];
+            /** @description Its queries over time; steps without executions are left out */
+            series: components["schemas"]["QueryStatisticsPoint"][];
+            /** @description Its endpoints, listeners, activities or jobs, the most time first */
+            endpoints: components["schemas"]["EndpointQueryFigures"][];
+        };
+        /** @description The queries of one endpoint or background work */
+        EndpointQueryFigures: {
+            /** @description Name of the endpoint; null for statements outside any work */
+            name?: string | null;
+            figures: components["schemas"]["QueryFigures"];
+        };
+        /** @description The same query from the same place in the code and the same endpoint */
+        QueryEntry: {
+            /** @description Id of the query, the same for all its places and endpoints */
+            id: number;
+            /** @description SQL without values */
+            query: string;
+            /**
+             * @description What ran it
+             * @enum {string}
+             */
+            origin: "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+            /** @description Name of the endpoint; null outside any work */
+            endpoint?: string | null;
+            /** @description Class, method and line that ran it; null when unknown */
+            placeInCode?: string | null;
+            figures: components["schemas"]["QueryFigures"];
+            /** @description Mean rows of one execution; null when not counted */
+            rowsRead?: number | null;
+            /** @description Open problems of this query at this endpoint */
+            problems: components["schemas"]["QueryProblem"][];
+        };
+        /** @description An open problem of a query */
+        QueryProblem: {
+            /** @description Id of the problem */
+            id: number;
+            type: components["schemas"]["ProblemType"];
         };
         /** @description Queries inside the runs of one endpoint (ADR 0101) */
         RunQueries: {
@@ -4564,6 +4738,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EndpointAnalytics"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getQueryStatistics: {
+        parameters: {
+            query?: {
+                /** @description Statements that started within this time before the request; `all` = since the first one */
+                period?: "5m" | "1h" | "24h" | "7d" | "all";
+                /** @description What the application ran for; ALL turns the filter off */
+                source?: "ALL" | "APPLICATION" | "TESTS";
+                /** @description What ran the query; ALL turns the filter off */
+                origin?: "ALL" | "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+                /** @description Only queries of this endpoint, compared exactly ("GET /owners") */
+                endpoint?: string;
+                /** @description Order of the queries, the largest first: total time, mean time or number of executions */
+                sort?: "TIME" | "SLOWEST" | "FREQUENT";
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryStatistics"];
                 };
             };
             401: components["responses"]["Unauthorized"];
