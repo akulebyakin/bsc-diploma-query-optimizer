@@ -19,7 +19,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 
 ## 2. Structure and normalization (third normal form)
 
-50 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
+53 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
 
 | Block | Tables | Purpose |
 |---|---|---|

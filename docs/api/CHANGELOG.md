@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.25.0 - 2026-12-29
+### Added
+- `getQueryStatistics` (`GET /projects/{projectId}/live/query-statistics`); schemas `QueryStatistics`, `QueryFigures`,
+  `QueryStatisticsPoint`, `OriginStatistics`, `EndpointQueryFigures`, `QueryEntry`, `QueryProblem` (ADR 0112). Additive.
+
 ## 0.24.0 - 2026-12-29
 ### Added
 - `ProblemDetail.fixTitle`; `PlannedFix.liveMeasure` with the schema `LiveMeasure`; `EndpointTimes.lastRequestAt`; `RunQueries.latest` with the

@@ -1,0 +1,275 @@
+{
+  "summary" : "What ran the queries of the demo project, and the queries with the most time",
+  "value" : {
+    "startAt" : "2026-12-23T05:00:00Z",
+    "endAt" : "2026-12-29T19:33:55.277023525Z",
+    "total" : {
+      "executions" : 1026,
+      "failed" : 1,
+      "totalMs" : 911.475,
+      "meanMs" : 0.888,
+      "p95Ms" : 7.653,
+      "maxMs" : 10.5
+    },
+    "stepSeconds" : 25200,
+    "series" : [ {
+      "startAt" : "2026-12-23T05:00:00Z",
+      "executions" : 1026,
+      "failed" : 1,
+      "totalMs" : 911.475
+    } ],
+    "origins" : [ {
+      "origin" : "HTTP",
+      "figures" : {
+        "executions" : 1025,
+        "failed" : 1,
+        "totalMs" : 904.975,
+        "meanMs" : 0.883,
+        "p95Ms" : 7.653,
+        "maxMs" : 10.5
+      },
+      "series" : [ {
+        "startAt" : "2026-12-23T05:00:00Z",
+        "executions" : 1025,
+        "failed" : 1,
+        "totalMs" : 904.975
+      } ],
+      "endpoints" : [ {
+        "name" : "GET /owners",
+        "figures" : {
+          "executions" : 640,
+          "failed" : 0,
+          "totalMs" : 820.085,
+          "meanMs" : 1.281,
+          "p95Ms" : 9.219,
+          "maxMs" : 10.5
+        }
+      }, {
+        "name" : "GET /owners/{ownerId}",
+        "figures" : {
+          "executions" : 380,
+          "failed" : 0,
+          "totalMs" : 83.34,
+          "meanMs" : 0.219,
+          "p95Ms" : 0.28,
+          "maxMs" : 0.28
+        }
+      }, {
+        "name" : "POST /owners/new",
+        "figures" : {
+          "executions" : 2,
+          "failed" : 1,
+          "totalMs" : 0.9,
+          "meanMs" : 0.45,
+          "p95Ms" : 0.9,
+          "maxMs" : 0.9
+        }
+      }, {
+        "name" : "GET /vets.html",
+        "figures" : {
+          "executions" : 3,
+          "failed" : 0,
+          "totalMs" : 0.65,
+          "meanMs" : 0.217,
+          "p95Ms" : 0.4,
+          "maxMs" : 0.4
+        }
+      } ]
+    }, {
+      "origin" : "OTHER",
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5,
+        "meanMs" : 6.5,
+        "p95Ms" : 6.5,
+        "maxMs" : 6.5
+      },
+      "series" : [ {
+        "startAt" : "2026-12-23T05:00:00Z",
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5
+      } ],
+      "endpoints" : [ {
+        "name" : null,
+        "figures" : {
+          "executions" : 1,
+          "failed" : 0,
+          "totalMs" : 6.5,
+          "meanMs" : 6.5,
+          "p95Ms" : 6.5,
+          "maxMs" : 6.5
+        }
+      } ]
+    } ],
+    "queries" : [ {
+      "id" : 6,
+      "query" : "select o1_0.id,o1_0.first_name,o1_0.last_name from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 40,
+        "failed" : 0,
+        "totalMs" : 390.0,
+        "meanMs" : 9.75,
+        "p95Ms" : 10.432,
+        "maxMs" : 10.5
+      },
+      "rowsRead" : null,
+      "problems" : [ {
+        "id" : 1,
+        "type" : "FULL_SCAN"
+      } ]
+    }, {
+      "id" : 8,
+      "query" : "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 40,
+        "failed" : 0,
+        "totalMs" : 296.0,
+        "meanMs" : 7.4,
+        "p95Ms" : 7.773,
+        "maxMs" : 7.8
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 7,
+      "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 360,
+        "failed" : 0,
+        "totalMs" : 82.8,
+        "meanMs" : 0.23,
+        "p95Ms" : 0.31,
+        "maxMs" : 0.31
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 7,
+      "query" : "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "figures" : {
+        "executions" : 360,
+        "failed" : 0,
+        "totalMs" : 79.14,
+        "meanMs" : 0.22,
+        "p95Ms" : 0.28,
+        "maxMs" : 0.28
+      },
+      "rowsRead" : null,
+      "problems" : [ {
+        "id" : 3,
+        "type" : "N_PLUS_ONE"
+      } ]
+    }, {
+      "id" : 5,
+      "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm:98",
+      "figures" : {
+        "executions" : 200,
+        "failed" : 0,
+        "totalMs" : 51.285,
+        "meanMs" : 0.256,
+        "p95Ms" : 0.326,
+        "maxMs" : 0.33
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 8,
+      "query" : "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+      "origin" : "OTHER",
+      "endpoint" : null,
+      "placeInCode" : null,
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 6.5,
+        "meanMs" : 6.5,
+        "p95Ms" : 6.5,
+        "maxMs" : 6.5
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 5,
+      "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
+      "origin" : "HTTP",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner:165",
+      "figures" : {
+        "executions" : 20,
+        "failed" : 0,
+        "totalMs" : 4.2,
+        "meanMs" : 0.21,
+        "p95Ms" : 0.21,
+        "maxMs" : 0.21
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 1,
+      "query" : "insert into owners (address,city,first_name,last_name,telephone,id) values (?,?,?,?,?,default)",
+      "origin" : "HTTP",
+      "endpoint" : "POST /owners/new",
+      "placeInCode" : "OwnerController.processCreationForm",
+      "figures" : {
+        "executions" : 2,
+        "failed" : 1,
+        "totalMs" : 0.9,
+        "meanMs" : 0.45,
+        "p95Ms" : 0.9,
+        "maxMs" : 0.9
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 2,
+      "query" : "select v1_0.id,v1_0.first_name,v1_0.last_name from vets v1_0",
+      "origin" : "HTTP",
+      "endpoint" : "GET /vets.html",
+      "placeInCode" : "VetController.showVetList:51",
+      "figures" : {
+        "executions" : 1,
+        "failed" : 0,
+        "totalMs" : 0.4,
+        "meanMs" : 0.4,
+        "p95Ms" : 0.4,
+        "maxMs" : 0.4
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    }, {
+      "id" : 4,
+      "query" : "select s1_0.vet_id,s1_0.specialty_id from vet_specialties s1_0 where s1_0.vet_id in (?,?)",
+      "origin" : "HTTP",
+      "endpoint" : "GET /vets.html",
+      "placeInCode" : "VetController.showVetList:51",
+      "figures" : {
+        "executions" : 2,
+        "failed" : 0,
+        "totalMs" : 0.25,
+        "meanMs" : 0.125,
+        "p95Ms" : 0.13,
+        "maxMs" : 0.13
+      },
+      "rowsRead" : null,
+      "problems" : [ ]
+    } ],
+    "omittedQueries" : 0
+  }
+}

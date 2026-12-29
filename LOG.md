@@ -2776,3 +2776,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/tester-guide.md`, `petclinic-demo-answers.md`, `img/guide-*.png`; demo branch `usability-test` at `b4e8af8`.
 - Next: participant P5 on this version. Open from P3 and P4: one fix for several problems shown once, tests that start by themselves, a button instead of opening pages by hand, a search in the demo that is really slow.
 - Open questions: none.
+
+## 2026-12-29 - coding role (figures per query)
+- Done: hourly totals per query (V53) written by qopt-ingest, `getQueryStatistics` with origins (HTTP, Kafka, Temporal, jobs and others), queries by time, mean or number, and their open problems (ADR 0112). No change of the collector. API 0.25.0.
+- Files: `docs/decisions/0112-figures-per-query-on-the-live-page.md`, `V53__query_hourly.sql`, `docs/database/`, `docs/api/`, `qopt-ingest/.../IngestRepository.java`, `qopt-api/.../live`.
+- Next: the Live page in the look the owner chooses; then the cheap new signals of the collector with an overhead measurement.
+- Open questions: the look of the page (three mockups).

@@ -1,0 +1,20 @@
+{
+  "summary" : "Nothing received yet",
+  "value" : {
+    "startAt" : "2026-12-28T19:00:00Z",
+    "endAt" : "2026-12-29T19:33:55.340280484Z",
+    "total" : {
+      "executions" : 0,
+      "failed" : 0,
+      "totalMs" : 0.0,
+      "meanMs" : null,
+      "p95Ms" : null,
+      "maxMs" : null
+    },
+    "stepSeconds" : 7200,
+    "series" : [ ],
+    "origins" : [ ],
+    "queries" : [ ],
+    "omittedQueries" : 0
+  }
+}
