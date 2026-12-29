@@ -6,7 +6,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 ## 0.25.0 - 2026-12-29
 ### Added
 - `getQueryStatistics` (`GET /projects/{projectId}/live/query-statistics`); schemas `QueryStatistics`, `QueryFigures`,
-  `QueryStatisticsPoint`, `OriginStatistics`, `EndpointQueryFigures`, `QueryEntry`, `QueryProblem` (ADR 0112). Additive.
+  `QueryStatisticsPoint`, `OriginStatistics`, `EndpointQueryFigures`, `QueryEntry`, `QueryProblem`, `LatestQueries`, `LatestQuery`,
+  `QueryExecution` (ADR 0112). Additive.
 
 ## 0.24.0 - 2026-12-29
 ### Added

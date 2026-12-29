@@ -38,6 +38,16 @@ const background: Record<string, MockTimes> = {
     queries: 3,
     isNew: true,
   },
+  'ACTIVITY ReminderWorkflow/LoadVisits': {
+    requests: 180,
+    application: 24,
+    database: 61,
+    p95: 210,
+    min: 18,
+    max: 480,
+    queries: 2,
+  },
+  'ASYNC AuditLog.write': { requests: 640, application: 1, database: 2, p95: 6, min: 1, max: 24, queries: 1 },
   'OTHER ReportThread.run': {
     requests: 24,
     application: null,

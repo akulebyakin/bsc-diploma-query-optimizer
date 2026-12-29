@@ -21,7 +21,16 @@ final class QueryStatisticsMapper {
                         points(o.series()), o.endpoints().stream()
                                 .map(e -> new QueryStatisticsResponse.Endpoint(e.name(), figures(e.figures())))
                                 .toList())).toList(),
-                s.queries().stream().map(QueryStatisticsMapper::query).toList(), s.omittedQueries());
+                s.queries().stream().map(QueryStatisticsMapper::query).toList(), s.omittedQueries(),
+                latest(s.latest()));
+    }
+
+    private static QueryStatisticsResponse.Latest latest(QueryStatistics.Latest l) {
+        return new QueryStatisticsResponse.Latest(utc(l.from()), utc(l.to()), l.executions(),
+                l.queries().stream().map(q -> new QueryStatisticsResponse.LatestQuery(q.sql(), q.origin(),
+                        q.endpoint())).toList(),
+                l.shown().stream().map(e -> new QueryStatisticsResponse.Execution(e.id(), utc(e.at()),
+                        millis(e.durationNs()), e.failed(), e.query())).toList());
     }
 
     private static QueryStatisticsResponse.Query query(QueryStatistics.Query q) {

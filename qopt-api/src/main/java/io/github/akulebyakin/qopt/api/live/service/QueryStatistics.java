@@ -16,9 +16,10 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param origins        what ran the queries, the most time first
  * @param queries        the first queries in the wanted order
  * @param omittedQueries queries of the filter that are not in {@code queries}
+ * @param latest         single executions of the last minute with any
  */
 public record QueryStatistics(Instant from, Instant to, Figures total, long stepSeconds, List<Step> series,
-        List<Origin> origins, List<Query> queries, long omittedQueries) {
+        List<Origin> origins, List<Query> queries, long omittedQueries, Latest latest) {
 
     /** Figures of a group of executions; {@code p95Ns} is interpolated in the histogram, 0 without executions. */
     public record Figures(long executions, long failed, long durationNs, double p95Ns, long maxNs) {
@@ -47,6 +48,24 @@ public record QueryStatistics(Instant from, Instant to, Figures total, long step
      */
     public record Query(long id, String sql, QueryOrigin origin, String endpoint, String place, Figures figures,
             Double rowsRead, List<Problem> problems) {
+    }
+
+    /**
+     * Single executions of one minute: the last one, or the one before the last execution when nothing ran since.
+     *
+     * @param executions how many started in this minute; {@code shown} can have fewer
+     * @param queries    what ran, each once
+     * @param shown      oldest first
+     */
+    public record Latest(Instant from, Instant to, long executions, List<LatestQuery> queries, List<Execution> shown) {
+    }
+
+    /** A query of an endpoint; {@code endpoint} is {@code null} outside any work. */
+    public record LatestQuery(String sql, QueryOrigin origin, String endpoint) {
+    }
+
+    /** One execution; {@code query} is the position of its query in {@code Latest.queries}. */
+    public record Execution(long id, Instant at, long durationNs, boolean failed, int query) {
     }
 
     /** An open problem of a query. */

@@ -2788,3 +2788,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/decisions/0113-outcomes-of-requests-and-runs.md`, `qopt-protocol`, `qopt-collector-core`, both starters, `qopt-temporal`, `docs/experiments/collector-overhead/PROTOCOL.md` and `scripts/`.
 - Next: outcomes series; if it passes, store and show the values.
 - Open questions: none.
+
+## 2026-12-29 - coding role (Live page with moving dots)
+- Done: the Live page in the look the owner chose (ADR 0112): queries of the last minute as moving dots, one filter by type (HTTP, Kafka, Temporal, jobs, async), list of queries that opens to SQL, code and problems; endpoints stay as a second list. `getQueryStatistics` also answers with single executions (`latest`). Layout, zoom and accessibility checks pass on all devices.
+- Files: `qopt-web/src/pages/live`, `qopt-api/.../live`, `docs/api/`, `docs/ux/ux-specification.md`, `docs/ux/mockups/live-monitoring/`, `docs/decisions/0112-figures-per-query-on-the-live-page.md`.
+- Next: finish the overhead series of `qopt.run-outcomes` (4 of 10 HTTP blocks done) and the background series with a control, then keep only what fits the rule.
+- Open questions: none.

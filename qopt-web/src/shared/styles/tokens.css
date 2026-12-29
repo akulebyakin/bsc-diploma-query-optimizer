@@ -84,6 +84,13 @@
   --color-chart-track: #f1f3f6;
   --color-chart-other: #c5cbd5;
   --color-chart-before: #9aa1ad;
+  /* What ran a query, on the Live page (ADR 0112); RabbitMQ and JMS share the last one. */
+  --color-origin-http: #3554f0;
+  --color-origin-kafka: #c2571a;
+  --color-origin-temporal: #00907c;
+  --color-origin-job: #a23be0;
+  --color-origin-async: #8a6d00;
+  --color-origin-other: #646c79;
   --glow-dot-blur: 0;
   --color-bg-code: #f1f3f6;
 
@@ -194,6 +201,12 @@
     --color-chart-track: #232831;
     --color-chart-other: #3a414e;
     --color-chart-before: #6e7787;
+    --color-origin-http: #4c86f5;
+    --color-origin-kafka: #d9702f;
+    --color-origin-temporal: #17a08f;
+    --color-origin-job: #b266e8;
+    --color-origin-async: #a88a1c;
+    --color-origin-other: #8d95a3;
     --glow-dot-blur: 0.625rem;
     --color-bg-code: #0b0d10;
     --glow-bar: 0 0 0.5rem rgb(155 107 255 / 45%);
@@ -250,6 +263,12 @@
   --color-chart-track: #232831;
   --color-chart-other: #3a414e;
   --color-chart-before: #6e7787;
+  --color-origin-http: #4c86f5;
+  --color-origin-kafka: #d9702f;
+  --color-origin-temporal: #17a08f;
+  --color-origin-job: #b266e8;
+  --color-origin-async: #a88a1c;
+  --color-origin-other: #8d95a3;
   --glow-dot-blur: 0.625rem;
   --color-bg-code: #0b0d10;
   --glow-bar: 0 0 0.5rem rgb(155 107 255 / 45%);

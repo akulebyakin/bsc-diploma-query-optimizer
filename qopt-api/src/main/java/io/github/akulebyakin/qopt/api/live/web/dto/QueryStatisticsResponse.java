@@ -18,7 +18,8 @@ public record QueryStatisticsResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Point> series,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Origin> origins,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Query> queries,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long omittedQueries) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long omittedQueries,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Latest latest) {
 
     /** Schema {@code QueryFigures}: executions of a group of queries. */
     @Schema(name = "QueryFigures")
@@ -69,6 +70,35 @@ public record QueryStatisticsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Figures figures,
             @Schema(types = {"number", "null"}) Double rowsRead,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Problem> problems) {
+    }
+
+    /** Schema {@code LatestQueries}: single executions of one minute. */
+    @Schema(name = "LatestQueries")
+    public record Latest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime endAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long executions,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<LatestQuery> queries,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Execution> shown) {
+    }
+
+    /** Schema {@code LatestQuery}: a query of the executions. */
+    @Schema(name = "LatestQuery")
+    public record LatestQuery(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String query,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = String.class, allowableValues = {
+                    "HTTP", "KAFKA", "RABBIT", "JMS", "TEMPORAL", "JOB", "ASYNC", "OTHER"}) QueryOrigin origin,
+            @Schema(types = {"string", "null"}) String endpoint) {
+    }
+
+    /** Schema {@code QueryExecution}: one execution. */
+    @Schema(name = "QueryExecution")
+    public record Execution(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double durationMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean failed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) int queryIndex) {
     }
 
     /** Schema {@code QueryProblem}: an open problem of the query. */

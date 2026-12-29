@@ -134,5 +134,45 @@ export function queryStatisticsOf(
       .sort((a, b) => ORDER[sort](b.figures) - ORDER[sort](a.figures))
       .slice(0, 50),
     omittedQueries: 0,
+    latest: latestOf(
+      all.filter((q) => origin === 'ALL' || q.origin === origin),
+      project.streaming ? times.endAt : (project.lastDataAt ?? times.endAt),
+    ),
+  };
+}
+
+const DOTS = 480;
+/** The same "random" numbers every time, so that tests and snapshots do not change. */
+const noise = (n: number) => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Single executions of the last minute, each query by its share of the executions, at least a few. */
+function latestOf(all: readonly QueryEntry[], endAt: string): QueryStatistics['latest'] {
+  const now = Date.parse(endAt);
+  const sum = all.reduce((s, q) => s + Math.sqrt(q.figures.executions), 0);
+  const shown = all
+    .flatMap((q, queryIndex) =>
+      Array.from({ length: Math.ceil((DOTS * Math.sqrt(q.figures.executions)) / sum) }, (_, i) => {
+        const n = queryIndex * 1000 + i;
+        const spread = Math.exp((noise(n) + noise(n + 0.3) + noise(n + 0.6) - 1.5) * 1.6);
+        return {
+          id: n + 1,
+          queryIndex,
+          at: now - noise(n + 0.8) * 60_000,
+          durationMs: round((q.figures.meanMs ?? 0) * spread * (noise(n + 0.9) < 0.012 ? 12 : 1)),
+          failed: q.figures.failed > 0 && i < Math.min(2, q.figures.failed),
+        };
+      }),
+    )
+    .sort((a, b) => a.at - b.at)
+    .map(({ at, ...e }) => ({ startedAt: new Date(at).toISOString(), ...e }));
+  return {
+    startAt: new Date(now - 60_000).toISOString(),
+    endAt,
+    executions: shown.length,
+    queries: all.map((q) => ({ query: q.query, origin: q.origin, endpoint: q.endpoint ?? null })),
+    shown,
   };
 }

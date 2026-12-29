@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -97,6 +98,40 @@ public class QueryStatisticsReads {
              ORDER BY q.place, b.bucket
             """;
 
+    private static final String OF_ORIGIN = """
+              FROM statement_event s
+              JOIN statement_text t ON t.id = s.statement_text_id
+              JOIN ingest_batch b ON b.id = s.batch_id
+              LEFT JOIN endpoint en ON en.id = s.endpoint_id
+             WHERE s.project_id = :projectId AND s.started_at >= :from AND s.started_at <= :to
+               AND (CAST(:source AS varchar) IS NULL OR b.source = :source)
+               AND (CAST(:wantedOrigin AS varchar) IS NULL OR :origin = :wantedOrigin)
+            """;
+
+    /**
+     * Single executions of a short time. Of many, the 100 that failed or took longest and a sample of the others; the
+     * step of the sample is a power of two, so that the next answer picks the same ones.
+     */
+    private static final String LATEST = "WITH w AS MATERIALIZED (SELECT s.id, s.started_at, s.duration_ns, s.success,"
+            + " t.normalized_sql, en.name, :origin AS origin, count(*) OVER () AS executions,"
+            + " row_number() OVER (ORDER BY s.success, s.duration_ns DESC, s.id) AS place " + OF_ORIGIN + """
+            )
+            SELECT *
+              FROM w
+             WHERE place <= 100
+                OR id % CAST(power(2, greatest(0, ceil(log(2, executions / 400.0)))) AS bigint) = 0
+             ORDER BY started_at, id
+            """;
+
+    private static final String LAST_HOUR = """
+            SELECT max(t.hour)
+              FROM query_hourly t
+              LEFT JOIN endpoint en ON en.id = t.endpoint_id
+             WHERE t.project_id = :projectId
+               AND (CAST(:source AS varchar) IS NULL OR t.source = :source)
+               AND (CAST(:wantedOrigin AS varchar) IS NULL OR :origin = :wantedOrigin)
+            """;
+
     /** Open problems that are about one query, not about the whole request or an index that nothing needs. */
     private static final String PROBLEMS = """
             SELECT id, type, fingerprint_id, endpoint_id
@@ -146,6 +181,32 @@ public class QueryStatisticsReads {
                         rs.getObject("endpoint_id", Long.class), rs.getString("normalized_sql"), rs.getString("origin"),
                         rs.getString("name"), RunQueryReads.place(rs), sums(rs), rs.getLong("rows_read"),
                         rs.getLong("rows_counted")));
+    }
+
+    /** Executions that started from {@code from} to {@code to}, oldest first; at most about 500 of them. */
+    public List<Execution> latest(long projectId, Instant from, Instant to, String source, String origin) {
+        return jdbc.query(LATEST.replace(":origin", ORIGIN), latestParameters(projectId, source, origin)
+                .addValue("from", Timestamp.from(from)).addValue("to", Timestamp.from(to)),
+                (rs, row) -> new Execution(rs.getLong("id"), rs.getTimestamp("started_at").toInstant(),
+                        rs.getLong("duration_ns"), !rs.getBoolean("success"), rs.getString("normalized_sql"),
+                        rs.getString("origin"), rs.getString("name"), rs.getLong("executions")));
+    }
+
+    /** Start of the last execution; empty before the first. */
+    public Optional<Instant> last(long projectId, String source, String origin) {
+        MapSqlParameterSource parameters = latestParameters(projectId, source, origin);
+        Timestamp hour = jdbc.queryForObject(LAST_HOUR.replace(":origin", ORIGIN), parameters, Timestamp.class);
+        if (hour == null) {
+            return Optional.empty();
+        }
+        parameters.addValue("from", hour).addValue("to", Timestamp.from(hour.toInstant().plus(1, ChronoUnit.HOURS)));
+        return Optional.ofNullable(jdbc.queryForObject("SELECT max(s.started_at)"
+                + OF_ORIGIN.replace(":origin", ORIGIN), parameters, Timestamp.class)).map(Timestamp::toInstant);
+    }
+
+    private static MapSqlParameterSource latestParameters(long projectId, String source, String origin) {
+        return new MapSqlParameterSource("projectId", projectId).addValue("source", source)
+                .addValue("wantedOrigin", origin);
     }
 
     /** Open problems of the queries, the oldest first. */
@@ -214,6 +275,15 @@ public class QueryStatisticsReads {
      */
     public record QueryBucket(int rank, long queries, long fingerprintId, Long endpointId, String sql, String origin,
             String endpoint, String place, Sums sums, long rowsRead, long rowsCounted) {
+    }
+
+    /**
+     * One execution.
+     *
+     * @param executions how many the read time has in all
+     */
+    public record Execution(long id, Instant at, long durationNs, boolean failed, String sql, String origin,
+            String endpoint, long executions) {
     }
 
     /** An open problem of a query at an endpoint. */

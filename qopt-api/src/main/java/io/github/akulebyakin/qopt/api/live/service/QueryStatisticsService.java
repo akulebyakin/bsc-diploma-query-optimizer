@@ -24,7 +24,10 @@ import io.github.akulebyakin.qopt.api.live.persistence.QueryStatisticsReads.Step
 import io.github.akulebyakin.qopt.api.live.persistence.QueryStatisticsReads.Sums;
 import io.github.akulebyakin.qopt.api.live.service.EndpointAnalyticsService.Window;
 import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Endpoint;
+import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Execution;
 import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Figures;
+import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Latest;
+import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.LatestQuery;
 import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Origin;
 import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Problem;
 import io.github.akulebyakin.qopt.api.live.service.QueryStatistics.Query;
@@ -46,6 +49,8 @@ public class QueryStatisticsService {
     static final Duration SINGLE_STATEMENTS = Duration.ofHours(1);
     /** Queries of one answer. */
     static final int MAX_QUERIES = 50;
+    /** Time that the single executions of an answer cover. */
+    static final Duration LATEST = Duration.ofMinutes(1);
 
     private final QueryStatisticsReads reads;
     private final ProjectService projects;
@@ -74,9 +79,10 @@ public class QueryStatisticsService {
         Window window = Window.of(period, reads.firstHour(projectId).orElse(null), now, SINGLE_STATEMENTS);
         Range range = new Range(projectId, window.from(), window.hourly(), source);
         List<EndpointBucket> endpoints = reads.byEndpoint(range);
+        Latest latest = latest(projectId, now, source, origin == null ? null : origin.name());
         if (endpoints.isEmpty()) {
             return new QueryStatistics(window.from(), now, figures(List.of()), window.stepSeconds(), List.of(),
-                    List.of(), List.of(), 0);
+                    List.of(), List.of(), 0, latest);
         }
         List<StepSums> steps = reads.byTime(range, window.stepSeconds(), window.steps());
         List<QueryBucket> queries = reads.queries(range, origin == null ? null : origin.name(), endpoint,
@@ -88,7 +94,25 @@ public class QueryStatisticsService {
         List<Query> shown = queries(projectId, queries);
         return new QueryStatistics(window.from(), now, figures(endpoints.stream().map(EndpointBucket::sums).toList()),
                 window.stepSeconds(), series(steps, window), origins(endpoints, steps, window), shown,
-                queries.isEmpty() ? 0 : queries.getFirst().queries() - shown.size());
+                queries.isEmpty() ? 0 : queries.getFirst().queries() - shown.size(), latest);
+    }
+
+    /** The last minute; when nothing ran in it, the minute that ends with the last execution. */
+    private Latest latest(long projectId, Instant now, String source, String origin) {
+        Instant to = now;
+        List<QueryStatisticsReads.Execution> found = reads.latest(projectId, now.minus(LATEST), now, source, origin);
+        if (found.isEmpty()) {
+            to = reads.last(projectId, source, origin).filter(last -> last.isBefore(now)).orElse(now);
+            found = to.equals(now) ? found : reads.latest(projectId, to.minus(LATEST), to, source, origin);
+        }
+        Map<LatestQuery, Integer> queries = new LinkedHashMap<>();
+        List<Execution> shown = found.stream().map(e -> {
+            LatestQuery query = new LatestQuery(e.sql(), QueryOrigin.valueOf(e.origin()), e.endpoint());
+            queries.putIfAbsent(query, queries.size());
+            return new Execution(e.id(), e.at(), e.durationNs(), e.failed(), queries.get(query));
+        }).toList();
+        return new Latest(to.minus(LATEST), to, found.isEmpty() ? 0 : found.getFirst().executions(),
+                List.copyOf(queries.keySet()), shown);
     }
 
     private static List<Origin> origins(List<EndpointBucket> buckets, List<StepSums> steps, Window window) {

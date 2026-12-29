@@ -1,73 +1,4 @@
 /* Live page (ADR 0076), sizes of the approved mockup in docs/ux/mockups/live-page. */
-.tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-12);
-}
-
-.tile,
-.averageTile {
-  min-width: 0;
-  display: flex;
-  padding: 0.875rem var(--spacing-16);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-surface);
-}
-
-.averageTile {
-  flex: 2 1 26.25rem;
-  flex-wrap: wrap;
-  gap: var(--spacing-8) var(--spacing-24);
-}
-
-.averageText {
-  flex: 1 1 8.125rem;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
-}
-
-.averageChart {
-  flex: 3 1 14.375rem;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
-}
-
-.tile {
-  flex: 1 1 9.375rem;
-  flex-direction: column;
-  gap: var(--spacing-4);
-  color: inherit;
-  text-decoration: none;
-}
-
-a.tile:hover {
-  border-color: var(--color-border-control);
-}
-
-.tileLabel {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-4);
-  min-height: 1.5rem;
-  color: var(--color-text-secondary);
-}
-
-.value {
-  align-self: flex-start;
-  font: 600 1.75rem/2.25rem var(--font-sans);
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-.note {
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
-}
-
 .secondary {
   color: var(--color-text-secondary);
 }
@@ -79,15 +10,6 @@ a.tile:hover {
 }
 
 /* Database and application parts keep one colour each in bars, areas and the legend. */
-.legend {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--spacing-12);
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
-}
-
-.legend > span,
 .shareText > span {
   display: inline-flex;
   align-items: center;
@@ -159,23 +81,11 @@ a.tile:hover {
   vector-effect: non-scaling-stroke;
 }
 
-.p95Swatch {
-  flex: none;
-  width: 0.875rem;
-  border-top: 2px dashed var(--color-text-primary);
-}
-
 .axis {
   display: flex;
   justify-content: space-between;
   font: 400 0.6875rem/1rem var(--font-mono);
   color: var(--color-text-secondary);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-8);
 }
 
 .search {
@@ -229,15 +139,6 @@ a.tile:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-4);
-}
-
-.named {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-4);
-  margin-left: auto;
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
 }
 
 .nameCol {
@@ -549,17 +450,6 @@ a.tile:hover {
   color: var(--color-text-secondary);
 }
 
-.selects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-8);
-}
-
-.selects > * {
-  flex: 1;
-  justify-content: space-between;
-}
-
 /* Phone: name and time, bar, findings in one block per endpoint. */
 .list {
   margin: 0;
@@ -620,10 +510,5 @@ a.tile:hover {
 
   .problemsLink > span {
     min-height: 2rem;
-  }
-
-  .tileLabel button {
-    margin: calc(1.75rem - var(--size-target-min)) -0.625rem calc(-1 * var(--spacing-4));
-    padding: 0.75rem 0 0;
   }
 }

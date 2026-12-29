@@ -1,17 +1,11 @@
 import type { EndpointAnalytics, EndpointAnalyticsPoint, EndpointTimes } from '@/shared/api';
-import { formatCount, formatShare, formatWholeMs } from '@/shared/lib/format';
+import { formatCount, formatWholeMs } from '@/shared/lib/format';
 
 /** Mean times of a group of requests; `response` is null when the collector did not measure it. */
 export interface Means {
   response: number | null;
   database: number;
 }
-
-export const meansOf = (t: {
-  meanResponseMs?: number | null;
-  meanDatabaseMs?: number | null;
-}): Means | null =>
-  t.meanDatabaseMs == null ? null : { response: t.meanResponseMs ?? null, database: t.meanDatabaseMs };
 
 /** The time an endpoint is ranked by: the whole response, or the database part when that is all we know. */
 export const averageOf = (e: EndpointTimes): number => e.meanResponseMs ?? e.meanDatabaseMs;
@@ -37,25 +31,13 @@ export const totalTime = (value: number): string => {
 export const hasBackground = (endpoints: readonly EndpointTimes[]): boolean =>
   endpoints.some((e) => e.kind !== 'HTTP');
 
-/** Share of the SQL statements that ran in work the collector can name; null without statements. */
-export function namedShare(endpoints: readonly EndpointTimes[]): number | null {
-  const count = (list: readonly EndpointTimes[]) =>
-    list.reduce((sum, e) => sum + e.requests * e.queriesPerRequest, 0);
-  const all = count(endpoints);
-  return all === 0 ? null : 1 - count(endpoints.filter((e) => e.kind === 'OTHER')) / all;
-}
-
-export const databaseShare = (m: Means): string | null =>
-  m.response === null || m.response === 0
-    ? null
-    : `${formatShare(Math.min(1, m.database / m.response))} in the database`;
-
 export const splitText = (m: Means): string =>
   m.response === null
     ? `Database ${ms(m.database)}, whole response not measured`
     : `Database ${ms(m.database)}, application ${ms(applicationOf(m))}`;
 
-export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
+export const plural = (count: number, word: string, format: (n: number) => string = String): string =>
+  `${format(count)} ${word}${count === 1 ? '' : 's'}`;
 
 export type SortKey = 'last' | 'requests' | 'average' | 'p95' | 'database';
 export type SortOrder = 'asc' | 'desc';
@@ -82,16 +64,6 @@ export function visibleEndpoints(
       if (x === null || y === null) return Number(x === null) - Number(y === null);
       return order === 'asc' ? x - y : y - x;
     });
-}
-
-/** Slowest and fastest endpoint by mean time; null without requests. */
-export function extremes(
-  endpoints: readonly EndpointTimes[],
-): { slowest: EndpointTimes; fastest: EndpointTimes } | null {
-  const sorted = [...endpoints].sort((a, b) => averageOf(b) - averageOf(a));
-  const slowest = sorted[0];
-  const fastest = sorted[sorted.length - 1];
-  return slowest && fastest ? { slowest, fastest } : null;
 }
 
 export interface ChartPoint {

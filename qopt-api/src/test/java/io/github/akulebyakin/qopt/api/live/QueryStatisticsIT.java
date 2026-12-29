@@ -1,8 +1,11 @@
 package io.github.akulebyakin.qopt.api.live;
 
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.lessThan;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -124,13 +127,46 @@ class QueryStatisticsIT extends AbstractApiIT {
     }
 
     @Test
+    void theLastMinuteOrTheOneBeforeTheLastExecutionHasSingleExecutions() throws Exception {
+        // nothing in the last minute: the one that ends with the last execution
+        statistics("?period=24h")
+                .andExpect(jsonPath("$.latest.executions").value(62))
+                .andExpect(jsonPath("$.latest.shown").value(hasSize(62)));
+        statements(batch, "JOB Report.run", PING, "10 seconds", 1, "7000000", false, "1");
+        rebuild();
+        statistics("?period=24h")
+                .andExpect(jsonPath("$.latest.executions").value(1))
+                .andExpect(jsonPath("$.latest.shown[0].durationMs").value(7.0))
+                .andExpect(jsonPath("$.latest.shown[0].failed").value(true))
+                .andExpect(jsonPath("$.latest.shown[0].queryIndex").value(0))
+                .andExpect(jsonPath("$.latest.queries[0].query").value(PING))
+                .andExpect(jsonPath("$.latest.queries[0].origin").value("JOB"))
+                .andExpect(jsonPath("$.latest.queries[0].endpoint").value("JOB Report.run"));
+        statistics("?origin=KAFKA&source=TESTS").andExpect(jsonPath("$.latest.executions").value(10))
+                .andExpect(jsonPath("$.latest.queries[*].query").value(contains(VISITS)));
+        statistics("?origin=OTHER").andExpect(jsonPath("$.latest.queries[0].endpoint").doesNotExist());
+        statistics("?origin=RABBIT").andExpect(jsonPath("$.latest.shown").value(hasSize(0)));
+    }
+
+    @Test
+    void aBusyMinuteIsASampleWithEverySlowExecution() throws Exception {
+        statements(batch, "JOB Report.run", PING, "20 seconds", 3000, "1000000 + g", true, "1");
+        statements(batch, "JOB Report.run", INVOICE, "20 seconds", 1, "900000000", true, "1");
+        statistics("?origin=JOB")
+                .andExpect(jsonPath("$.latest.executions").value(3001))
+                .andExpect(jsonPath("$.latest.shown.length()").value(both(greaterThan(300)).and(lessThan(600))))
+                .andExpect(jsonPath("$.latest.shown[?(@.durationMs == 900.0)]").value(hasSize(1)));
+    }
+
+    @Test
     void aProjectWithoutStatementsAnswersEmpty() throws Exception {
         project = fixtures.project();
         statistics("").andExpect(status().isOk())
                 .andExpect(jsonPath("$.total.executions").value(0))
                 .andExpect(jsonPath("$.total.meanMs").doesNotExist())
                 .andExpect(jsonPath("$.origins").value(hasSize(0)))
-                .andExpect(jsonPath("$.queries").value(hasSize(0)));
+                .andExpect(jsonPath("$.queries").value(hasSize(0)))
+                .andExpect(jsonPath("$.latest.shown").value(hasSize(0)));
         project = 987_654_321L;
         statistics("").andExpect(status().isNotFound());
     }

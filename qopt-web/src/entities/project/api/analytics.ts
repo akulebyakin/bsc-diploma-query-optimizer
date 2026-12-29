@@ -89,7 +89,7 @@ export interface QueryFilter {
 export function useQueryStatistics(
   projectId: number,
   { period, source, origin, endpoint, sort }: QueryFilter,
-  { batches }: { batches?: number | undefined } = {},
+  { batches, enabled = true }: { batches?: number | undefined; enabled?: boolean } = {},
 ) {
   useRefreshOnBatches(projectId, batches);
   return useQuery({
@@ -108,7 +108,7 @@ export function useQueryStatistics(
       if (endpoint) query.set('endpoint', endpoint);
       return api.get<QueryStatistics>(`/projects/${projectId}/live/query-statistics?${query}`, { signal });
     },
-    enabled: Number.isFinite(projectId),
+    enabled: enabled && Number.isFinite(projectId),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
     meta: { inlineErrors: true },

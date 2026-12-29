@@ -58,6 +58,19 @@ const QUERIES: Record<string, MockQuery[]> = {
     ['insert into payments (order_id, amount, paid_at) values (?, ?, ?)', 'PaymentService.store:66', 1, 0.22],
     ['update orders set status = ? where id = ?', 'PaymentService.store:71', 1, 0.62],
   ],
+  'ACTIVITY ReminderWorkflow/LoadVisits': [
+    [
+      'select v.id, v.pet_id, v.visit_date from visits v where v.visit_date between ? and ?',
+      'LoadVisitsActivity.load:28',
+      1,
+      0.9,
+      42,
+    ],
+    ['select t.id, t.name from types t order by t.name', 'LoadVisitsActivity.load:31', 1, 0.1, 6],
+  ],
+  'ASYNC AuditLog.write': [
+    ['insert into audit_log (actor, action, at) values (?, ?, ?)', 'AuditLog.write:19', 1, 1],
+  ],
   'JOB VisitReminderJob.send': [
     ['select v.id, v.pet_id from visits v where v.visit_date = ?', 'VisitReminderJob.send:37', 1, 0.1, 60],
     [PETS, 'VisitReminderJob.send:40', 60, 0.45, 1],

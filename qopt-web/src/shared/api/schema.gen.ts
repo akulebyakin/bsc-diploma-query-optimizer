@@ -285,7 +285,8 @@ export interface paths {
          * @description Which queries ran in a period, how often and how long, and what ran them: HTTP requests, message listeners,
          *     Temporal activities, jobs or asynchronous methods (Live page, ADR 0112). The last hour is read statement by
          *     statement; longer periods come from hourly totals, so they start at a full hour. `origin`, `endpoint` and
-         *     `sort` change `queries` only; it has at most 50 entries.
+         *     `sort` change `queries`, which has at most 50 entries; `origin` also changes `latest`, the single executions of
+         *     the last minute.
          */
         get: operations["getQueryStatistics"];
         put?: never;
@@ -2319,6 +2320,54 @@ export interface components {
             queries: components["schemas"]["QueryEntry"][];
             /** @description Queries left out of `queries` */
             omittedQueries: number;
+            latest: components["schemas"]["LatestQueries"];
+        };
+        /** @description Single executions of the last minute, or of the minute before the last execution when nothing ran since */
+        LatestQueries: {
+            /**
+             * Format: date-time
+             * @description Start of this minute
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description End of this minute; the `endAt` of the answer when it is the last one
+             */
+            endAt: string;
+            /** @description Executions that started in this minute */
+            executions: number;
+            /** @description What ran, each query of an endpoint once */
+            queries: components["schemas"]["LatestQuery"][];
+            /** @description Executions, oldest first. Of many: those that failed or took longest and a sample, about 500 */
+            shown: components["schemas"]["QueryExecution"][];
+        };
+        /** @description A query of an endpoint */
+        LatestQuery: {
+            /** @description SQL without values */
+            query: string;
+            /**
+             * @description What ran it
+             * @enum {string}
+             */
+            origin: "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+            /** @description Name of the endpoint; null outside any work */
+            endpoint?: string | null;
+        };
+        /** @description One execution of a query */
+        QueryExecution: {
+            /** @description Id of the execution */
+            id: number;
+            /**
+             * Format: date-time
+             * @description Start
+             */
+            startedAt: string;
+            /** @description Duration */
+            durationMs: number;
+            /** @description Whether it ended with an error of the database or the driver */
+            failed: boolean;
+            /** @description Position of its query in `queries`, from 0 */
+            queryIndex: number;
         };
         /** @description Executions of a group of queries; the times are null without executions */
         QueryFigures: {
