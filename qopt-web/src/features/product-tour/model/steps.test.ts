@@ -18,7 +18,7 @@ describe('tourSteps', () => {
 
   it('sends an administrator without projects to register one', () => {
     const connect = tourSteps({ projectId: null, isAdmin: true }).find((s) => s.id === 'connect');
-    expect(connect?.action).toEqual({ label: 'Register a project', to: '/projects' });
+    expect(connect?.action).toEqual({ label: 'Register a project', to: '/projects?register=1' });
   });
 
   it('tells other roles without a project that an administrator registers it', () => {

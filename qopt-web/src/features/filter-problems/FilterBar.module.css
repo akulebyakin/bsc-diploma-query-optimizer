@@ -94,6 +94,46 @@
   justify-content: space-between;
 }
 
+.panel > .endpoints {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.endpoints legend {
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption-strong);
+}
+
+.endpoints > div {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.endpoints label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-8);
+  padding: var(--spacing-4) 0;
+  font: var(--type-code);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.endpoints input {
+  flex: none;
+  margin: 0.125rem 0 0;
+}
+
+@media (--touch) {
+  .endpoints label {
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}
+
 .chips {
   display: flex;
   gap: var(--spacing-8);

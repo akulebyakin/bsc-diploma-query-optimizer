@@ -49,6 +49,7 @@ public record ProblemDetail(
         List<ProblemFact> facts,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<Suggestion> suggestions,
         @Schema(types = {"string", "null"}) String noSuggestionReason,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String fixTitle,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
         List<RelatedProblem> sameQuery,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<TopQuery> topQueries,

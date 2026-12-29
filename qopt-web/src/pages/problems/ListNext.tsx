@@ -41,7 +41,7 @@ export function ListNext({
         ready ? (
           <Chip tone="success" icon="circle-check" label={`Fix: ${ready.speedup?.toFixed(1)}× faster`} />
         ) : p.shareOfTime == null ? undefined : (
-          `${formatShare(p.shareOfTime)} of the time`
+          `${formatShare(p.shareOfTime)} of the SQL time`
         )
       }
     >

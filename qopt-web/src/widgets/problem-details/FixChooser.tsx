@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import {
   Advice,
   FixChange,
+  noTestReason,
   plannedFor,
   shortTitle,
   testable,
@@ -64,7 +65,7 @@ export function FixChooser({
       </Heading>
       <div className={styles.fixes} role={many && !locked ? 'radiogroup' : undefined} aria-label="Fixes">
         {shown.length === 0 ? (
-          <Row title="Change it by hand" test={<LiveLater />}>
+          <Row title={shortTitle(p.fixTitle)} test={<LiveLater />}>
             <Advice
               text={
                 factText(p, 'advice') ??
@@ -202,10 +203,10 @@ function Test({
 }
 
 /** No copy can show the effect: the check is still to come, in the running application. */
-function LiveLater() {
+function LiveLater({ changesData = false }: { changesData?: boolean }) {
   return (
     <Test icon="monitor" text="Can't be tested on a copy. After the change, check it in the running app.">
-      <InfoTip>Fix plan, step "Check live": it compares the requests before and after the change.</InfoTip>
+      <InfoTip label="Why?">{noTestReason(changesData)}</InfoTip>
     </Test>
   );
 }
@@ -236,6 +237,7 @@ function TestOf({
         tone={good ? 'good' : undefined}
         text={
           <>
+            Test result:{' '}
             <b>
               {good
                 ? `${s.speedup?.toFixed(1)}× faster`
@@ -247,10 +249,13 @@ function TestOf({
         }
       >
         <Link to={paths.verification(projectId, s.lastVerificationId)}>Details</Link>
+        {s.verdict === 'INCONCLUSIVE' && mayTest && !quiet ? (
+          <Link to={paths.verify(projectId, s.id)}>Test again</Link>
+        ) : null}
       </Test>
     );
   }
-  if (s.changesData) return <LiveLater />;
+  if (s.changesData) return <LiveLater changesData />;
   if (noCopy)
     return (
       <Test icon="circle" text="Needs a database copy">

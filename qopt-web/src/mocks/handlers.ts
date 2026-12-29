@@ -34,6 +34,7 @@ import type {
   PullRequest,
   LiveIngest,
   ProblemDetail,
+  ProblemType,
   ProblemSummary,
   ProjectMember,
   Role,
@@ -54,6 +55,7 @@ import type {
   VerificationSummary,
   WontFixRequest,
 } from '@/shared/api/types';
+import { fixTitles } from './fix-titles';
 import type { ProblemBody } from '@/shared/api/errors';
 import {
   conditions,
@@ -339,6 +341,9 @@ function toSummary(s: Suggestion): SuggestionSummary {
   };
 }
 
+const slowQuery = (type: ProblemType) =>
+  ['FULL_SCAN', 'PAGE_COUNT_SCAN', 'UNBOUNDED_RESULT', 'FK_WITHOUT_INDEX'].includes(type);
+
 /** The fix plan of a project (ADR 0091). The demo has no live traffic, so changed code works at the next look. */
 function toFixPlan(projectId: number): FixPlan {
   const fixes = db.fixPlan
@@ -351,14 +356,14 @@ function toFixPlan(projectId: number): FixPlan {
       const calls = p.nPlusOne?.repeated ?? (p.measure?.unit === 'TIMES' ? p.measure.value : 1);
       const before = { requests: 40, queriesPerRequest: calls + 3, problemQueriesPerRequest: calls };
       const age = item.codeChangedAt ? Date.now() - Date.parse(item.codeChangedAt) : 0;
-      const needed = s?.kind === 'CREATE_INDEX' ? 5 : 1;
+      const needed = s?.kind === 'CREATE_INDEX' || (!s && slowQuery(p.type)) ? 5 : 1;
       const time = { before: s?.beforeMedianMs ?? 9.6, after: s?.afterMedianMs ?? 1.2 };
       return [
         {
           id: item.id,
           problemId: p.id,
           problemTitle: p.title,
-          title: s?.title ?? p.title,
+          title: s?.title ?? fixTitles[p.type],
           suggestion: s ? toSummary(s) : null,
           step,
           change: s?.change ?? p.facts?.find((f) => f.name === 'advice')?.value ?? 'No ready change',
@@ -388,6 +393,7 @@ function toFixPlan(projectId: number): FixPlan {
           live: step === 'DONE' ? 'WORKS' : 'WAITING',
           liveSeen: step === 'DONE' ? 12 : age > 2000 ? Math.floor(needed / 2) : 0,
           liveNeeded: needed,
+          liveMeasure: p.type === 'HELD_CONNECTION' ? 'CONNECTION' : needed === 5 ? 'TIME' : 'QUERIES',
         },
       ];
     });
@@ -663,6 +669,7 @@ function toProblemDetail(p: (typeof db.problems)[number]): ProblemDetail {
     ...p,
     topQueries,
     facts: p.facts ?? [],
+    fixTitle: fixTitles[p.type],
     leadProblemId: p.id,
     sameQuery: [],
     suggestions,

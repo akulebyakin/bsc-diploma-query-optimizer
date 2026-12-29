@@ -21,6 +21,7 @@ const run = (queries: number, omittedQueries = 0): RunQueries => ({
     { query: 'select 1', placeInCode: null, shareOfRuns: 1, executions: 1, durationMs: 1, rowsRead: null },
   ],
   omittedQueries: 0,
+  latest: [],
   recorded: [
     {
       choice: 'TYPICAL',
@@ -96,7 +97,8 @@ describe('RunQueries (SCR-15, ADR 0101)', () => {
     let failed = false;
     server.use(
       http.get(url, () => {
-        if (failed) return HttpResponse.json({ runs: 4, average: [], omittedQueries: 0, recorded: [] });
+        if (failed)
+          return HttpResponse.json({ runs: 4, average: [], omittedQueries: 0, latest: [], recorded: [] });
         failed = true;
         return HttpResponse.json({ status: 500, code: 'INTERNAL' }, { status: 500 });
       }),

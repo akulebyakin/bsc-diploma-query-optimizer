@@ -241,15 +241,23 @@ a.tile:hover {
 }
 
 .nameCol {
-  width: 28%;
+  width: 24%;
 }
 
 .requestsCol {
-  width: 10%;
+  width: 9%;
+}
+
+.lastCol {
+  width: 13%;
+}
+
+.last {
+  color: var(--color-text-secondary);
 }
 
 .averageCol {
-  width: 21%;
+  width: 19%;
 }
 
 .p95Col {
@@ -268,21 +276,25 @@ a.tile:hover {
 
   .p95Col,
   .totalCol,
-  .table tr > :nth-child(4),
-  .table tr > :nth-child(5) {
+  .table tr > :nth-child(5),
+  .table tr > :nth-child(6) {
     display: none;
   }
 
   .nameCol {
-    width: 33%;
+    width: 27%;
   }
 
   .requestsCol {
-    width: 14%;
+    width: 13%;
+  }
+
+  .lastCol {
+    width: 17%;
   }
 
   .averageCol {
-    width: 26%;
+    width: 20%;
   }
 }
 

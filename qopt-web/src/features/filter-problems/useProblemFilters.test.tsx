@@ -33,13 +33,13 @@ describe('useProblemFilters (filters as URL state, 3.2)', () => {
 
   it('writes a change to the address, keeps the other parameters and leaves defaults out', () => {
     const { result } = setup('/p?type=FULL_SCAN');
-    act(() => result.current.update({ endpoint: 'GET /owners' }));
+    act(() => result.current.update({ endpoint: ['GET /owners'] }));
     const params = new URLSearchParams(result.current.location.search);
     expect(params.get('type')).toBe('FULL_SCAN');
     expect(params.get('endpoint')).toBe('GET /owners');
     act(() => result.current.update({ type: 'ALL' }));
     expect(new URLSearchParams(result.current.location.search).has('type')).toBe(false);
-    expect(result.current.filters.endpoint).toBe('GET /owners');
+    expect(result.current.filters.endpoint).toEqual(['GET /owners']);
   });
 
   it('clears the filters and the search but keeps the sort order', () => {

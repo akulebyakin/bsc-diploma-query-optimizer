@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--spacing-8);
 }
 .head h3 {
@@ -23,6 +24,17 @@
 }
 .list li {
   border-bottom: 1px solid var(--color-border-default);
+}
+.latest {
+  display: grid;
+  grid-template-columns: 1fr auto 4.5rem;
+  align-items: center;
+  gap: var(--spacing-12);
+  min-height: 2.25rem;
+  font: var(--type-caption);
+}
+.latest > :last-child {
+  text-align: right;
 }
 .row {
   width: 100%;

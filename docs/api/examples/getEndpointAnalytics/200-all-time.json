@@ -1,16 +1,16 @@
 {
   "summary" : "Request times of the demo project since its first request, with the findings of each endpoint",
   "value" : {
-    "startAt" : "2026-12-20T10:00:00Z",
-    "endAt" : "2026-12-27T00:43:28.239077972Z",
-    "firstRequestAt" : "2026-12-20T10:37:45.13202Z",
+    "startAt" : "2026-12-23T03:00:00Z",
+    "endAt" : "2026-12-29T18:00:38.725882466Z",
+    "firstRequestAt" : "2026-12-23T03:54:55.453711Z",
     "requests" : 74,
     "measuredRequests" : 74,
     "meanResponseMs" : 25.743,
     "meanDatabaseMs" : 12.229,
     "stepSeconds" : 25200,
     "series" : [ {
-      "startAt" : "2026-12-20T10:00:00Z",
+      "startAt" : "2026-12-23T03:00:00Z",
       "requests" : 74,
       "meanResponseMs" : 25.743,
       "p95ResponseMs" : 43.75,
@@ -19,6 +19,7 @@
     "endpoints" : [ {
       "name" : "GET /owners",
       "kind" : "HTTP",
+      "lastRequestAt" : "2026-12-23T03:58:10.453711Z",
       "requests" : 40,
       "measuredRequests" : 40,
       "meanResponseMs" : 33.977,
@@ -46,6 +47,7 @@
     }, {
       "name" : "GET /owners/{ownerId}",
       "kind" : "HTTP",
+      "lastRequestAt" : "2026-12-23T04:03:50.452711Z",
       "requests" : 30,
       "measuredRequests" : 30,
       "meanResponseMs" : 16.078,
@@ -73,6 +75,7 @@
     }, {
       "name" : "POST /owners/new",
       "kind" : "HTTP",
+      "lastRequestAt" : "2026-12-23T04:03:55.451711Z",
       "requests" : 2,
       "measuredRequests" : 2,
       "meanResponseMs" : 15.95,
@@ -89,6 +92,7 @@
     }, {
       "name" : "GET /vets.html",
       "kind" : "HTTP",
+      "lastRequestAt" : "2026-12-23T04:03:53.451711Z",
       "requests" : 2,
       "measuredRequests" : 2,
       "meanResponseMs" : 15.825,

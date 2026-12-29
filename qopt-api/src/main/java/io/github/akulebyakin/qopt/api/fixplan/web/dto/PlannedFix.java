@@ -32,5 +32,6 @@ public record PlannedFix(
         EndpointLoad after,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LiveCheck.Result live,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveSeen,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveNeeded) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveNeeded,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LiveCheck.Measure liveMeasure) {
 }

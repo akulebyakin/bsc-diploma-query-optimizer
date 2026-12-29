@@ -20,7 +20,7 @@
     "omittedQueries" : 0,
     "recorded" : [ {
       "choice" : "TYPICAL",
-      "startedAt" : "2026-12-21T17:15:39.611459Z",
+      "startedAt" : "2026-12-23T04:01:56.451711Z",
       "durationMs" : 14.84,
       "queries" : [ {
         "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
@@ -79,7 +79,7 @@
       "omittedQueries" : 0
     }, {
       "choice" : "SLOWEST",
-      "startedAt" : "2026-12-21T17:15:21.611459Z",
+      "startedAt" : "2026-12-23T04:01:38.451711Z",
       "durationMs" : 27.8,
       "queries" : [ {
         "query" : "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id from pets p1_0 where p1_0.owner_id=?",
@@ -136,6 +136,57 @@
         } ]
       } ],
       "omittedQueries" : 0
+    } ],
+    "latest" : [ {
+      "startedAt" : "2026-12-23T04:03:50.452711Z",
+      "durationMs" : 13.58,
+      "databaseMs" : 2.58,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:44.452711Z",
+      "durationMs" : 25.61,
+      "databaseMs" : 2.61,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:38.452711Z",
+      "durationMs" : 18.64,
+      "databaseMs" : 2.64,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:32.452711Z",
+      "durationMs" : 11.67,
+      "databaseMs" : 2.67,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:26.452711Z",
+      "durationMs" : 4.7,
+      "databaseMs" : 2.7,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:20.452711Z",
+      "durationMs" : 21.6,
+      "databaseMs" : 2.6,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:14.452711Z",
+      "durationMs" : 14.63,
+      "databaseMs" : 2.63,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:08.452711Z",
+      "durationMs" : 7.66,
+      "databaseMs" : 2.66,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:03:02.452711Z",
+      "durationMs" : 24.69,
+      "databaseMs" : 2.69,
+      "queries" : 12
+    }, {
+      "startedAt" : "2026-12-23T04:02:56.452711Z",
+      "durationMs" : 17.59,
+      "databaseMs" : 2.59,
+      "queries" : 12
     } ]
   }
 }

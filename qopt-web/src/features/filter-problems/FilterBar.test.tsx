@@ -25,18 +25,17 @@ const openFilters = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: /^Filters/ }));
 
 describe('FilterBar (SCR-05)', () => {
-  it('lists "All" and every endpoint of the project', async () => {
-    const { user } = setup();
+  it('takes several endpoints of the project (ADR 0111)', async () => {
+    const { user, onChange } = setup({ endpoint: ['GET /owners'] });
     await openFilters(user);
-    const options = Array.from(
-      screen.getByLabelText<HTMLSelectElement>('Endpoint').options,
-      (o) => o.textContent,
-    );
-    expect(options).toEqual(['All', ...endpoints]);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(endpoints.length);
+    await user.click(screen.getByRole('checkbox', { name: 'GET /vets.html' }));
+    expect(onChange).toHaveBeenLastCalledWith({ endpoint: endpoints });
+    await user.click(screen.getByRole('checkbox', { name: 'GET /owners' }));
+    expect(onChange).toHaveBeenLastCalledWith({ endpoint: [] });
   });
 
   it.each([
-    ['Endpoint', 'GET /vets.html', { endpoint: 'GET /vets.html' }],
     ['Type', 'FULL_SCAN', { type: 'FULL_SCAN' }],
     ['Period', '7d', { period: '7d' }],
   ])('reports a change of %s as a patch', async (label, value, patch) => {
@@ -77,10 +76,10 @@ describe('FilterBar (SCR-05)', () => {
   });
 
   it('counts the filters that are set and removes each with its chip (ADR 0100)', async () => {
-    const { user, onChange } = setup({ endpoint: 'GET /owners', type: 'FULL_SCAN' });
+    const { user, onChange } = setup({ endpoint: ['GET /owners'], type: 'FULL_SCAN' });
     expect(screen.getByRole('button', { name: 'Filters 2 set' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove filter GET /owners' }));
-    expect(onChange).toHaveBeenCalledWith({ endpoint: '' });
+    expect(onChange).toHaveBeenCalledWith({ endpoint: [] });
     await user.click(screen.getByRole('button', { name: 'Remove filter Full table scan' }));
     expect(onChange).toHaveBeenCalledWith({ type: 'ALL' });
   });

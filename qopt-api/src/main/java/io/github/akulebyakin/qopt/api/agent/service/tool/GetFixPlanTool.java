@@ -90,6 +90,10 @@ public class GetFixPlanTool implements AgentTool {
         }
         m.put("queriesPerRequestBefore", live.before() == null ? null : live.before().queriesPerRequest());
         m.put("queriesPerRequestAfter", live.after() == null ? null : live.after().queriesPerRequest());
+        if (live.measure() == LiveCheck.Measure.TIME) {
+            m.put("queryMsBefore", live.before() == null ? null : live.before().problemQueryMs());
+            m.put("queryMsAfter", live.after() == null ? null : live.after().problemQueryMs());
+        }
         if (live.before() != null && live.before().heldMedianMs() != null) {
             m.put("connectionHeldMsBefore", held(live.before()));
             m.put("connectionHeldMsAfter", live.after() == null ? null : held(live.after()));

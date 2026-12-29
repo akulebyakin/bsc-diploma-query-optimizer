@@ -13,9 +13,9 @@ describe('ProductTour (ADR 0057)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     const dialog = await tour();
-    expect(within(dialog).getByText('Step 1 of 6')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 7')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Start the tour' }));
-    for (const title of ['Your project', 'Problems', 'Fix plan']) {
+    for (const title of ['Your project', 'Problems', 'Fix plan', 'Your AI agent']) {
       expect(within(dialog).getByRole('heading', { name: title })).toHaveFocus();
       await user.click(within(dialog).getByRole('button', { name: 'Next' }));
     }
@@ -23,9 +23,8 @@ describe('ProductTour (ADR 0057)', () => {
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
     await user.click(within(dialog).getByRole('link', { name: 'Open connection steps' }));
     await waitFor(() => expect(window.location.pathname).toBe('/projects/1/settings/connection'));
-    // The tour goes on over the connection page with the remaining step.
-    expect(await within(dialog).findByRole('heading', { name: 'Your account' })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Finish' }));
+    // The person sees the page that was asked for, not the next step over it (ADR 0111).
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(JSON.parse(localStorage.getItem(TOUR_STORAGE_KEY)!)).toEqual([1]);
     // The longest walk through the whole app: 1.4 s on a free CI runner, over the default 5 s on a busy one.
   }, 15_000);
@@ -46,7 +45,7 @@ describe('ProductTour (ADR 0057)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'admin@example.org' });
     const dialog = await tour();
-    expect(within(dialog).getByText('Step 1 of 7')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 8')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Welcome to Query Optimizer')).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /Account menu/ }));

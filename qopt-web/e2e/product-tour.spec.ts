@@ -20,7 +20,7 @@ test('the first visit opens the tour, which highlights each section and ends at 
 
   const dialog = page.locator('dialog[data-product-tour]');
   const card = dialog.locator('[data-placed]');
-  for (const title of ['Your project', 'Problems', 'Fix plan', 'Connect your project']) {
+  for (const title of ['Your project', 'Problems', 'Fix plan', 'Your AI agent', 'Connect your project']) {
     await expect(dialog.getByRole('heading', { name: title, exact: true })).toBeFocused();
     await expect(card).toHaveAttribute('data-placed', 'target');
     await dialog.getByRole('button', { name: 'Next' }).click();
@@ -41,14 +41,12 @@ test('the connection step leads to the connection steps of the project', async (
   const tour = page.getByRole('dialog', { name: 'Welcome to Query Optimizer' });
   await expect(tour).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('heading', { name: 'Connect your project' })).toBeVisible();
   await page.getByRole('link', { name: 'Open connection steps' }).click();
   await expect(page).toHaveURL(/\/projects\/1\/settings\/connection$/);
-  // The tour continues over the connection page with the account menu, then closes.
-  const dialog = page.locator('dialog[data-product-tour]');
-  await expect(dialog.getByRole('heading', { name: 'Your account' })).toBeFocused();
-  await dialog.getByRole('button', { name: 'Finish' }).click();
+  // The tour ends with the page that was asked for (ADR 0111).
+  await expect(page.locator('dialog[data-product-tour][open]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Project settings' })).toBeVisible();
 });
 
@@ -58,7 +56,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await SignInPage.as(page, 'admin', '/projects/1/problems');
     const dialog = page.locator('dialog[data-product-tour]');
     await dialog.getByRole('button', { name: 'Start the tour' }).click();
-    for (let i = 0; i < 3; i += 1) await dialog.getByRole('button', { name: 'Next' }).click();
+    for (let i = 0; i < 4; i += 1) await dialog.getByRole('button', { name: 'Next' }).click();
     await expect(dialog.getByRole('heading', { name: 'Connect your project' })).toBeFocused();
     const result = await new AxeBuilder({ page })
       .include('[data-product-tour]')

@@ -24,6 +24,7 @@ import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 
@@ -205,9 +206,10 @@ public class FixPlanService {
                 ? rows.since(row.endpointId(), row.fingerprintId(), since) : EndpointLoad.NONE;
         HeldTime heldAfter = fixed ? row.heldAfter() : held && measurable && since != null
                 ? rows.heldSince(row.endpointId(), since) : null;
-        LiveCheck live = fixed ? LiveCheck.worked(row.before(), row.heldBefore(), after, heldAfter)
+        RecommendationKind kind = suggestion == null ? null : suggestion.summary().kind();
+        LiveCheck live = fixed ? LiveCheck.worked(row.type(), kind, row.before(), row.heldBefore(), after, heldAfter)
                 : held && measurable ? LiveCheck.ofHeldConnection(row.before(), row.heldBefore(), since, after, heldAfter)
-                : LiveCheck.of(suggestion == null ? null : suggestion.summary().kind(), row.before(), since, after);
+                : LiveCheck.of(row.type(), kind, row.before(), since, after);
         FixStep step = step(suggestion, changed, live.result() == LiveCheck.Result.WORKS
                 || !measurable && runsNewCode(row));
         Instant fixedAt = fixed ? row.fixedAt() : null;
@@ -215,10 +217,12 @@ public class FixPlanService {
             fixedAt = clock.instant();
             rows.fixed(row.id(), row.codeChangedAt(), fixedAt, after, heldAfter);
         }
-        String problemTitle = ProblemTexts.title(row.type(), row.statement(),
-                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject(), row.endpoint()));
+        ProblemTexts.Evidence evidence = new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject(),
+                row.endpoint());
+        String problemTitle = ProblemTexts.title(row.type(), row.statement(), evidence);
         return new PlannedFix(row.id(), row.problemId(), problemTitle,
-                suggestion == null ? problemTitle : suggestion.summary().title(), suggestion,
+                suggestion == null ? ProblemTexts.fixTitle(row.type(), row.statement(), evidence)
+                        : suggestion.summary().title(), suggestion,
                 suggestion != null ? suggestion.change() : row.advice() != null ? row.advice() : NO_ADVICE,
                 step, row.endpoint(),
                 ProblemTexts.placeInCode(row.type(), row.className(), row.methodName()), row.lineNumber(), row.statement(),

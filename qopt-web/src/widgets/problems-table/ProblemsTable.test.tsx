@@ -48,7 +48,9 @@ function setup({
   return { user: userEvent.setup(), onOpen, onSort, sorted };
 }
 
-const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row');
+const allRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row');
+/** Without the headings of the endpoints. */
+const bodyRows = () => allRows().filter((r) => r.dataset.problemId);
 
 describe('ProblemsTable (SCR-05)', () => {
   it('shows one row per problem in the given order, with its endpoint, size and fix', () => {
@@ -60,20 +62,36 @@ describe('ProblemsTable (SCR-05)', () => {
         'href',
         `/projects/1/problems/${p.id}`,
       );
-      // the problem of a group stands below it, which has the endpoint
-      if (p.endpoint && p.id !== 101) expect(rows[i]).toHaveTextContent(p.endpoint);
       // the heading of a group has its problems below it instead of a fix (ADR 0110)
-      expect(rows[i]).toHaveTextContent(p.type === 'CHATTY_REQUEST' ? '1 problem' : `Fix of ${p.id}`);
+      expect(rows[i]).toHaveTextContent(p.type === 'CHATTY_REQUEST' ? 'problem' : `Fix of ${p.id}`);
     });
+  });
+
+  it('puts the problems of one endpoint under its heading, which folds them (ADR 0111)', async () => {
+    const [a, b, c] = items.filter((p) => p.type !== 'CHATTY_REQUEST') as [
+      ProblemSummary,
+      ProblemSummary,
+      ProblemSummary,
+    ];
+    const rows = [a, b, c].map((p, i) => ({ ...p, endpoint: i === 2 ? 'GET /b' : 'GET /a' }));
+    const { user } = setup({ rows });
+    const heading = allRows().find((r) => !r.dataset.problemId)!;
+    expect(heading).toHaveTextContent('GET /a2 problems');
+    expect(allRows()).toHaveLength(4);
+    await user.click(within(heading).getByRole('button', { name: 'Problems of GET /a', expanded: true }));
+    expect(bodyRows()).toHaveLength(1);
+    // the whole heading is a target too
+    await user.click(heading);
+    expect(bodyRows()).toHaveLength(3);
   });
 
   it('marks the sorted column with aria-sort and asks for the other direction', async () => {
     const { user, onSort } = setup({ order: 'asc' });
-    expect(screen.getByRole('columnheader', { name: /Share of time/ })).toHaveAttribute(
+    expect(screen.getByRole('columnheader', { name: /^Share of SQL time/ })).toHaveAttribute(
       'aria-sort',
       'ascending',
     );
-    await user.click(screen.getByRole('button', { name: /Share of time/ }));
+    await user.click(screen.getByRole('button', { name: /^Share of SQL time/ }));
     expect(onSort).toHaveBeenLastCalledWith('share');
   });
 
@@ -128,7 +146,8 @@ describe('ProblemsTable (SCR-05)', () => {
       ],
     });
     const [first, second] = bodyRows();
-    expect(first).toHaveTextContent(lead.endpoint!);
+    expect(allRows()[0]).toHaveTextContent(lead.endpoint!);
+    expect(first).toHaveTextContent(lead.title);
     expect(second).toHaveTextContent('Same cause as above');
     expect(screen.getAllByText('Not measured')).toHaveLength(2);
     expect(screen.queryByText('0%')).toBeNull();

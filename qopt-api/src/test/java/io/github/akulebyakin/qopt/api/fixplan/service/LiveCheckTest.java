@@ -6,7 +6,9 @@ import java.time.Instant;
 
 import io.github.akulebyakin.qopt.api.fixplan.persistence.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.HeldTime;
+import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck.Measure;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck.Result;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 import org.junit.jupiter.api.Test;
@@ -19,17 +21,17 @@ class LiveCheckTest {
     static final EndpointLoad BEFORE = new EndpointLoad(10, 220, 200, 400 * MS);
 
     static Result result(RecommendationKind kind, EndpointLoad after) {
-        return LiveCheck.of(kind, BEFORE, CHANGED, after).result();
+        return LiveCheck.of(ProblemType.N_PLUS_ONE, kind, BEFORE, CHANGED, after).result();
     }
 
     @Test
     void waitsBeforeTheChangeAndForTheFirstRequest() {
-        assertThat(LiveCheck.of(RecommendationKind.N_PLUS_ONE_FIX, BEFORE, null, EndpointLoad.NONE))
+        assertThat(LiveCheck.of(ProblemType.N_PLUS_ONE, RecommendationKind.N_PLUS_ONE_FIX, BEFORE, null, EndpointLoad.NONE))
                 .satisfies(c -> assertThat(c.after()).isNull())
                 .satisfies(c -> assertThat(c.before().queriesPerRequest()).isEqualTo(22))
                 .satisfies(c -> assertThat(c.result()).isEqualTo(Result.WAITING));
         assertThat(result(RecommendationKind.N_PLUS_ONE_FIX, EndpointLoad.NONE)).isEqualTo(Result.WAITING);
-        assertThat(LiveCheck.of(RecommendationKind.N_PLUS_ONE_FIX, EndpointLoad.NONE, CHANGED, BEFORE).result())
+        assertThat(LiveCheck.of(ProblemType.N_PLUS_ONE, RecommendationKind.N_PLUS_ONE_FIX, EndpointLoad.NONE, CHANGED, BEFORE).result())
                 .isEqualTo(Result.WAITING);
     }
 
@@ -51,9 +53,30 @@ class LiveCheckTest {
                 .as("10 % faster is within the noise").isEqualTo(Result.NO_CHANGE);
     }
 
+    /** An index made by hand: as many queries as before, each one faster (ADR 0111). */
+    @Test
+    void aSlowQueryWithoutASuggestionIsJudgedByItsTimeToo() {
+        EndpointLoad once = new EndpointLoad(10, 10, 10, 100 * MS);
+        assertThat(slow(once, null, EndpointLoad.NONE))
+                .satisfies(c -> assertThat(c.result()).isEqualTo(Result.WAITING))
+                .satisfies(c -> assertThat(c.needed()).isEqualTo(5));
+        assertThat(slow(once, CHANGED, new EndpointLoad(2, 2, 2, 2 * MS)).result()).isEqualTo(Result.WAITING);
+        assertThat(slow(once, CHANGED, new EndpointLoad(5, 5, 5, 5 * MS)))
+                .satisfies(c -> assertThat(c.result()).isEqualTo(Result.WORKS))
+                .satisfies(c -> assertThat(c.measure()).isEqualTo(Measure.TIME));
+        assertThat(slow(once, CHANGED, new EndpointLoad(5, 5, 5, 50 * MS)).result()).isEqualTo(Result.NO_CHANGE);
+        assertThat(slow(once, CHANGED, new EndpointLoad(1, 1, 0, 0))).as("pagination makes it another query")
+                .satisfies(c -> assertThat(c.result()).isEqualTo(Result.WORKS))
+                .satisfies(c -> assertThat(c.measure()).isEqualTo(Measure.QUERIES));
+    }
+
+    private static LiveCheck slow(EndpointLoad before, Instant since, EndpointLoad after) {
+        return LiveCheck.of(ProblemType.FULL_SCAN, null, before, since, after);
+    }
+
     @Test
     void saysHowManyRequestsItStillNeeds() {
-        LiveCheck index = LiveCheck.of(RecommendationKind.CREATE_INDEX, BEFORE, CHANGED, new EndpointLoad(3, 3, 3, 3));
+        LiveCheck index = LiveCheck.of(ProblemType.N_PLUS_ONE, RecommendationKind.CREATE_INDEX, BEFORE, CHANGED, new EndpointLoad(3, 3, 3, 3));
         assertThat(index.seen()).isEqualTo(3);
         assertThat(index.needed()).isEqualTo(5);
         LiveCheck rare = LiveCheck.ofHeldConnection(BEFORE, new HeldTime(100, 5, 0, 6_000 * MS), CHANGED, BEFORE,

@@ -82,16 +82,16 @@ export function ProblemsPage() {
   );
   const listed = useMemo(() => withoutGroups(visible), [visible]);
   const groupNote = useCallback(
-    (group: ProblemSummary) => {
-      const all = partsOf(group, problems.data?.items ?? []).length;
-      const here = partsOf(group, visible).length;
+    (group: ProblemSummary, here: number) => {
+      const elsewhere = partsOf(group, problems.data?.items ?? []).length - partsOf(group, visible).length;
+      const all = here + elsewhere;
       return here === all ? `${all} ${all === 1 ? 'problem' : 'problems'}` : `${here} of ${all} problems`;
     },
     [problems.data, visible],
   );
   // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
   // A filter change keeps focus on the filter (3.2.2); the new number of rows is announced instead (4.1.3).
-  const filterKey = [filters.endpoint, filters.type, filters.status, filters.period, filters.q].join('|');
+  const filterKey = [...filters.endpoint, filters.type, filters.status, filters.period, filters.q].join('|');
   const announcedKey = useRef<string | null>(null);
   useEffect(() => {
     if (!problems.data) return;

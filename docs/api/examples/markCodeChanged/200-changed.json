@@ -18,7 +18,7 @@
         "beforeMedianMs" : 97.4,
         "afterMedianMs" : 11.75,
         "lastVerificationId" : 2,
-        "lastTestedAt" : "2027-01-29T02:44:57.168663Z",
+        "lastTestedAt" : "2027-01-31T11:59:38.068288Z",
         "problemIds" : [ 1 ]
       },
       "step" : "CHECK_LIVE",
@@ -26,8 +26,8 @@
       "endpoint" : "GET /owners",
       "placeInCode" : "OwnerController.processFindForm()",
       "runningVerificationId" : null,
-      "addedAt" : "2026-12-28T13:23:05.709360Z",
-      "codeChangedAt" : "2026-12-28T13:23:06.743452Z",
+      "addedAt" : "2026-12-29T18:00:39.875748Z",
+      "codeChangedAt" : "2026-12-29T18:00:40.665067Z",
       "codeChangedBy" : "D. D.",
       "restartedAt" : null,
       "mergedPullRequest" : null,
@@ -43,7 +43,8 @@
       "after" : null,
       "live" : "WAITING",
       "liveSeen" : 0,
-      "liveNeeded" : 5
+      "liveNeeded" : 5,
+      "liveMeasure" : "TIME"
     } ],
     "instructions" : null,
     "repository" : null,

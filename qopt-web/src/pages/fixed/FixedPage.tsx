@@ -61,7 +61,7 @@ export function FixedPage() {
             <tr>
               <th scope="col">Problem</th>
               <th scope="col">Before and after</th>
-              <th scope="col">Fixed by</th>
+              <th scope="col">Fix</th>
               <th scope="col">Date</th>
             </tr>
           </thead>
@@ -99,7 +99,9 @@ function Row({ fix, problem: p, at }: FixedRow) {
         <span className={tableStyles.code}>{p?.endpoint ?? fix?.endpoint}</span>
       </td>
       <td data-label="Before and after">
-        {numbers?.after != null ? (
+        {numbers?.gone ? (
+          numbers.unit
+        ) : numbers?.after != null ? (
           <span className={styles.change}>
             <s>{numbers.before}</s> <span aria-hidden="true">→</span> <b>{numbers.after}</b>
             <small>{numbers.unit}</small>
@@ -110,10 +112,10 @@ function Row({ fix, problem: p, at }: FixedRow) {
           'No longer found'
         )}
       </td>
-      <td data-label="Fixed by">
+      <td data-label="Fix">
         {fix ? (
           <span className={styles.by}>
-            {fix.suggestion ? shortTitle(fix.title) : merged ? null : 'Changed by hand'}
+            {shortTitle(fix.title)}
             {merged ? (
               <a href={merged.url} target="_blank" rel="noreferrer">
                 Pull request #{merged.number}

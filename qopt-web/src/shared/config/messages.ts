@@ -190,6 +190,8 @@ export const PR = {
   APP_HINT:
     'Query Optimizer has no GitHub App yet. GitHub creates it for this platform after one click, then asks for the repositories.',
   CHOICE_HINT: 'The repositories that you gave to the GitHub App and may write to.',
+  CHOICE_MISSING:
+    'GitHub shows a repository only when its owner has added it to the GitHub App and you may write to it. To try a repository of somebody else, fork it in GitHub, press "Add repositories" and choose your fork.',
   NOT_FINISHED: 'GitHub did not connect. Try again.',
   WORKFLOW_HINT:
     'A pull request adds the file .github/workflows/qopt-fix.yml. Claude Code runs there and is paid with your key, which stays in GitHub: the secret ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.',

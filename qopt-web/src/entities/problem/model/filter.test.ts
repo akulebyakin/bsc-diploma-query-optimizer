@@ -60,14 +60,19 @@ const rows = [
 const ids = (list: ProblemSummary[]) => list.map((p) => p.id);
 
 describe('applyProblemFilters', () => {
-  it('shows open problems sorted by share of time by default (US2.4)', () => {
-    expect(ids(applyProblemFilters(rows, defaultProblemFilters))).toEqual([1, 3, 2]);
+  it('sorts open problems by share of time, those of one endpoint together (US2.4, ADR 0111)', () => {
+    expect(ids(applyProblemFilters(rows, defaultProblemFilters))).toEqual([1, 2, 3]);
   });
 
   it('filters by endpoint', () => {
-    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, endpoint: 'GET /vets.html' }))).toEqual([
-      3,
-    ]);
+    expect(
+      ids(applyProblemFilters(rows, { ...defaultProblemFilters, endpoint: ['GET /vets.html'] })),
+    ).toEqual([3]);
+  });
+
+  it('filters by several endpoints', () => {
+    const endpoint = ['GET /vets.html', 'GET /owners'];
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, endpoint }))).toEqual([1, 2, 3]);
   });
 
   it('filters by type', () => {
@@ -76,10 +81,11 @@ describe('applyProblemFilters', () => {
 
   it('shows problems no longer detected only when asked, or all', () => {
     expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, status: 'NOT_DETECTED' }))).toEqual([4]);
-    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, status: 'ALL' }))).toEqual([1, 3, 2, 4]);
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, status: 'ALL' }))).toEqual([1, 2, 4, 3]);
   });
 
-  it('searches title and place in code without regard to letter case', () => {
+  it('searches title, endpoint and place in code without regard to letter case', () => {
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, q: 'get /vets' }))).toEqual([3]);
     expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, q: 'ownerrepository' }))).toEqual([2]);
     expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, q: '  VISITS ' }))).toEqual([1]);
   });
@@ -128,11 +134,15 @@ describe('filters in the URL', () => {
   });
 
   it('writes only values that differ from the defaults, so links stay short', () => {
-    const params = filtersToParams({ ...defaultProblemFilters, endpoint: 'GET /owners', type: 'N_PLUS_ONE' });
+    const params = filtersToParams({
+      ...defaultProblemFilters,
+      endpoint: ['GET /owners'],
+      type: 'N_PLUS_ONE',
+    });
     expect(params.toString()).toBe('endpoint=GET+%2Fowners&type=N_PLUS_ONE');
     expect(filtersFromParams(params)).toEqual({
       ...defaultProblemFilters,
-      endpoint: 'GET /owners',
+      endpoint: ['GET /owners'],
       type: 'N_PLUS_ONE',
     });
   });

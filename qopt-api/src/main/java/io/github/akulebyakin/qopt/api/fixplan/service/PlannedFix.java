@@ -7,7 +7,7 @@ import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 /**
  * One fix of the plan: a suggestion, or the advice of a problem that has none.
  *
- * @param title         what to do: the title of the suggestion, or of the problem
+ * @param title         what to do: the title of the suggestion, or the advice in a few words
  * @param suggestion    null when the problem has only advice
  * @param change        the change in one line
  * @param placeInCode   class and method of its primary problem, null when unknown

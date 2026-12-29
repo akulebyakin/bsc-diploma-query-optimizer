@@ -1,6 +1,6 @@
 import type { ProblemSummary, ProblemType } from '@/shared/api/types';
 
-import { isPartType, partsOf } from './group';
+import { byEndpoint, isPartType, partsOf } from './group';
 import { problemTypeValues } from './labels';
 
 export type StatusFilter = 'OPEN' | 'IN_PLAN' | 'NOT_DETECTED' | 'WONT_FIX' | 'ALL';
@@ -8,7 +8,8 @@ export type PeriodFilter = '24h' | '7d' | '30d';
 export type SortKey = 'share' | 'calls';
 
 export interface ProblemFilters {
-  endpoint: string;
+  /** None = all endpoints. */
+  endpoint: readonly string[];
   type: ProblemType | 'ALL';
   status: StatusFilter;
   period: PeriodFilter;
@@ -18,7 +19,7 @@ export interface ProblemFilters {
 }
 
 export const defaultProblemFilters: ProblemFilters = {
-  endpoint: '',
+  endpoint: [],
   type: 'ALL',
   status: 'OPEN',
   period: '24h',
@@ -33,7 +34,7 @@ const pick = <T extends string>(value: string | null, allowed: readonly T[], fal
 /** Filters live in the URL so a filtered list can be shared and Back works (3.2). */
 export function filtersFromParams(params: URLSearchParams): ProblemFilters {
   return {
-    endpoint: params.get('endpoint') ?? '',
+    endpoint: params.getAll('endpoint').filter(Boolean),
     type: pick<ProblemType | 'ALL'>(params.get('type'), ['ALL', ...problemTypeValues], 'ALL'),
     status: pick(
       params.get('status'),
@@ -49,7 +50,9 @@ export function filtersFromParams(params: URLSearchParams): ProblemFilters {
 
 export function filtersToParams(filters: ProblemFilters): URLSearchParams {
   const params = new URLSearchParams();
+  filters.endpoint.forEach((endpoint) => params.append('endpoint', endpoint));
   (Object.keys(defaultProblemFilters) as (keyof ProblemFilters)[]).forEach((key) => {
+    if (key === 'endpoint') return;
     const value = filters[key];
     if (value !== defaultProblemFilters[key]) params.set(key, value);
   });
@@ -59,7 +62,7 @@ export function filtersToParams(filters: ProblemFilters): URLSearchParams {
 /** "Clear filters" appears when a filter or the search is set; sorting is not a filter. */
 export function hasActiveFilters(filters: ProblemFilters): boolean {
   return (
-    filters.endpoint !== '' ||
+    filters.endpoint.length > 0 ||
     filters.type !== 'ALL' ||
     filters.status !== 'OPEN' ||
     filters.period !== '24h' ||
@@ -131,15 +134,12 @@ export function applyProblemFilters(
   const primary = (p: Row) => (filters.sort === 'calls' ? p.calls : p.shareOfTime);
   const secondary = (p: Row) => (filters.sort === 'calls' ? p.shareOfTime : p.calls);
   const sorted = items
-    .filter((p) => !filters.endpoint || p.endpoint === filters.endpoint)
+    .filter((p) => !filters.endpoint.length || filters.endpoint.includes(p.endpoint ?? ''))
     .filter((p) => filters.type === 'ALL' || p.type === filters.type)
     .filter((p) => filters.status === 'ALL' || tabOf(p) === filters.status)
     .filter(
       (p) =>
-        !q ||
-        p.title.toLowerCase().includes(q) ||
-        (p.placeInCode ?? '').toLowerCase().includes(q) ||
-        p.summary.toLowerCase().includes(q),
+        !q || [p.title, p.endpoint, p.placeInCode, p.summary].some((text) => text?.toLowerCase().includes(q)),
     )
     .sort(
       (a, b) =>
@@ -150,5 +150,5 @@ export function applyProblemFilters(
   // The tabs "Fixed" and "Rejected" and a list of one type name single problems.
   const grouped = filters.type === 'ALL' && !['NOT_DETECTED', 'WONT_FIX'].includes(filters.status);
   const groups = grouped ? items.filter((p) => partsOf(p, items).length > 0) : [];
-  return groupByRequest(groupByLead(sorted, groups), groups, q !== '');
+  return byEndpoint(groupByRequest(groupByLead(sorted, groups), groups, q !== ''));
 }

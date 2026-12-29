@@ -1,30 +1,50 @@
 package io.github.akulebyakin.qopt.api.fixplan.service;
 
 import java.time.Instant;
+import java.util.Set;
 
 import io.github.akulebyakin.qopt.api.fixplan.persistence.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.HeldTime;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 /**
  * Requests of the fix's endpoint before and after the change of the code.
  *
  * @param after null before the code was changed and while no new request came
- * @param seen  new requests, or for an index new executions of the statement, that count
+ * @param seen  new requests, or where the time decides new executions of the statement, that count
  * @param needed how many of them the result needs
+ * @param measure which of the numbers shows the effect
  */
-public record LiveCheck(Load before, Load after, Result result, long seen, long needed) {
+public record LiveCheck(Load before, Load after, Result result, long seen, long needed, Measure measure) {
 
     /** A change of at least 10 % counts, as in the trace of a problem (ADR 0065). */
     static final double QUERIES_TOLERANCE = 0.10;
-    /** Time varies more than counts: an index has to save at least 20 %. */
+    /** Time varies more than counts: a faster statement has to save at least 20 %. */
     static final double TIME_TOLERANCE = 0.20;
-    /** An index is judged after this many executions of the statement. */
+    /** The time is judged after this many executions of the statement. */
     static final int MIN_EXECUTIONS = 5;
 
     /** A held connection is judged after this many runs, and after enough of them to expect this many long holds. */
     static final int MIN_RUNS = 5;
     static final int EXPECTED_LONG_HOLDS = 3;
+
+    /**
+     * Problems of one slow statement: an index or a better condition makes it faster and a page or a cache makes it
+     * rarer, so either is an effect (ADR 0111).
+     */
+    private static final Set<ProblemType> SLOW_STATEMENT = Set.of(ProblemType.FULL_SCAN, ProblemType.PAGE_COUNT_SCAN,
+            ProblemType.UNBOUNDED_RESULT, ProblemType.FK_WITHOUT_INDEX);
+
+    /** The number that shows the effect of a fix. */
+    public enum Measure {
+        /** Executions of the statement in one request. */
+        QUERIES,
+        /** Time of one execution of the statement. */
+        TIME,
+        /** Time a run keeps a connection. */
+        CONNECTION
+    }
 
     /** What the new requests show. */
     public enum Result {
@@ -56,12 +76,27 @@ public record LiveCheck(Load before, Load after, Result result, long seen, long 
     }
 
     /** @param since start of the changed application, null before the change */
-    static LiveCheck of(RecommendationKind kind, EndpointLoad before, Instant since, EndpointLoad after) {
+    static LiveCheck of(ProblemType type, RecommendationKind kind, EndpointLoad before, Instant since,
+                        EndpointLoad after) {
         Load b = Load.of(before, null);
         Load a = since == null ? null : Load.of(after, null);
-        boolean index = kind == RecommendationKind.CREATE_INDEX;
-        return new LiveCheck(b, a, b == null || a == null ? Result.WAITING : judge(kind, b, after, a),
-                a == null ? 0 : index ? after.executions() : after.requests(), index ? MIN_EXECUTIONS : 1);
+        Measure measure = measure(type, kind, b, a);
+        boolean time = measure == Measure.TIME;
+        return new LiveCheck(b, a, b == null || a == null ? Result.WAITING : judge(measure, b, after, a),
+                a == null ? 0 : time ? after.executions() : after.requests(), time ? MIN_EXECUTIONS : 1, measure);
+    }
+
+    /** An index leaves the number of queries as it is; for a slow statement fewer queries are an effect too. */
+    private static Measure measure(ProblemType type, RecommendationKind kind, Load before, Load after) {
+        if (kind == RecommendationKind.CREATE_INDEX) {
+            return Measure.TIME;
+        }
+        boolean slow = SLOW_STATEMENT.contains(type) && before != null && before.problemQueryMs() != null;
+        return slow && (after == null || !fewerQueries(before, after)) ? Measure.TIME : Measure.QUERIES;
+    }
+
+    private static boolean fewerQueries(Load before, Load after) {
+        return after.problemQueriesPerRequest() < before.problemQueriesPerRequest() * (1 - QUERIES_TOLERANCE);
     }
 
     /**
@@ -73,13 +108,16 @@ public record LiveCheck(Load before, Load after, Result result, long seen, long 
                                       HeldTime heldAfter) {
         return new LiveCheck(Load.of(before, heldBefore), since == null ? null : Load.of(after, heldAfter),
                 since == null ? Result.WAITING : judge(heldBefore, heldAfter),
-                since == null ? 0 : heldAfter.runs(), runsNeeded(heldBefore));
+                since == null ? 0 : heldAfter.runs(), runsNeeded(heldBefore), Measure.CONNECTION);
     }
 
     /** A fix that was seen to work, with the numbers of that moment. */
-    static LiveCheck worked(EndpointLoad before, HeldTime heldBefore, EndpointLoad after, HeldTime heldAfter) {
-        return new LiveCheck(Load.of(before, heldBefore), Load.of(after, heldAfter), Result.WORKS, after.requests(),
-                after.requests());
+    static LiveCheck worked(ProblemType type, RecommendationKind kind, EndpointLoad before, HeldTime heldBefore,
+                            EndpointLoad after, HeldTime heldAfter) {
+        Load b = Load.of(before, heldBefore);
+        Load a = Load.of(after, heldAfter);
+        return new LiveCheck(b, a, Result.WORKS, after.requests(), after.requests(),
+                type == ProblemType.HELD_CONNECTION ? Measure.CONNECTION : measure(type, kind, b, a));
     }
 
     private static long runsNeeded(HeldTime before) {
@@ -98,16 +136,14 @@ public record LiveCheck(Load before, Load after, Result result, long seen, long 
         return works ? Result.WORKS : Result.NO_CHANGE;
     }
 
-    private static Result judge(RecommendationKind kind, Load before, EndpointLoad after, Load a) {
-        if (kind == RecommendationKind.CREATE_INDEX) {
-            // an index leaves the number of queries as it is and makes each one faster
+    private static Result judge(Measure measure, Load before, EndpointLoad after, Load a) {
+        if (measure == Measure.TIME) {
             if (after.executions() < MIN_EXECUTIONS || before.problemQueryMs() == null) {
                 return Result.WAITING;
             }
             return a.problemQueryMs() <= before.problemQueryMs() * (1 - TIME_TOLERANCE) ? Result.WORKS
                     : Result.NO_CHANGE;
         }
-        return a.problemQueriesPerRequest() < before.problemQueriesPerRequest() * (1 - QUERIES_TOLERANCE)
-                ? Result.WORKS : Result.NO_CHANGE;
+        return fewerQueries(before, a) ? Result.WORKS : Result.NO_CHANGE;
     }
 }

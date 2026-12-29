@@ -23,6 +23,7 @@ import {
   ButtonLink,
   Card,
   ConfirmDialog,
+  InfoTip,
   InlineError,
   NextStep,
   SegmentedControl,
@@ -223,6 +224,7 @@ function Choose({ projectId }: { projectId: number }) {
             Add repositories
           </a>
         ) : null}
+        <InfoTip label="A repository is not in the list?">{PR.CHOICE_MISSING}</InfoTip>
       </div>
     </form>
   );

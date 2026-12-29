@@ -30,7 +30,7 @@ export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {
     projectId !== null
       ? { label: 'Open connection steps', to: paths.connection(projectId) }
       : isAdmin
-        ? { label: 'Register a project', to: paths.projects }
+        ? { label: 'Register a project', to: `${paths.projects}?register=1` }
         : undefined;
   const steps: TourStep[] = [
     {
@@ -61,6 +61,18 @@ export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {
       text:
         'The fixes you chose. Test them on a copy of your database, change the code, then check them in the running ' +
         'application. What works moves to Fixed.',
+    },
+    {
+      id: 'agent',
+      target: 'account',
+      title: 'Your AI agent',
+      text: 'Claude Code, Codex or Cursor can work with this platform directly over MCP. Connect it once:',
+      points: [
+        'Open Account and press New key under "AI agents".',
+        'Run the command it shows, or add the address and the key to your agent.',
+        'Ask the agent to apply the fixes of the Fix plan. It reports the change by itself.',
+      ],
+      action: { label: 'Connect an agent', to: paths.profile },
     },
     {
       id: 'connect',

@@ -33,3 +33,24 @@ export function groupOf(p: Member, items: readonly ProblemSummary[]): ProblemSum
 /** The rows that are problems to fix: a group with its problems under it is their heading and is not counted. */
 export const withoutGroups = (rows: readonly ProblemSummary[]) =>
   rows.filter((p) => partsOf(p, rows).length === 0);
+
+/** What a row of the list stands under: its endpoint, or that of the problem whose cause it shares (ADR 0111). */
+export function endpointKey(p: ProblemSummary, rows: readonly ProblemSummary[]): string {
+  const lead = rows.find((other) => other.id === p.leadProblemId) ?? p;
+  return lead.endpoint ?? `problem ${lead.id}`;
+}
+
+/** Problems of one endpoint stand together: the first of them sets the place, a request with too many queries leads. */
+export function byEndpoint<T extends ProblemSummary>(rows: readonly T[]): T[] {
+  const blocks = new Map<string, T[]>();
+  for (const p of rows) {
+    const key = endpointKey(p, rows);
+    blocks.set(key, [...(blocks.get(key) ?? []), p]);
+  }
+  return [...blocks.values()].flatMap((block) => {
+    const heading = block.find((p) => partsOf(p, block).length > 0);
+    if (!heading) return block;
+    const parts = block.filter((p) => p !== heading);
+    return [heading, ...parts];
+  });
+}

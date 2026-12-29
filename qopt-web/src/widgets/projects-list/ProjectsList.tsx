@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ConnectionBadge, useProjects } from '@/entities/project';
 import { RegisterProjectDialog } from '@/features/register-project';
 import { E } from '@/shared/config/messages';
@@ -22,7 +22,14 @@ import {
 export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode }) {
   const navigate = useNavigate();
   const projects = useProjects();
+  const [params, setParams] = useSearchParams();
+  // The tour links to the form itself (ADR 0111).
   const [registering, setRegistering] = useState(false);
+  const asked = params.has('register');
+  const close = () => {
+    setRegistering(false);
+    if (asked) setParams({}, { replace: true });
+  };
   const showSkeleton = useDelayedFlag(projects.isPending);
   const registerButton = (
     <Button variant="primary" icon="plus" onClick={() => setRegistering(true)}>
@@ -84,7 +91,7 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
           </tbody>
         </Table>
       )}
-      <RegisterProjectDialog open={registering} onClose={() => setRegistering(false)} />
+      <RegisterProjectDialog open={registering || asked} onClose={close} />
     </>
   );
 }

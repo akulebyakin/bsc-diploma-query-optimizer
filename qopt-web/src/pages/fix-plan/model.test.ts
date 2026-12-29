@@ -32,6 +32,7 @@ function fix(step: FixStep, more: Partial<PlannedFix> = {}, kind: SuggestionKind
     live: 'WAITING',
     liveSeen: 0,
     liveNeeded: 1,
+    liveMeasure: 'QUERIES',
     ...more,
   } satisfies PlannedFix;
 }
@@ -130,10 +131,21 @@ describe('instructionsFor', () => {
 });
 
 describe('effect', () => {
-  it('compares executions per request, and for an index the time of the query', () => {
+  it('compares executions per request, and for a slow query its time', () => {
     const loads = { before: load(44, 22, 9.61), after: load(23, 1, 1.24) };
     expect(effect(fix('DONE', loads))).toEqual({ before: '22', after: '1', unit: 'queries per request' });
-    expect(effect(fix('DONE', loads, 'CREATE_INDEX'))).toEqual({ before: '9.6', after: '1.2', unit: 'ms' });
+    expect(effect(fix('DONE', { ...loads, liveMeasure: 'TIME' }))).toEqual({
+      before: '9.6',
+      after: '1.2',
+      unit: 'ms per query',
+    });
+  });
+
+  it('says in words that the query is gone (ADR 0111)', () => {
+    expect(effect(fix('DONE', { before: load(4, 1), after: load(3, 0) }))).toMatchObject({
+      gone: true,
+      unit: 'Old query no longer runs',
+    });
   });
 
   it('compares the time with a connection, the longest one where only some requests keep it', () => {
@@ -157,7 +169,7 @@ describe('effect', () => {
 
   it('says nothing without recorded requests', () => {
     expect(effect(fix('TEST'))).toBeNull();
-    expect(effect(fix('TEST', { before: load(1, 1, null) }, 'CREATE_INDEX'))).toBeNull();
+    expect(effect(fix('TEST', { before: load(1, 1, null), liveMeasure: 'TIME' }))).toBeNull();
   });
 });
 

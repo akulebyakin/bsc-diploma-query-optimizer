@@ -189,12 +189,20 @@ function NextStep({ result: r, projectId }: { result: VerificationResult; projec
   const add = usePlanFix(projectId);
   if (!problem || !plan) return null;
   const reject = <WontFixButton problem={problem} projectId={projectId} />;
+  const runs = verdict === 'INCONCLUSIVE' ? runsForVerdict(r, r.verification.repetitions) : null;
+  const testAgain = (variant: 'primary' | 'secondary') =>
+    verdict === 'INCONCLUSIVE' && mayPlan ? (
+      <ButtonLink to={`${paths.verify(projectId, s.id)}${runs ? `?runs=${runs}` : ''}`} variant={variant}>
+        {runs ? `Test again with ${runs} runs` : 'Test again'}
+      </ButtonLink>
+    ) : null;
   if (plannedFor(plan.fixes, s.problemId)?.suggestion?.id === s.id)
     return (
       <div className={styles.planOrReject}>
         <ButtonLink to={paths.fixPlan(projectId)} variant="primary">
           Open Fix plan
         </ButtonLink>
+        {testAgain('secondary')}
       </div>
     );
   if (problem.status !== 'OPEN' || plan.fixes.some((f) => f.step === 'DONE' && f.suggestion?.id === s.id))
@@ -219,18 +227,15 @@ function NextStep({ result: r, projectId }: { result: VerificationResult; projec
         {reject}
       </div>
     );
-  const runs = verdict === 'INCONCLUSIVE' ? runsForVerdict(r, r.verification.repetitions) : null;
   return (
     <div className={styles.planOrReject}>
       {verdict !== 'INCONCLUSIVE' ? (
         <ButtonLink to={paths.problem(projectId, s.problemId)} variant="primary">
           Choose another fix
         </ButtonLink>
-      ) : mayPlan ? (
-        <ButtonLink to={`${paths.verify(projectId, s.id)}${runs ? `?runs=${runs}` : ''}`} variant="primary">
-          {runs ? `Test again with ${runs} runs` : 'Test again'}
-        </ButtonLink>
-      ) : null}
+      ) : (
+        testAgain('primary')
+      )}
       {reject}
       {verdict === 'INCONCLUSIVE' && !runs ? (
         <InfoTip>More runs will hardly change this. Use a less busy machine or longer runs.</InfoTip>

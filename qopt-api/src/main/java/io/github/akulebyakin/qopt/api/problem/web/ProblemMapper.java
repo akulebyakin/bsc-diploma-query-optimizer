@@ -6,6 +6,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemItem;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemPage;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
 import io.github.akulebyakin.qopt.api.problem.web.dto.FullScanEvidence;
 import io.github.akulebyakin.qopt.api.problem.web.dto.NPlusOneEvidence;
 import io.github.akulebyakin.qopt.api.PageInfo;
@@ -68,7 +69,7 @@ final class ProblemMapper {
                 toEvidence(details.nPlusOne()), toEvidence(details.fullScan()),
                 details.facts().stream().map(f -> new ProblemFact(f.name(), f.label(), f.value(), f.unit())).toList(),
                 suggestions,
-                noSuggestionReason(details, suggestions), details.sameQuery().stream()
+                noSuggestionReason(details, suggestions), ProblemTexts.fixTitle(item.type()), details.sameQuery().stream()
                         .map(ProblemMapper::toRelated).toList(),
                 details.topQueries().stream().map(q -> toTopQuery(q, topQueryFixes)).toList(),
                 toTrace(details.trace()));

@@ -97,14 +97,13 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
     plan(201);
     renderApp('/projects/1/fix-plan', { as: DEVELOPER });
     const code = await block('Change the code');
-    expect(within(code).getByLabelText('Text for Claude Code')).toHaveTextContent(
+    expect(within(code).getByLabelText('Prompt for the AI agent')).toHaveTextContent(
       'Fix 1201: Load visits in batches',
     );
-    await user.click(within(code).getByRole('button', { name: 'Copy 1 fix for Claude Code' }));
+    await user.click(within(code).getByRole('button', { name: 'Copy prompt for AI agent' }));
     expect(await navigator.clipboard.readText()).toContain('Fix 1201');
-    await user.click(within(code).getByRole('radio', { name: 'By hand' }));
-    // closed in the row, open in "By hand"
-    expect(within(code).getAllByText('@BatchSize(size = 20) on Pet.visits')).toHaveLength(2);
+    // for a change by hand, under "Show the change"
+    expect(within(code).getByText('@BatchSize(size = 20) on Pet.visits')).toBeInTheDocument();
 
     await user.click(within(code).getByRole('button', { name: 'Check live' }));
     const dialog = screen.getByRole('dialog', { name: 'Is the new code running with this fix?' });
@@ -233,9 +232,9 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       plan(201, 204);
       renderApp('/projects/1/fix-plan', { as: DEVELOPER });
       const code = await block('Change the code');
-      expect(within(code).getByRole('button', { name: 'Create pull request with 2 fixes' })).toBeEnabled();
+      expect(within(code).getByRole('button', { name: 'Create pull request in GitHub' })).toBeEnabled();
       await user.click(within(code).getByRole('checkbox', { name: 'Select: Load visits in batches' }));
-      await user.click(within(code).getByRole('button', { name: 'Create pull request with 1 fix' }));
+      await user.click(within(code).getByRole('button', { name: 'Create pull request in GitHub' }));
       const running = await block('Claude Code is changing the code');
       expect(within(running).getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
       expect(db.pullRequests[1]!.pullRequest.fixIds).toEqual([1204]);
@@ -249,8 +248,8 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       const code = await block('Change the code');
       expect(within(code).getByRole('button', { name: 'Test first' })).toBeInTheDocument();
       expect(within(code).getByText('Not tested')).toBeInTheDocument();
-      expect(code).toHaveTextContent('1 fix is not tested. The pull request will say so.');
-      await user.click(within(code).getByRole('button', { name: 'Create pull request with 2 fixes' }));
+      expect(code).toHaveTextContent('1 fix is not tested.');
+      await user.click(within(code).getByRole('button', { name: 'Create pull request in GitHub' }));
       await block('Claude Code is changing the code');
       expect(db.pullRequests[1]!.pullRequest.fixIds).toEqual([1201, 1206]);
     });
@@ -260,9 +259,9 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       plan(204);
       renderApp('/projects/1/fix-plan', { as: DEVELOPER });
       const code = await block('Change the code');
-      await user.click(within(code).getByRole('radio', { name: 'Pull request' }));
-      expect(within(code).getByText('GitHub is not connected')).toBeInTheDocument();
-      expect(within(code).getByText('Ask the owner of the project.')).toBeInTheDocument();
+      expect(within(code).queryByRole('link', { name: /Connect GitHub/ })).not.toBeInTheDocument();
+      await user.click(within(code).getByRole('button', { name: 'How do these work?' }));
+      expect(within(code).getByRole('note')).toHaveTextContent('The owner of the project connects GitHub.');
       expect(within(code).queryByRole('button', { name: /Create pull request/ })).not.toBeInTheDocument();
     });
 
@@ -286,7 +285,7 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       pullRequest({ status: 'FAILED', failure: 'RUN_FAILED', number: null });
       renderApp('/projects/1/fix-plan', { as: DEVELOPER });
       expect(await screen.findByText(PR.FAILURE.RUN_FAILED)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Create pull request with 1 fix' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Create pull request in GitHub' })).toBeEnabled();
     });
 
     it('offers the fixes again after the pull request was closed', async () => {
@@ -295,7 +294,7 @@ describe('FixPlanPage (SCR-19, ADR 0091, ADR 0107)', () => {
       pullRequest({ status: 'CLOSED' });
       renderApp('/projects/1/fix-plan', { as: DEVELOPER });
       expect(await screen.findByText(PR.CLOSED(12))).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Create pull request with 1 fix' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Create pull request in GitHub' })).toBeEnabled();
     });
   });
 });

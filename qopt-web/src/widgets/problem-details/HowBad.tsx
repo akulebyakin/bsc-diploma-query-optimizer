@@ -66,7 +66,7 @@ function ShareLine({ p }: { p: ProblemDetail }) {
   if (p.shareOfTime === null || p.shareOfTime <= 0) return null;
   return (
     <p className={styles.shareLine}>
-      <span>{describeShare(p.shareOfTime)} of the database time</span>
+      <span>{describeShare(p.shareOfTime)} of the SQL time of this endpoint</span>
     </p>
   );
 }

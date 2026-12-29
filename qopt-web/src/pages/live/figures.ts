@@ -57,10 +57,11 @@ export const splitText = (m: Means): string =>
 
 export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-export type SortKey = 'requests' | 'average' | 'p95' | 'database';
+export type SortKey = 'last' | 'requests' | 'average' | 'p95' | 'database';
 export type SortOrder = 'asc' | 'desc';
 
 const sortValue: Record<SortKey, (e: EndpointTimes) => number | null> = {
+  last: (e) => (e.lastRequestAt ? Date.parse(e.lastRequestAt) : null),
   requests: (e) => e.requests,
   average: averageOf,
   p95: (e) => e.p95ResponseMs ?? null,

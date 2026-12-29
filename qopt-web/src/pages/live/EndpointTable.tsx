@@ -1,7 +1,7 @@
 import { useNavigate, Link } from 'react-router';
 import type { EndpointTimes } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { formatCount } from '@/shared/lib/format';
+import { formatAgo, formatCount, formatDate, formatTimeWithSeconds } from '@/shared/lib/format';
 import { L } from '@/shared/config/messages';
 import { Chip, SortHeader, Table, tableStyles } from '@/shared/ui';
 import {
@@ -36,6 +36,16 @@ function Average({ endpoint: e }: { endpoint: EndpointTimes }) {
       {e.meanResponseMs == null ? <span className={styles.secondary}>DB </span> : null}
       {ms(averageOf(e))}
     </span>
+  );
+}
+
+/** How fresh the numbers are (ADR 0111); the exact time is in the tooltip. */
+function LastRequest({ at }: { at: string | null | undefined }) {
+  if (!at) return '–';
+  return (
+    <time dateTime={at} title={`${formatDate(at)}, ${formatTimeWithSeconds(at)}`}>
+      {formatAgo(at)}
+    </time>
   );
 }
 
@@ -91,6 +101,7 @@ export function EndpointTable({
       <colgroup>
         <col className={styles.nameCol} />
         <col className={styles.requestsCol} />
+        <col className={styles.lastCol} />
         <col className={styles.averageCol} />
         <col className={styles.p95Col} />
         <col className={styles.totalCol} />
@@ -100,6 +111,7 @@ export function EndpointTable({
         <tr>
           <th scope="col">Endpoint</th>
           {header('requests', hasBackground(endpoints) ? 'Runs' : 'Requests', 'right')}
+          {header('last', hasBackground(endpoints) ? 'Last run' : 'Last request', 'left')}
           {header('average', 'Average response', 'left')}
           {header('p95', 'p95', 'right')}
           {header('database', 'Total SQL', 'right')}
@@ -129,6 +141,9 @@ export function EndpointTable({
                 <Marks endpoint={e} />
               </th>
               <td className={tableStyles.num}>{formatCount(e.requests)}</td>
+              <td className={styles.last}>
+                <LastRequest at={e.lastRequestAt} />
+              </td>
               <td>
                 <span className={styles.averageCell}>
                   <SplitBar endpoint={e} max={max} />

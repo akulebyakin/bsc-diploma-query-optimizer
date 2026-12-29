@@ -97,9 +97,10 @@ public class EndpointAnalyticsService {
         Map<String, History> history = buckets.isEmpty() ? Map.of()
                 : reads.history(projectId, source, day, week).stream()
                         .collect(Collectors.toMap(History::endpoint, Function.identity()));
+        Map<String, Instant> last = buckets.isEmpty() ? Map.of() : reads.lastRequests(projectId, source);
         List<Endpoint> endpoints = buckets.entrySet().stream()
                 .map(e -> endpoint(e.getKey(), e.getValue(), found.getOrDefault(e.getKey(), List.of()), fixes,
-                        history.get(e.getKey()), settled))
+                        history.get(e.getKey()), settled, last.get(e.getKey())))
                 .sorted(Comparator.comparingDouble(EndpointAnalyticsService::meanNs).reversed())
                 .toList();
         Times total = times(buckets.values().stream().flatMap(List::stream)
@@ -120,9 +121,9 @@ public class EndpointAnalyticsService {
     }
 
     private static Endpoint endpoint(String name, List<EndpointBucket> buckets, List<EndpointProblem> problems,
-            List<SuggestionItem> fixes, History history, boolean settled) {
+            List<SuggestionItem> fixes, History history, boolean settled, Instant lastRequestAt) {
         Set<Long> ids = problems.stream().map(EndpointProblem::id).collect(Collectors.toSet());
-        return new Endpoint(name, EndpointKind.of(name), times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
+        return new Endpoint(name, EndpointKind.of(name), lastRequestAt, times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
                 spread(buckets.stream().filter(b -> b.bucket() >= 0).map(EndpointBucket::sums).toList()),
                 buckets.stream().mapToLong(b -> b.sums().databaseNs()).sum(),
                 settled && history != null && history.isNew(), growth(history), problems,

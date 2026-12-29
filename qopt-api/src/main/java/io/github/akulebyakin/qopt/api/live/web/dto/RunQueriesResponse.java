@@ -13,7 +13,17 @@ public record RunQueriesResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long runs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Average> average,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long omittedQueries,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Run> recorded) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Run> recorded,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Latest> latest) {
+
+    /** Schema {@code LatestRun}: one of the last runs. */
+    @Schema(name = "LatestRun")
+    public record Latest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startedAt,
+            @Schema(types = {"number", "null"}) Double durationMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double databaseMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long queries) {
+    }
 
     /** Schema {@code AverageQuery}: one query over all runs. */
     @Schema(name = "AverageQuery")
