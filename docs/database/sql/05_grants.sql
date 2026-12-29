@@ -181,3 +181,8 @@ GRANT UPDATE (progress_step, progress_run) ON verification_run TO svc_worker;
 -- result of a fix that works live (V52, ADR 0107)
 GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, after_duration_ns, after_held_median_ns,
               after_held_max_ns) ON fix_plan_item TO svc_api;
+
+-- totals per query (V53, ADR 0112)
+GRANT SELECT, INSERT, UPDATE (executions, failed, duration_ns, min_duration_ns, max_duration_ns, rows_read, rows_counted)
+    ON query_hourly TO svc_ingest;
+GRANT SELECT ON query_hourly TO svc_api;

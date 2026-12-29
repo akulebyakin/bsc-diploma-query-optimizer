@@ -18,3 +18,4 @@ SELECT s.project_id, s.request_id, (array_agg(s.endpoint_id ORDER BY s.started_a
 ON CONFLICT (project_id, request_id) DO UPDATE SET source = EXCLUDED.source, duration_ns = EXCLUDED.duration_ns;
 
 SELECT rebuild_endpoint_hourly(id) FROM project WHERE name IN ('petclinic-demo', 'orders-service');
+SELECT rebuild_query_hourly(id) FROM project WHERE name IN ('petclinic-demo', 'orders-service');

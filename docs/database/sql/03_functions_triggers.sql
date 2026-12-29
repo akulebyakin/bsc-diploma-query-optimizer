@@ -288,6 +288,27 @@ $$;
 COMMENT ON FUNCTION rebuild_endpoint_hourly(bigint) IS
     'Computes endpoint_hourly of a project again from request_event; for migrations and scripts of the owner only';
 
+CREATE FUNCTION rebuild_query_hourly(p_project_id bigint) RETURNS void
+    LANGUAGE sql SET search_path = public, pg_temp
+AS $$
+    DELETE FROM query_hourly WHERE project_id = p_project_id;
+    INSERT INTO query_hourly (project_id, hour, fingerprint_id, endpoint_id, code_location_id, source, duration_bucket,
+                              executions, failed, duration_ns, min_duration_ns, max_duration_ns, rows_read, rows_counted)
+    SELECT s.project_id, date_trunc('hour', s.started_at, 'UTC') AS hour, t.fingerprint_id, s.endpoint_id,
+           s.code_location_id, coalesce(r.source, b.source), duration_bucket(s.duration_ns) AS bucket, count(*),
+           count(*) FILTER (WHERE NOT s.success), sum(s.duration_ns), min(s.duration_ns), max(s.duration_ns),
+           coalesce(sum(s.rows_read), 0), count(s.rows_read)
+      FROM statement_event s
+      JOIN statement_text t ON t.id = s.statement_text_id
+      JOIN ingest_batch b ON b.id = s.batch_id
+      LEFT JOIN request_event r ON r.project_id = s.project_id AND r.request_id = s.request_id
+     WHERE s.project_id = p_project_id
+     GROUP BY s.project_id, hour, t.fingerprint_id, s.endpoint_id, s.code_location_id,
+              coalesce(r.source, b.source), bucket;
+$$;
+COMMENT ON FUNCTION rebuild_query_hourly(bigint) IS
+    'Computes query_hourly of a project again from statement_event; for migrations and scripts of the owner only';
+
 -- audit of the mark "Won't fix" (V47, ADR 0099)
 -- only the mark: the status changes of an analysis run are no decision of a person
 CREATE TRIGGER problem_wont_fix_audit AFTER UPDATE ON problem

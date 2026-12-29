@@ -140,6 +140,43 @@ class IngestIT extends AbstractIngestIT {
         assertThat(incremental).isNotEmpty();
         adminJdbc.query("SELECT rebuild_endpoint_hourly(?)", rs -> { }, projectId);
         assertThat(adminJdbc.queryForList(totals, projectId)).isEqualTo(incremental);
+        queryTotalsEqualTheRows(projectId);
+    }
+
+    /** The same for the totals per query (ADR 0112). */
+    private void queryTotalsEqualTheRows(long projectId) {
+        String queries = "SELECT to_jsonb(q) - 'id' FROM query_hourly q WHERE project_id = ? ORDER BY 1";
+        List<String> added = adminJdbc.queryForList(queries, String.class, projectId);
+        adminJdbc.query("SELECT rebuild_query_hourly(?)", rs -> { }, projectId);
+        assertThat(adminJdbc.queryForList(queries, String.class, projectId)).isEqualTo(added);
+    }
+
+    @Test
+    void statementsAreAddedToTheHourlyTotalsOfTheirQuery() {
+        String key = newKey();
+        long projectId = createProject("petclinic-queries", key);
+        StatementEvent s = TestBatches.ownersStatement("r1");
+        StatementEvent failed = new StatementEvent("r2", s.endpoint(), s.startedAtEpochMillis(), s.durationNanos(),
+                s.sql(), s.params(), s.location(), s.batchSize(), false, 3L, null, null);
+        // neither a request nor a place in the code
+        StatementEvent startUp = new StatementEvent(null, null, s.startedAtEpochMillis(), 7_000_000, s.sql(),
+                s.params(), null, s.batchSize(), true, null, null, null);
+
+        for (int i = 0; i < 2; i++) {
+            assertThat(ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
+                    List.of(s, failed, startUp), TrafficSource.TESTS, List.of()))).statusCode()).isEqualTo(202);
+        }
+
+        assertThat(adminJdbc.queryForList("""
+                SELECT concat_ws(' ', coalesce(e.name, '-'), l.line_number, h.source, h.executions, h.failed,
+                                 h.duration_ns, h.min_duration_ns, h.max_duration_ns, h.rows_read, h.rows_counted)
+                  FROM query_hourly h
+                  LEFT JOIN endpoint e ON e.id = h.endpoint_id
+                  LEFT JOIN code_location l ON l.id = h.code_location_id
+                 WHERE h.project_id = ? ORDER BY 1""", String.class, projectId)).containsExactlyInAnyOrder(
+                "- TESTS 2 0 14000000 7000000 7000000 0 0",
+                "GET /owners 112 TESTS 4 2 1648000 412000 412000 6 2");
+        queryTotalsEqualTheRows(projectId);
     }
 
     @Test

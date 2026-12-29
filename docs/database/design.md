@@ -52,7 +52,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 | 3NF | SQL text stored once (`statement_text`), fingerprint once (`query_fingerprint`); endpoints and code locations are own tables; type-specific details in subtype tables, not nullable columns; every code references a reference table; derived values (median, p95, speedup, latest problem metrics) computed by views |
 
 **Deliberate redundancy.** `endpoint_hourly` holds sums of `request_event`, written in the same transaction, so that
-"all time" reads a few rows per hour (ADR 0076). Child tables repeat `project_id` (e.g. `statement_event`): every query filters by project,
+"all time" reads a few rows per hour (ADR 0076); `query_hourly` does the same for `statement_event` (ADR 0112). Child tables repeat `project_id` (e.g. `statement_event`): every query filters by project,
 and composite foreign keys use it so all referenced rows belong to the SAME project. Being part of the foreign keys,
 it cannot disagree with the parent. `problem_key` and `recommendation_key` are hashes written once: the stable identity
 to find the same problem again in the next run (US2.1, US2.2).
@@ -159,6 +159,7 @@ follow the queries of the user stories.
 | `statement_event_project_request_idx` | B-tree, partial (`request_id IS NOT NULL`) | N+1 detection groups statements by request (US2.1); statements outside requests are never needed there |
 | `statement_event_endpoint_started_idx` | B-tree with `INCLUDE (duration_ns)` | Load per endpoint and time window (problem list, live metrics); the included column allows index-only scans |
 | `request_event_project_started_idx` | B-tree | Requests of a project in a time window (Live page, ADR 0076); longer periods read `endpoint_hourly` |
+| `query_hourly_uq` | unique, `NULLS NOT DISTINCT`, starts with `(project_id, hour)` | Totals per query of a day or longer (Live page, ADR 0112); finds the row a batch adds to |
 | `request_event_version_idx` | B-tree, `(project_id, app_version, endpoint_id)`, partial: version known | Runs of one version of the application, for the comparison of two (ADR 0090) |
 | `version_test_versions_idx` | B-tree, `(project_id, before_version, after_version, tested_at)` | Newest tests of two versions (page Versions, ADR 0093) |
 | `request_event_endpoint_started_idx` | B-tree, `(endpoint_id, started_at DESC)` | Last runs of rare background work for the analysis (ADR 0086) |
