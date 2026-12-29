@@ -34,7 +34,7 @@ final class FixPlanMapper {
                 fix.codeChangedAt(), fix.codeChangedBy(), fix.restartedAt(), fix.mergedPull() == null ? null
                         : new MergedPullRequest(fix.mergedPull().number(), fix.mergedPull().url()), fix.fixedAt(),
                 toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result(),
-                fix.live().seen(), fix.live().needed());
+                fix.live().seen(), fix.live().needed(), fix.live().measure());
     }
 
     private static EndpointLoad toLoad(LiveCheck.Load load) {

@@ -2764,3 +2764,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/tester-guide.md`, `petclinic-demo-answers.md`, `img/guide-*.png`.
 - Next: participant P3 on this version; results only from the form.
 - Open questions: none.
+
+## 2026-12-29 - UX and coding role (usability sessions P3 and P4)
+- Done: reviewed the two sessions on the new design and changed the site (ADR 0111): problems under their endpoint, two buttons to change the code, "Check again" and "Test again", explained states and percentages, fix names that say what to do, times of requests on Live, search and filter by several endpoints, tour with the AI agent step. The live check accepts a faster query for slow-query fixes made by hand. API 0.24.0. Transcripts, names and session reviews stay outside the repository.
+- Files: `docs/decisions/0111-endpoint-groups-and-clear-next-steps.md`, `docs/api/`, `docs/ux/ux-specification.md`, `PLAN.md`, `qopt-api/.../fixplan`, `problem`, `live`, `agent`, `qopt-web/src`, `qopt-web/e2e`.
+- Next: take the new version into the PetClinic demo and retake the screenshots of the tester guide; fill UX specification 9.7 when all sessions are done.
+- Open questions: none.

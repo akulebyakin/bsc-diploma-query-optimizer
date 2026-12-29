@@ -13,7 +13,7 @@ export class ProblemsPage {
     this.heading = page.getByRole('heading', { level: 1, name: 'Problems' });
     this.table = page.getByRole('table', { name: /Problems/ });
     // The first row is the header.
-    this.rows = this.table.getByRole('row').filter({ has: page.getByRole('cell') });
+    this.rows = this.table.locator('tr[data-problem-id]');
     this.search = page.getByRole('searchbox', { name: 'Search problems' });
     this.tryAgain = page.getByRole('button', { name: 'Try again' });
     this.loadError = page.getByText('Could not load the problems. Check your connection and try again.');
@@ -31,7 +31,8 @@ export class ProblemsPage {
   /** Endpoint, Type or Period; the status is a segment in the page header. */
   async filter(label: 'Endpoint' | 'Type' | 'Period', value: string): Promise<void> {
     await this.openFilters();
-    await this.page.getByLabel(label, { exact: true }).selectOption(value);
+    if (label === 'Endpoint') await this.page.getByRole('checkbox', { name: value, exact: true }).click();
+    else await this.page.getByLabel(label, { exact: true }).selectOption(value);
     await this.page.keyboard.press('Escape');
   }
 

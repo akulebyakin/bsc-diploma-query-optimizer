@@ -27,7 +27,7 @@ final class EndpointAnalyticsMapper {
     private static EndpointAnalyticsResponse.Endpoint endpoint(EndpointAnalytics.Endpoint e) {
         Times times = e.times();
         Spread spread = e.spread();
-        return new EndpointAnalyticsResponse.Endpoint(e.name(), e.kind(), times.requests(), times.measured(),
+        return new EndpointAnalyticsResponse.Endpoint(e.name(), e.kind(), utc(e.lastRequestAt()), times.requests(), times.measured(),
                 millis(times.responseNs()), spread == null ? null : millis(spread.p95Ns()),
                 spread == null ? null : millis((double) spread.minNs()),
                 spread == null ? null : millis((double) spread.maxNs()), millis(times.databaseNs()),

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   count,
-  FixChange,
   fixCount,
   shortTitle,
   useAddPlannedFix,
@@ -25,7 +24,6 @@ import {
   ConfirmDialog,
   Icon,
   InfoTip,
-  SegmentedControl,
   TextField,
   toast,
 } from '@/shared/ui';
@@ -389,7 +387,6 @@ function ChangeCard({
   // What the user ticked or unticked; the rest follows the state of the fix.
   const [own, setOwn] = useState<Record<number, boolean>>({});
   const may = ready.filter(canGoIntoCode);
-  const [how, setHow] = useState<'pr' | 'agent' | 'hand'>(plan.repository && !busy ? 'pr' : 'agent');
   const [asking, setAsking] = useState(false);
   const chosen = may.filter((f) => own[f.id] ?? tickedAtFirst(f));
   const notTested = chosen.filter(untested).length;
@@ -456,93 +453,63 @@ function ChangeCard({
           </ul>
         </div>
       ))}
-      <SegmentedControl
-        legend="Who changes the code"
-        hideLegend
-        name="fix-plan-how"
-        value={how}
-        options={[
-          { value: 'pr', label: 'Pull request' },
-          { value: 'agent', label: 'Claude Code' },
-          { value: 'hand', label: 'By hand' },
-        ]}
-        onChange={setHow}
-      />
-      {none ? (
-        <p className={styles.note}>Select at least one fix.</p>
-      ) : how === 'pr' && !plan.repository ? (
-        <div className={styles.connect}>
-          <span>
-            <b>GitHub is not connected</b>
-            <InfoTip>Connect it once per project. Claude Code and By hand work without it.</InfoTip>
-          </span>
-          {canManage ? (
-            <ButtonLink to={paths.repository(projectId)} variant="primary">
-              Connect GitHub
-            </ButtonLink>
-          ) : (
-            'Ask the owner of the project.'
-          )}
-        </div>
-      ) : how === 'pr' ? (
-        busy ? (
-          <p>
-            {plan.pullRequest?.number
-              ? `Merge or close #${plan.pullRequest.number} first`
-              : 'Wait for the current pull request'}
-          </p>
-        ) : null
-      ) : how === 'agent' ? (
-        <div className={styles.agent}>
-          {/* Focusable so keyboard users can scroll it (axe scrollable-region-focusable). */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see the line above */}
-          <pre tabIndex={0} aria-label="Text for Claude Code">
-            {text}
-          </pre>
-        </div>
-      ) : (
-        chosen.map((f) => (
-          <div key={f.id} className={styles.byHand}>
-            <span>
-              {shortTitle(f.title)}
-              {f.placeInCode ? <code>{f.placeInCode}</code> : null}
-            </span>
-            <FixChange title={shortTitle(f.title)} change={f.change} kind={f.suggestion?.kind} />
-          </div>
-        ))
-      )}
+      {none ? <p className={styles.note}>Select at least one fix.</p> : null}
       {notTested ? (
         <p className={styles.live}>
           <Icon name="triangle-alert" />
-          {`${count(notTested, 'fix is', 'fixes are')} not tested.${how === 'pr' ? ' The pull request will say so.' : ''}`}
+          {`${count(notTested, 'fix is', 'fixes are')} not tested.`}
         </p>
       ) : null}
-      {how === 'hand' || (how === 'pr' && !plan.repository) ? null : (
-        <div className={styles.actions}>
-          {how === 'pr' ? (
-            <Button
-              variant="primary"
-              loading={create.isPending}
-              disabled={none || busy || !mayChange}
-              onClick={() => create.mutate(ids)}
-            >
-              {none ? 'Create pull request' : `Create pull request with ${fixCount(ids.length)}`}
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              icon="copy"
-              disabled={none}
-              onClick={() =>
-                void copyText(text).then((ok) => (ok ? toast.success(S.S02) : toast.error(ERR.ERR04)))
-              }
-            >
-              {none ? 'Copy for Claude Code' : `Copy ${fixCount(ids.length)} for Claude Code`}
-            </Button>
-          )}
-        </div>
+      {/* Two ways to the same change, side by side (ADR 0111); a change by hand is under "Show the change". */}
+      <div className={styles.actions}>
+        {plan.repository ? (
+          <Button
+            variant="primary"
+            loading={create.isPending}
+            disabled={none || busy || !mayChange}
+            onClick={() => create.mutate(ids)}
+          >
+            Create pull request in GitHub
+          </Button>
+        ) : null}
+        <Button
+          variant={plan.repository ? 'secondary' : 'primary'}
+          icon="copy"
+          disabled={none}
+          onClick={() =>
+            void copyText(text).then((ok) => (ok ? toast.success(S.S02) : toast.error(ERR.ERR04)))
+          }
+        >
+          Copy prompt for AI agent
+        </Button>
+        {plan.repository ? null : canManage ? (
+          <ButtonLink to={paths.repository(projectId)}>Connect GitHub for pull requests</ButtonLink>
+        ) : null}
+        <InfoTip label="How do these work?">
+          The prompt is for Claude Code, Codex, Cursor or another agent in the folder of your project.{' '}
+          <Link to={paths.profile}>Connect the agent over MCP</Link> once, and it reports the change here by
+          itself. A pull request is made by Claude Code in GitHub; you merge it.
+          {plan.repository || canManage ? null : ' The owner of the project connects GitHub.'}
+        </InfoTip>
+      </div>
+      {busy ? (
+        <p className={styles.note}>
+          {plan.pullRequest?.number
+            ? `For a new pull request, merge or close #${plan.pullRequest.number} first.`
+            : 'For a new pull request, wait for the current one.'}
+        </p>
+      ) : null}
+      {none ? null : (
+        <details className={styles.prompt}>
+          <summary>Show the prompt</summary>
+          {/* Focusable so keyboard users can scroll it (axe scrollable-region-focusable). */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see the line above */}
+          <pre tabIndex={0} aria-label="Prompt for the AI agent">
+            {text}
+          </pre>
+        </details>
       )}
-      {how === 'pr' || none || !mayChange ? null : (
+      {none || !mayChange ? null : (
         <div className={styles.afterwards}>
           <span>
             <b>Code changed and application restarted?</b>

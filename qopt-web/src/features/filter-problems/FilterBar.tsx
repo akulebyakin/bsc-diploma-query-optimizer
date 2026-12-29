@@ -27,7 +27,7 @@ const PERIODS = [
 ];
 
 /**
- * SCR-05 filter bar in one row (ADR 0100): status tabs, search and "Filters", which opens Endpoint, Type and Period over
+ * SCR-05 filter bar in one row (ADR 0100): status tabs, search and "Filters", which opens Type, Period and Endpoints over
  * the page. A filter that is set has a chip beside the button; without room for chips the button shows their number.
  */
 export function FilterBar({ filters, endpoints, onChange, onClear, start, end }: Props) {
@@ -64,7 +64,11 @@ export function FilterBar({ filters, endpoints, onChange, onClear, start, end }:
   }, [open]);
 
   const active = [
-    filters.endpoint ? { key: 'endpoint', label: filters.endpoint, reset: { endpoint: '' } } : null,
+    ...filters.endpoint.map((e) => ({
+      key: `endpoint ${e}`,
+      label: e,
+      reset: { endpoint: filters.endpoint.filter((other) => other !== e) },
+    })),
     filters.type !== 'ALL'
       ? { key: 'type', label: problemTypes[filters.type].long, reset: { type: 'ALL' as const } }
       : null,
@@ -105,12 +109,6 @@ export function FilterBar({ filters, endpoints, onChange, onClear, start, end }:
         {open ? (
           <div id="problem-filters" className={styles.panel}>
             <FilterSelect
-              label="Endpoint"
-              value={filters.endpoint}
-              options={[{ value: '', label: 'All' }, ...endpoints.map((e) => ({ value: e, label: e }))]}
-              onChange={(endpoint) => onChange({ endpoint })}
-            />
-            <FilterSelect
               label="Type"
               value={filters.type}
               options={[
@@ -125,6 +123,29 @@ export function FilterBar({ filters, endpoints, onChange, onClear, start, end }:
               options={PERIODS}
               onChange={(period) => onChange({ period: period as ProblemFilters['period'] })}
             />
+            {endpoints.length ? (
+              <fieldset className={styles.endpoints}>
+                <legend>Endpoints</legend>
+                <div>
+                  {endpoints.map((e) => (
+                    <label key={e}>
+                      <input
+                        type="checkbox"
+                        checked={filters.endpoint.includes(e)}
+                        onChange={(event) =>
+                          onChange({
+                            endpoint: event.target.checked
+                              ? [...filters.endpoint, e]
+                              : filters.endpoint.filter((other) => other !== e),
+                          })
+                        }
+                      />
+                      <span>{e}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
             {hasActiveFilters(filters) ? (
               <Button variant="ghost" onClick={onClear}>
                 Clear filters

@@ -132,7 +132,7 @@ class FixPlanApiIT extends AbstractApiIT {
         add(body).andExpect(status().isOk()).andExpect(jsonPath("$.fixes[0].step").value("CANNOT_TEST"))
                 .andExpect(jsonPath("$.fixes[0].problemId").value(problem))
                 .andExpect(jsonPath("$.fixes[0].suggestion").value(nullValue()))
-                .andExpect(jsonPath("$.fixes[0].title").value("Same query repeated: visits"))
+                .andExpect(jsonPath("$.fixes[0].title").value("Load the rows in one query: visits"))
                 .andExpect(jsonPath("$.instructions").value(containsString("a copy of the database cannot show it")));
         add(body).andExpect(jsonPath("$.fixes", hasSize(1)));
         long planned = FIXTURES.jdbc().queryForObject("SELECT id FROM fix_plan_item WHERE problem_id = ?", Long.class,

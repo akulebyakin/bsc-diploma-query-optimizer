@@ -2280,6 +2280,22 @@ export interface components {
             omittedQueries: number;
             /** @description The typical and the slowest run; empty without runs */
             recorded: components["schemas"]["RecordedRun"][];
+            /** @description The last runs of the period, at most 10, the newest first */
+            latest: components["schemas"]["LatestRun"][];
+        };
+        /** @description One of the last runs */
+        LatestRun: {
+            /**
+             * Format: date-time
+             * @description Start of the run
+             */
+            startedAt: string;
+            /** @description Time of the whole run; null when it was not measured */
+            durationMs?: number | null;
+            /** @description Time in the database */
+            databaseMs: number;
+            /** @description Statements that it executed */
+            queries: number;
         };
         /** @description One query over all runs */
         AverageQuery: {
@@ -2394,6 +2410,11 @@ export interface components {
              * @enum {string}
              */
             kind: "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
+            /**
+             * Format: date-time
+             * @description Start of its newest request; null when it is not known
+             */
+            lastRequestAt?: string | null;
             /** @description Requests of the endpoint in the period */
             requests: number;
             /** @description Those with a known response time */
@@ -2660,6 +2681,8 @@ export interface components {
             facts: components["schemas"]["ProblemFact"][];
             /** @description All suggestions of the problem, by id */
             suggestions: components["schemas"]["Suggestion"][];
+            /** @description What to do in a few words when there is no suggestion, e.g. "Add pagination" */
+            fixTitle: string;
             /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
             /** @description The other findings of the same query or the same missing index, the likely cause first (ADR 0074, 0085) */
@@ -3052,7 +3075,7 @@ export interface components {
             problemId: number;
             /** @description Title of the problem */
             problemTitle: string;
-            /** @description Title of the suggestion, or of the problem when it has only advice */
+            /** @description Title of the suggestion, or what to do in a few words when the problem has only advice */
             title: string;
             /** @description The suggestion; null when the problem has only advice */
             suggestion?: components["schemas"]["SuggestionSummary"] | null;
@@ -3101,7 +3124,7 @@ export interface components {
             live: components["schemas"]["LiveResult"];
             /**
              * Format: int64
-             * @description New requests that count, or for an index new executions of the query
+             * @description New requests that count, or where the time decides new executions of the query
              */
             liveSeen: number;
             /**
@@ -3109,6 +3132,8 @@ export interface components {
              * @description How many of them the result needs
              */
             liveNeeded: number;
+            /** @description Which numbers of `before` and `after` show the effect */
+            liveMeasure: components["schemas"]["LiveMeasure"];
         };
         /** @description A merged pull request in GitHub */
         MergedPullRequest: {
@@ -3139,12 +3164,18 @@ export interface components {
          */
         FixStep: "TEST" | "TESTING" | "CANNOT_TEST" | "NO_EFFECT" | "REJECTED" | "CHANGE_CODE" | "CHECK_LIVE" | "DONE";
         /**
-         * @description WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
-         *     least 20% less time per execution over 5 or more, or for a held connection a median 20% shorter where most runs
-         *     kept it long and else half as many such runs; NO_CHANGE = neither
+         * @description WAITING = no or not enough new requests; WORKS = at least 10% fewer executions of the query per request, or for
+         *     an index and for a problem of one slow query at least 20% less time per execution over 5 or more, or for a held
+         *     connection a median 20% shorter where most runs kept it long and else half as many such runs; NO_CHANGE = neither
          * @enum {string}
          */
         LiveResult: "WAITING" | "WORKS" | "NO_CHANGE";
+        /**
+         * @description QUERIES = executions of the query in one request; TIME = time of one execution of it; CONNECTION = time a run
+         *     keeps a connection
+         * @enum {string}
+         */
+        LiveMeasure: "QUERIES" | "TIME" | "CONNECTION";
         /** @description Recorded requests of an endpoint */
         EndpointLoad: {
             /**

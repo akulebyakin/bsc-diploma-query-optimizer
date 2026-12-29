@@ -14,11 +14,11 @@ interface Row {
 }
 
 /**
- * What the fixes change in the requests of the application: the time of the query for an index, which leaves the
- * number of queries as it is, and the queries of one request for every other fix. Measured, never estimated.
+ * What the fixes change in the requests of the application: the time of the query for a slow one, whose fix may
+ * leave the number of queries as it is, and the queries of one request for every other fix. Measured, never estimated.
  */
 export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
-  const index = fixes.filter((f) => f.suggestion?.kind === 'CREATE_INDEX');
+  const index = fixes.filter((f) => f.liveMeasure === 'TIME');
   const others = fixes.filter((f) => !index.includes(f));
   // Before the change there is nothing to compare; the row of the fix has its number.
   const queries = endpointQueries(others).filter((r) => r.after != null);
@@ -65,7 +65,7 @@ export function EndpointCard({ fixes }: { fixes: readonly PlannedFix[] }) {
       <h2>
         Before and after
         <InfoTip>
-          Measured in your application: the median time of the query, or the queries of one request.
+          Measured in your application: the average time of the query, or the queries of one request.
         </InfoTip>
       </h2>
       {rows.map((r) => (

@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.api.live.persistence.RunQueryReads.Run;
 import io.github.akulebyakin.qopt.api.live.service.EndpointAnalyticsService.Window;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.AverageQuery;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.Bar;
+import io.github.akulebyakin.qopt.api.live.service.RunQueries.LatestRun;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.RecordedRun;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.RunChoice;
 import io.github.akulebyakin.qopt.api.live.service.RunQueries.RunQuery;
@@ -38,6 +39,8 @@ public class RunQueriesService {
 
     /** Runs the averages are over and the typical run is chosen from: the newest ones of the period. */
     static final int NEWEST_RUNS = 500;
+    /** Runs listed with their time: enough to find the request that was just sent. */
+    static final int LATEST_RUNS = 10;
     /** Queries of one list; an application that builds its SQL at run time could have thousands. */
     static final int MAX_QUERIES = 200;
     /** Parts of a run in which executions of one query are told apart; finer ones could not be drawn. */
@@ -69,7 +72,7 @@ public class RunQueriesService {
         List<Run> runs = endpointId == null ? List.of()
                 : reads.newest(endpointId, window.from(), source, NEWEST_RUNS);
         if (runs.isEmpty()) {
-            return new RunQueries(0, List.of(), 0, List.of());
+            return new RunQueries(0, List.of(), 0, List.of(), List.of());
         }
         List<AverageQuery> average = reads.totals(projectId, runs.stream().map(Run::id).toList()).stream()
                 .map(q -> average(q, runs.size())).toList();
@@ -77,7 +80,9 @@ public class RunQueriesService {
         Run slowest = slowest(projectId, endpointId, window, source).orElseGet(() -> byTime(runs).getLast());
         return new RunQueries(runs.size(), shown, average.size() - shown.size(),
                 List.of(recorded(projectId, RunChoice.TYPICAL, typical(runs)),
-                        recorded(projectId, RunChoice.SLOWEST, slowest)));
+                        recorded(projectId, RunChoice.SLOWEST, slowest)),
+                runs.stream().limit(LATEST_RUNS)
+                        .map(r -> new LatestRun(r.startedAt(), r.durationNs(), r.databaseNs(), r.queries())).toList());
     }
 
     private Optional<Run> slowest(long projectId, long endpointId, Window window, String source) {

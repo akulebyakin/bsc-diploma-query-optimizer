@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.23.0
+  version: 0.24.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -3640,7 +3640,7 @@ components:
     RunQueries:
       type: object
       description: Queries inside the runs of one endpoint (ADR 0101)
-      required: [runs, average, omittedQueries, recorded]
+      required: [runs, average, omittedQueries, recorded, latest]
       properties:
         runs:
           type: integer
@@ -3656,6 +3656,28 @@ components:
           type: array
           description: 'The typical and the slowest run; empty without runs'
           items: { $ref: '#/components/schemas/RecordedRun' }
+        latest:
+          type: array
+          description: 'The last runs of the period, at most 10, the newest first'
+          items: { $ref: '#/components/schemas/LatestRun' }
+    LatestRun:
+      type: object
+      description: One of the last runs
+      required: [startedAt, databaseMs, queries]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+          description: 'Start of the run'
+        durationMs:
+          type: [number, 'null']
+          description: 'Time of the whole run; null when it was not measured'
+        databaseMs:
+          type: number
+          description: 'Time in the database'
+        queries:
+          type: integer
+          description: 'Statements that it executed'
     AverageQuery:
       type: object
       description: One query over all runs
@@ -3814,6 +3836,10 @@ components:
           type: string
           enum: [HTTP, ACTIVITY, JOB, LISTENER, ASYNC, OTHER]
           description: 'Kind of work; OTHER = SQL outside a request and outside known background work'
+        lastRequestAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of its newest request; null when it is not known'
         requests:
           type: integer
           description: 'Requests of the endpoint in the period'
@@ -4180,7 +4206,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ProblemSummary'
         - type: object
-          required: [projectId, query, isReadQuery, callPath, facts, suggestions, sameQuery, topQueries]
+          required: [projectId, query, isReadQuery, callPath, facts, suggestions, fixTitle, sameQuery, topQueries]
           properties:
             projectId:
               type: integer
@@ -4210,6 +4236,9 @@ components:
               type: array
               description: 'All suggestions of the problem, by id'
               items: { $ref: '#/components/schemas/Suggestion' }
+            fixTitle:
+              type: string
+              description: 'What to do in a few words when there is no suggestion, e.g. "Add pagination"'
             noSuggestionReason:
               type: [string, 'null']
               description: >-
@@ -4746,7 +4775,8 @@ components:
     PlannedFix:
       type: object
       description: One fix of the plan and what is left to do for it
-      required: [id, problemId, problemTitle, title, step, change, addedAt, live, liveSeen, liveNeeded]
+      required:
+        [id, problemId, problemTitle, title, step, change, addedAt, live, liveSeen, liveNeeded, liveMeasure]
       properties:
         id:
           type: integer
@@ -4761,7 +4791,7 @@ components:
           description: 'Title of the problem'
         title:
           type: string
-          description: 'Title of the suggestion, or of the problem when it has only advice'
+          description: 'Title of the suggestion, or what to do in a few words when the problem has only advice'
         suggestion:
           description: 'The suggestion; null when the problem has only advice'
           oneOf: [{ $ref: '#/components/schemas/SuggestionSummary' }, { type: 'null' }]
@@ -4815,11 +4845,14 @@ components:
         liveSeen:
           type: integer
           format: int64
-          description: 'New requests that count, or for an index new executions of the query'
+          description: 'New requests that count, or where the time decides new executions of the query'
         liveNeeded:
           type: integer
           format: int64
           description: 'How many of them the result needs'
+        liveMeasure:
+          $ref: '#/components/schemas/LiveMeasure'
+          description: 'Which numbers of `before` and `after` show the effect'
     MergedPullRequest:
       type: object
       description: A merged pull request in GitHub
@@ -4853,10 +4886,16 @@ components:
     LiveResult:
       type: string
       description: |
-        WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
-        least 20% less time per execution over 5 or more, or for a held connection a median 20% shorter where most runs
-        kept it long and else half as many such runs; NO_CHANGE = neither
+        WAITING = no or not enough new requests; WORKS = at least 10% fewer executions of the query per request, or for
+        an index and for a problem of one slow query at least 20% less time per execution over 5 or more, or for a held
+        connection a median 20% shorter where most runs kept it long and else half as many such runs; NO_CHANGE = neither
       enum: [WAITING, WORKS, NO_CHANGE]
+    LiveMeasure:
+      type: string
+      description: |
+        QUERIES = executions of the query in one request; TIME = time of one execution of it; CONNECTION = time a run
+        keeps a connection
+      enum: [QUERIES, TIME, CONNECTION]
     EndpointLoad:
       type: object
       description: Recorded requests of an endpoint

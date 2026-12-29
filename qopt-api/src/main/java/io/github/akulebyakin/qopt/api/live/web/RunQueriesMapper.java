@@ -16,7 +16,10 @@ final class RunQueriesMapper {
                 r.average().stream().map(q -> new RunQueriesResponse.Average(q.sql(), q.place(),
                         Math.round(q.shareOfRuns() * 1000) / 1000.0, tenths(q.executions()), millis(q.durationNs()),
                         q.rowsRead() == null ? null : tenths(q.rowsRead()))).toList(),
-                r.omittedQueries(), r.recorded().stream().map(RunQueriesMapper::run).toList());
+                r.omittedQueries(), r.recorded().stream().map(RunQueriesMapper::run).toList(),
+                r.latest().stream().map(l -> new RunQueriesResponse.Latest(l.startedAt().atOffset(ZoneOffset.UTC),
+                        l.durationNs() == null ? null : millis(l.durationNs()), millis(l.databaseNs()), l.queries()))
+                        .toList());
     }
 
     private static RunQueriesResponse.Run run(RunQueries.RecordedRun r) {

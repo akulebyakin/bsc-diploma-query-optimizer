@@ -39,7 +39,7 @@ export function useLiveFilters() {
       period: oneOf(params.get('period'), analyticsPeriods, defaults.period),
       source: oneOf(params.get('source'), ['ALL', 'APPLICATION', 'TESTS'], defaults.source),
       kind: oneOf(params.get('kind'), workKinds, defaults.kind),
-      sort: oneOf(params.get('sort'), ['requests', 'average', 'p95', 'database'], defaults.sort),
+      sort: oneOf(params.get('sort'), ['last', 'requests', 'average', 'p95', 'database'], defaults.sort),
       order: oneOf(params.get('order'), ['asc', 'desc'], defaults.order),
       endpoint: params.get('endpoint') || null,
     }),

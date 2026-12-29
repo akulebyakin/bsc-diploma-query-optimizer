@@ -67,6 +67,7 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.endpoints[0].totalDatabaseMs").value(525.0))
                 // a project of one day has no "new" endpoints
                 .andExpect(jsonPath("$.endpoints[0].isNew").value(false))
+                .andExpect(jsonPath("$.endpoints[0].lastRequestAt").exists())
                 .andExpect(jsonPath("$.endpoints[1].p95ResponseMs").value(3.0))
                 .andExpect(jsonPath("$.endpoints[1].meanDatabaseMs").value(0.0))
                 .andExpect(jsonPath("$.endpoints[1].problems").value(hasSize(0)));

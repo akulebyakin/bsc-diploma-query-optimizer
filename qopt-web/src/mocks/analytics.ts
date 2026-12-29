@@ -190,6 +190,7 @@ export function analyticsOf(
       return {
         name,
         kind: kindOf(name),
+        lastRequestAt: new Date(to - 20_000 - t.min * 9_000).toISOString(),
         requests,
         measuredRequests: measured ? requests : 0,
         meanResponseMs: measured ? round((t.application! + t.database) * time) : null,

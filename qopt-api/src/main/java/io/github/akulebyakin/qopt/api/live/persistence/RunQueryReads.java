@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 public class RunQueryReads {
 
     private static final String NEWEST = """
-            SELECT request_id, started_at, duration_ns, database_ns
+            SELECT request_id, started_at, duration_ns, database_ns, statement_count
               FROM request_event
              WHERE endpoint_id = :endpointId AND started_at >= :from
                AND (CAST(:source AS varchar) IS NULL OR source = :source)
@@ -28,7 +28,7 @@ public class RunQueryReads {
             """;
 
     private static final String SLOWEST = """
-            SELECT request_id, started_at, duration_ns, database_ns
+            SELECT request_id, started_at, duration_ns, database_ns, statement_count
               FROM request_event
              WHERE endpoint_id = :endpointId AND started_at >= :from AND started_at < :to
                AND duration_ns IS NOT NULL
@@ -154,7 +154,7 @@ public class RunQueryReads {
 
     private static Run run(ResultSet rs, int row) throws SQLException {
         return new Run(rs.getString("request_id"), rs.getTimestamp("started_at").toInstant(),
-                rs.getObject("duration_ns", Long.class), rs.getLong("database_ns"));
+                rs.getObject("duration_ns", Long.class), rs.getLong("database_ns"), rs.getLong("statement_count"));
     }
 
     /** {@code OwnerController.showOwner:171}; the line is left out when it is unknown. */
@@ -169,7 +169,7 @@ public class RunQueryReads {
     }
 
     /** One request or run of background work; {@code durationNs} is null when it was not measured. */
-    public record Run(String id, Instant startedAt, Long durationNs, long databaseNs) {
+    public record Run(String id, Instant startedAt, Long durationNs, long databaseNs, long queries) {
     }
 
     /**

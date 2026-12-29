@@ -214,7 +214,7 @@ const ownersPlan = `Seq Scan on owners  (cost=0.00..2137.00 rows=120 width=58)
 
 type MockProblem = Omit<
   ProblemDetail,
-  'suggestions' | 'facts' | 'activity' | 'leadProblemId' | 'sameQuery' | 'topQueries'
+  'fixTitle' | 'suggestions' | 'facts' | 'activity' | 'leadProblemId' | 'sameQuery' | 'topQueries'
 > & {
   projectId: number;
   facts?: ProblemDetail['facts'];

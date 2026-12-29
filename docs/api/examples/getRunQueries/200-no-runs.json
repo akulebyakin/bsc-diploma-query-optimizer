@@ -4,6 +4,7 @@
     "runs" : 0,
     "average" : [ ],
     "omittedQueries" : 0,
-    "recorded" : [ ]
+    "recorded" : [ ],
+    "latest" : [ ]
   }
 }

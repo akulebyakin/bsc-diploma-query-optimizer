@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from '@/shared/lib/cx';
+import { InfoTip } from './InfoTip';
 import { Icon } from './Icon';
 import styles from './Table.module.css';
 
@@ -34,10 +35,12 @@ interface SortHeaderProps {
   direction: 'asc' | 'desc';
   onSort: () => void;
   align?: 'left' | 'right';
+  /** What the number means, behind an "i" next to the label. */
+  info?: string;
 }
 
 /** Sortable column header: a button inside the th; the th announces the order with aria-sort (6.5). */
-export function SortHeader({ label, active, direction, onSort, align = 'left' }: SortHeaderProps) {
+export function SortHeader({ label, active, direction, onSort, align = 'left', info }: SortHeaderProps) {
   return (
     <th
       scope="col"
@@ -48,6 +51,7 @@ export function SortHeader({ label, active, direction, onSort, align = 'left' }:
         {label}
         <Icon name={active ? (direction === 'asc' ? 'arrow-up' : 'arrow-down') : 'arrow-up-down'} />
       </button>
+      {info ? <InfoTip label={`About ${label}`}>{info}</InfoTip> : null}
     </th>
   );
 }

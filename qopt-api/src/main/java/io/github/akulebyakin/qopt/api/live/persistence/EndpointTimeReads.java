@@ -4,9 +4,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -78,6 +81,19 @@ public class EndpointTimeReads {
              GROUP BY en.id, en.name
             """;
 
+    /** From the index on endpoint and start time, one row per endpoint. */
+    private static final String LAST = """
+            SELECT en.name, l.started_at
+              FROM endpoint en
+             CROSS JOIN LATERAL (
+                   SELECT r.started_at
+                     FROM request_event r
+                    WHERE r.endpoint_id = en.id AND (CAST(:source AS varchar) IS NULL OR r.source = :source)
+                    ORDER BY r.started_at DESC
+                    LIMIT 1) l
+             WHERE en.project_id = :projectId
+            """;
+
     private static final String FIRST = "SELECT min(started_at) FROM request_event WHERE project_id = :projectId";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -91,6 +107,14 @@ public class EndpointTimeReads {
         Timestamp first = jdbc.queryForObject(FIRST, new MapSqlParameterSource("projectId", projectId),
                 Timestamp.class);
         return Optional.ofNullable(first).map(Timestamp::toInstant);
+    }
+
+    /** Start of the newest request of every endpoint that has one. */
+    public Map<String, Instant> lastRequests(long projectId, String source) {
+        Map<String, Instant> last = new HashMap<>();
+        jdbc.query(LAST, new MapSqlParameterSource("projectId", projectId).addValue("source", source),
+                (RowCallbackHandler) rs -> last.put(rs.getString("name"), rs.getTimestamp("started_at").toInstant()));
+        return last;
     }
 
     /** Totals per endpoint and duration bucket, by endpoint name, then bucket. */

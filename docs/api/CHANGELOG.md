@@ -3,6 +3,15 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.24.0 - 2026-12-29
+### Added
+- `ProblemDetail.fixTitle`; `PlannedFix.liveMeasure` with the schema `LiveMeasure`; `EndpointTimes.lastRequestAt`; `RunQueries.latest` with the
+  schema `LatestRun` (ADR 0111). Additive.
+### Changed
+- `PlannedFix.title` of a problem without a suggestion says what to do, not what is wrong.
+- `PlannedFix.live`: a fix without an index for a problem of one slow query (full scan, count of a page, unlimited
+  result, foreign key without an index) also works when the query itself becomes 20 % faster.
+
 ## 0.23.0 - 2026-12-28
 ### Added
 - `undoCodeChanged` (`DELETE /projects/{projectId}/fix-plan/fixes/{fixId}/code-changed`) and `setApplicationUrl`

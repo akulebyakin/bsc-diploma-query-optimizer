@@ -9,8 +9,18 @@ import java.util.List;
  * @param runs     the newest runs of the period, which {@code average} is over
  * @param average  queries of these runs in the order of execution
  * @param recorded single runs: the typical one and the slowest one; empty without runs
+ * @param latest   the last runs, the newest first
  */
-public record RunQueries(int runs, List<AverageQuery> average, int omittedQueries, List<RecordedRun> recorded) {
+public record RunQueries(int runs, List<AverageQuery> average, int omittedQueries, List<RecordedRun> recorded,
+        List<LatestRun> latest) {
+
+    /**
+     * One of the last runs.
+     *
+     * @param durationNs null when the collector did not measure it
+     */
+    public record LatestRun(Instant startedAt, Long durationNs, long databaseNs, long queries) {
+    }
 
     /**
      * One query over all runs.

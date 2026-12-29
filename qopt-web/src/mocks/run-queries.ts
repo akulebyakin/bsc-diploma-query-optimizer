@@ -106,7 +106,7 @@ export function runQueriesOf(
   source: Parameters<typeof analyticsOf>[2],
 ): RunQueries {
   const [times] = analyticsOf(project, period, source, 'ALL', endpoint).endpoints;
-  if (!times) return { runs: 0, average: [], omittedQueries: 0, recorded: [] };
+  if (!times) return { runs: 0, average: [], omittedQueries: 0, recorded: [], latest: [] };
   const queries =
     QUERIES[endpoint] ??
     (times.queriesPerRequest === 0
@@ -126,6 +126,15 @@ export function runQueriesOf(
       durationMs: round(mean.database * share * runs),
       rowsRead: rows ?? null,
     })),
+    latest: Array.from({ length: Math.min(10, times.requests) }, (_, i) => {
+      const factor = 0.9 + ((i * 7) % 10) / 40;
+      return {
+        startedAt: new Date(Date.parse(times.lastRequestAt ?? '') - i * 47_000).toISOString(),
+        durationMs: mean.response === null ? null : round(mean.response * factor),
+        databaseMs: round(mean.database * factor),
+        queries: Math.round(times.queriesPerRequest),
+      };
+    }),
     recorded: [
       runOf('TYPICAL', always, mean),
       runOf('SLOWEST', queries, {

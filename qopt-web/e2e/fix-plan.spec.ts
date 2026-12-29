@@ -12,7 +12,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await details.openFixPlan.click();
 
     const code = page.getByRole('region', { name: 'Change the code' });
-    await expect(code.getByLabel('Text for Claude Code')).toContainText('Load visits in batches');
+    await code.getByText('Show the prompt').click();
+    await expect(code.getByLabel('Prompt for the AI agent')).toContainText('Load visits in batches');
     const noViolations = async () => {
       const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
       expect(

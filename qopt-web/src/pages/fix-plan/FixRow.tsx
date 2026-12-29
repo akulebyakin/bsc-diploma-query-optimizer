@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { effect, FixChange, shortTitle, useRemovePlannedFix, useUndoCodeChanged } from '@/entities/fix-plan';
+import {
+  effect,
+  FixChange,
+  noTestReason,
+  shortTitle,
+  useMarkCodeChanged,
+  useRemovePlannedFix,
+  useUndoCodeChanged,
+} from '@/entities/fix-plan';
 import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { TestProgress } from '@/entities/verification';
@@ -8,7 +16,7 @@ import { useTestFix } from '@/features/plan-fix';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
-import { Button, ButtonLink, Chip, ConfirmDialog, IconButton } from '@/shared/ui';
+import { Button, ButtonLink, Chip, ConfirmDialog, IconButton, InfoTip } from '@/shared/ui';
 import styles from './FixPlanPage.module.css';
 
 /** One fix: what it changes, the number it is about, and where it stands. */
@@ -43,6 +51,8 @@ export function FixRow({
   const [asking, setAsking] = useState(false);
   const live = fix.step === 'CHECK_LIVE';
   const mayChange = can(user, 'verify');
+  const noChange = live && fix.live === 'NO_CHANGE';
+  const again = useMarkCodeChanged(projectId);
   const undo = useUndoCodeChanged(projectId);
   const drop = () => remove.mutate(fix.id, { onSuccess: () => onRemoved?.(fix) });
   const test = fix.runningVerificationId ?? s?.lastVerificationId;
@@ -84,18 +94,41 @@ export function FixRow({
             </Button>
           ) : null}
           {fix.step === 'TEST' && mayChange ? <StartTest projectId={projectId} fix={fix} /> : null}
+          {noChange ? (
+            <InfoTip label="What does it mean?">
+              New requests look the same as before the change. Make sure that the application runs the new
+              code, then check again and repeat the requests. Still the same? Open the problem and choose
+              another fix.
+            </InfoTip>
+          ) : null}
+          {noChange && mayChange ? (
+            <Button loading={again.isPending} onClick={() => again.mutate([fix.id])}>
+              Check again
+            </Button>
+          ) : null}
+          {fix.step === 'CANNOT_TEST' ? <InfoTip label="Why?">{noTestReason(Boolean(s))}</InfoTip> : null}
+          {s && s.verdict === 'INCONCLUSIVE' && !live && mayChange ? (
+            <ButtonLink to={paths.verify(projectId, s.id)}>Test again</ButtonLink>
+          ) : null}
           {fix.step === 'NO_EFFECT' ? (
             <ButtonLink to={paths.problem(projectId, fix.problemId)}>Choose another fix</ButtonLink>
           ) : null}
           {numbers ? (
             <span className={styles.numbers}>
-              <b>{numbers.after == null ? numbers.before : `${numbers.before} → ${numbers.after}`}</b>{' '}
+              {numbers.gone ? null : (
+                <>
+                  <b>
+                    {numbers.after == null ? numbers.before : `${numbers.before} → ${numbers.after}`}
+                  </b>{' '}
+                </>
+              )}
               {numbers.unit}
             </span>
           ) : null}
         </div>
         <details className={styles.change}>
           <summary>Show the change</summary>
+          {fix.placeInCode ? <code className={styles.place}>{fix.placeInCode}</code> : null}
           <FixChange title={title} change={fix.change} kind={s?.kind} />
         </details>
       </div>

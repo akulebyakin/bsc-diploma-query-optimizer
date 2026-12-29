@@ -46,6 +46,7 @@ public record EndpointAnalytics(Instant from, Instant to, Instant firstRequestAt
     /**
      * One endpoint.
      *
+     * @param lastRequestAt start of its newest request; {@code null} when it is not known
      * @param spread      {@code null} when no request was measured
      * @param databaseNs  database time of all requests together
      * @param isNew       ran for the first time in the last week, in a project that is older than that
@@ -54,7 +55,7 @@ public record EndpointAnalytics(Instant from, Instant to, Instant firstRequestAt
      * @param problems    open problems of the endpoint
      * @param suggestions suggestions for these problems that were not rejected
      */
-    public record Endpoint(String name, EndpointKind kind, Times times, Spread spread, long databaseNs, boolean isNew,
-            Double growth, List<EndpointProblem> problems, List<SuggestionItem> suggestions) {
+    public record Endpoint(String name, EndpointKind kind, Instant lastRequestAt, Times times, Spread spread,
+            long databaseNs, boolean isNew, Double growth, List<EndpointProblem> problems, List<SuggestionItem> suggestions) {
     }
 }

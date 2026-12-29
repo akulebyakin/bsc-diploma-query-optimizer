@@ -15,7 +15,7 @@ export function useFixCell(projectId: number) {
       if (best)
         return <Chip tone="success" icon="circle-check" label={`${best.speedup?.toFixed(1)}× faster`} />;
       if (own.some((s) => s.verdict)) return 'No clear gain';
-      return own.length ? 'Not tested' : 'By hand';
+      return own.length ? 'Not tested' : 'Not testable';
     },
     [suggestions],
   );

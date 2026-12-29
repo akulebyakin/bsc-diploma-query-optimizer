@@ -85,6 +85,17 @@ class RunQueriesIT extends AbstractApiIT {
     }
 
     @Test
+    void theLastRunsAreListedWithTheirTimeTheNewestFirst() throws Exception {
+        queries(LISTENER, "")
+                .andExpect(jsonPath("$.latest[*].durationMs").value(contains(400.0, 50.0, 40.0)))
+                .andExpect(jsonPath("$.latest[0].startedAt").exists())
+                .andExpect(jsonPath("$.latest[0].databaseMs").exists())
+                .andExpect(jsonPath("$.latest[0].queries").exists());
+        queries(LISTENER, "&source=APPLICATION")
+                .andExpect(jsonPath("$.latest[*].durationMs").value(contains(50.0, 40.0)));
+    }
+
+    @Test
     void theAverageIsOverAllRunsAndTellsWhatIsRare() throws Exception {
         queries(LISTENER, "")
                 .andExpect(jsonPath("$.average[*].query").value(contains(OWNER, PETS, VETS)))

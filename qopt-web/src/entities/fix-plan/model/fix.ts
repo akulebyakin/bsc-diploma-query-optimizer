@@ -97,14 +97,28 @@ export const testable = (
   s: Pick<Suggestion, 'changesData' | 'verdict' | 'runningVerificationId' | 'status'>,
 ) => !s.changesData && !s.verdict && !s.runningVerificationId && s.status !== 'REJECTED';
 
+/** Why a test on a database copy cannot show the effect of a fix; its query changes data, or the change is only in the code (ADR 0111). */
+export const noTestReason = (changesData: boolean) =>
+  changesData
+    ? 'A test only runs queries that read. This one changes data. After the change, "Check live" in Fix plan compares new requests with the old ones.'
+    : 'This fix changes the code of your application, not one SQL query, so a test has nothing to run. After the change, "Check live" in Fix plan compares new requests with the old ones.';
+
 /** The name of a fix without the settings that some titles add after a colon; the change itself holds them. */
 export const shortTitle = (title: string) => /^([^:]{10,}): .*[=(]/.exec(title)?.[1] ?? title;
 
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const fixCount = (n: number) => count(n, 'fix', 'fixes');
 
-/** "22 → 1" queries per request, the time of the query for an index, or the time with a connection; null without recorded requests. */
-export function effect(fix: PlannedFix): { before: string; after: string | null; unit: string } | null {
+export interface Effect {
+  before: string;
+  after: string | null;
+  unit: string;
+  /** New requests no longer send the query: there is no number to compare, and "1 → 0" says nothing (ADR 0111). */
+  gone?: boolean;
+}
+
+/** "22 → 1" queries per request, the time of the query, or the time with a connection; null without recorded requests. */
+export function effect(fix: PlannedFix): Effect | null {
   const { before } = fix;
   // 0 requests: the fix cannot be seen in them, for example a duplicate index
   const after = fix.after?.requests ? fix.after : null;
@@ -119,12 +133,14 @@ export function effect(fix: PlannedFix): { before: string; after: string | null;
       unit: usual ? 'with a connection' : 'with a connection at most',
     };
   }
-  if (fix.suggestion?.kind === 'CREATE_INDEX') {
+  if (after?.problemQueriesPerRequest === 0)
+    return { before: '', after: '', unit: 'Old query no longer runs', gone: true };
+  if (fix.liveMeasure === 'TIME') {
     if (before.problemQueryMs == null) return null;
     return {
       before: round(before.problemQueryMs),
       after: after?.problemQueryMs == null ? null : round(after.problemQueryMs),
-      unit: 'ms',
+      unit: 'ms per query',
     };
   }
   return {

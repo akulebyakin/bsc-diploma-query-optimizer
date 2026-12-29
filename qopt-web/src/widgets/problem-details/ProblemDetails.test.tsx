@@ -37,6 +37,7 @@ const chatty: ProblemDetail = {
     { name: 'no_suggestion_reason', label: 'no suggestion', value: 'advice only', unit: null },
   ],
   noSuggestionReason: 'advice only',
+  fixTitle: 'Send fewer queries',
   suggestions: [],
 };
 

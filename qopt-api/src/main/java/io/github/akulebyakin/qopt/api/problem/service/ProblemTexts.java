@@ -77,6 +77,34 @@ public final class ProblemTexts {
         };
     }
 
+    /** What to do about a problem without a ready suggestion, in a few words, e.g. "Add pagination" (ADR 0111). */
+    public static String fixTitle(ProblemType type) {
+        return switch (type) {
+            case N_PLUS_ONE -> "Load the rows in one query";
+            case FULL_SCAN -> "Make the search use an index";
+            case REPEATED_QUERY -> "Run the query once and reuse its result";
+            case CHATTY_REQUEST -> "Send fewer queries";
+            case WRITE_ONE_BY_ONE -> "Write the rows in batches";
+            case SEQUENCE_PER_ROW -> "Take ids in blocks";
+            case PAGE_COUNT_SCAN -> "Do not count all rows for a page";
+            case UNBOUNDED_RESULT -> "Add pagination";
+            case DUPLICATE_INDEX -> "Drop the duplicate index";
+            case EAGER_FETCH -> "Load the association only when it is used";
+            case IN_MEMORY_PAGINATION -> "Cut the page in the database";
+            case OPEN_SESSION_IN_VIEW -> "Switch off Open Session in View";
+            case HELD_CONNECTION -> "Move the slow work out of the transaction";
+            case ROWS_READ_AGAIN -> "Skip rows that were read before";
+            case FK_WITHOUT_INDEX -> "Add an index for the foreign key";
+        };
+    }
+
+    /** {@link #fixTitle(ProblemType)} with the object of the problem, e.g. "Add pagination: owners". */
+    public static String fixTitle(ProblemType type, String statementSql, Evidence evidence) {
+        return type == ProblemType.CHATTY_REQUEST || type == ProblemType.HELD_CONNECTION ? fixTitle(type)
+                : with(fixTitle(type), ": ", evidence.scannedTable() != null ? evidence.scannedTable()
+                        : evidence.subject() != null ? evidence.subject() : firstTable(statementSql));
+    }
+
     private static String with(String name, String link, String object) {
         return object == null ? name : name + link + object;
     }

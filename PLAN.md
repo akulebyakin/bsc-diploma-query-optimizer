@@ -57,6 +57,7 @@ least 5 working days before the pre-defense.
 - [x] One path from a problem to its fix (ADR 0107): problem, fix plan, live check, Fixed and Rejected (2026-12-28)
 - [x] New design of the settings, account, projects, Live, versions and problem types (ADR 0109) (2026-12-28)
 - [x] Groups of problems, page Fixed, fixes without a test, banner during an update (ADR 0110) (2026-12-28)
+- [x] Changes after usability sessions P3 and P4: problems by endpoint, two ways to change the code, explained live check (ADR 0111) (2026-12-29)
 - [ ] Overhead: CPU to 3% (connections, sending, stack walks); measure sampling again
 
 ### Owner

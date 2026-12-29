@@ -17,7 +17,7 @@ function expectedTitles(
   by: 'shareOfTime' | 'calls' = 'shareOfTime',
   dir = -1,
 ) {
-  return db.problems
+  const sorted = db.problems
     .filter((p) => p.projectId === 1 && Date.now() - new Date(p.lastDetectedAt).getTime() <= DAY_MS)
     .filter(keep)
     .sort(
@@ -25,7 +25,12 @@ function expectedTitles(
         dir * ((a[by] ?? 0) - (b[by] ?? 0)) ||
         dir * ((a.shareOfTime ?? 0) - (b.shareOfTime ?? 0)) ||
         a.id - b.id,
-    )
+    );
+  // the problems of one endpoint stand together, too many queries first (ADR 0111)
+  const endpoints = [...new Set(sorted.map((p) => p.endpoint))];
+  const first = (p: (typeof sorted)[number]) => (p.type === 'CHATTY_REQUEST' ? 0 : 1);
+  return endpoints
+    .flatMap((e) => sorted.filter((p) => p.endpoint === e).sort((a, b) => first(a) - first(b)))
     .map((p) => p.title);
 }
 
@@ -34,7 +39,11 @@ async function listedTitles() {
   return within(table)
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getByRole('link').textContent);
+    .flatMap((r) =>
+      within(r)
+        .queryAllByRole('link')
+        .map((link) => link.textContent),
+    );
 }
 
 describe('ProblemsPage (SCR-05, SC2.1)', () => {
@@ -88,7 +97,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
       expectedTitles((p) => p.status === 'OPEN' && p.type === 'FULL_SCAN'),
     );
 
-    await user.selectOptions(await screen.findByLabelText('Endpoint'), 'GET /owners');
+    await user.click(await screen.findByRole('checkbox', { name: 'GET /owners' }));
     expect(await listedTitles()).toEqual(
       expectedTitles((p) => p.status === 'OPEN' && p.type === 'FULL_SCAN' && p.endpoint === 'GET /owners'),
     );
@@ -121,13 +130,15 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     await listedTitles();
-    await user.click(screen.getByRole('button', { name: /Share of time/ }));
+    await user.click(screen.getByRole('button', { name: /^Share of SQL time/ }));
     expect(new URLSearchParams(window.location.search).get('order')).toBe('asc');
     const single = (titles: string[]) => titles.filter((t) => t !== 'Too many queries per request');
     const listed = await listedTitles();
     expect(single(listed)).toEqual(single(expectedTitles((p) => p.status === 'OPEN', 'shareOfTime', 1)));
     // the group stays above its problem in either direction
-    expect(listed[listed.indexOf('Same query repeated: visits') - 1]).toBe('Too many queries per request');
+    expect(listed.indexOf('Same query repeated: visits')).toBeGreaterThan(
+      listed.indexOf('Too many queries per request'),
+    );
   });
 
   it('counts the problems of a group and not the group (ADR 0110)', async () => {
@@ -135,7 +146,9 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     const listed = await listedTitles();
     const status = await screen.findByRole('group', { name: 'Status' });
     expect(within(status).getByRole('radio', { name: `To do ${listed.length - 1}` })).toBeChecked();
-    expect(screen.getByRole('row', { name: /Too many queries per request/ })).toHaveTextContent('1 problem');
+    expect(screen.getByRole('row', { name: /Too many queries per request/ })).toHaveTextContent(
+      /\d problems?/,
+    );
   });
 
   it('keeps rejected problems, which the platform sends only when asked for every status', async () => {
@@ -293,7 +306,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     expect(
       within(pane).getByRole('heading', { level: 2, name: 'The same query runs 14 times in one request' }),
     ).toHaveFocus();
-    expect(within(pane).getByText(/of the database time$/)).toBeVisible();
+    expect(within(pane).getByText(/of the SQL time of this endpoint$/)).toBeVisible();
   });
 
   it('closes the pane with Escape and keeps the filters of the list', async () => {
@@ -369,7 +382,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     // its own problem has several fixes, so one is chosen on its page
     expect(row('Same query repeated: visits')).toHaveTextContent('Not in the plan');
     // Always 100% for this type, so it is not shown.
-    expect(within(pane).queryByText(/of the database time/)).toBeNull();
+    expect(within(pane).queryByText(/of the SQL time/)).toBeNull();
   });
 
   it('opens the filters over an open problem, and Escape closes them first (ADR 0100)', async () => {

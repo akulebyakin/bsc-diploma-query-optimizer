@@ -2,18 +2,25 @@ import { useId, useState } from 'react';
 import { useRunQueries, type AnalyticsPeriod, type AnalyticsSource } from '@/entities/project';
 import type { RunQueries as Data, RunQueryBar } from '@/shared/api';
 import { L } from '@/shared/config/messages';
-import { formatCount, formatQueries, formatShare } from '@/shared/lib/format';
+import {
+  formatCount,
+  formatDate,
+  formatQueries,
+  formatShare,
+  formatTimeWithSeconds,
+} from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { describeStatement, writeVerb } from '@/shared/lib/statement';
 import { Button, CodeLine, Icon, InfoTip, InlineError, SegmentedControl, SkeletonRows } from '@/shared/ui';
 import { ms, plural } from './figures';
 import styles from './RunQueries.module.css';
 
-type View = 'AVERAGE' | 'TYPICAL' | 'SLOWEST';
+type View = 'AVERAGE' | 'TYPICAL' | 'SLOWEST' | 'LATEST';
 const VIEWS: { value: View; label: string }[] = [
   { value: 'AVERAGE', label: 'Average' },
   { value: 'TYPICAL', label: 'Typical' },
   { value: 'SLOWEST', label: 'Slowest' },
+  { value: 'LATEST', label: 'Latest' },
 ];
 /** Longer lists start with this many queries. */
 const FIRST = 12;
@@ -61,7 +68,8 @@ export function RunQueries({
   });
   const [view, setView] = useState<View>('TYPICAL');
   const skeleton = useDelayedFlag(isPending);
-  const empty = data?.average.length === 0;
+  const empty = data?.average.length === 0 && data.latest.length === 0;
+  const run = data?.recorded.find((r) => r.choice === view);
   return (
     <section className={styles.root} aria-label="Queries">
       <div className={styles.head}>
@@ -91,9 +99,37 @@ export function RunQueries({
       ) : empty ? (
         <p className={styles.secondary}>{L.NO_QUERIES}</p>
       ) : (
-        <QueryList key={view} {...rowsOf(data, view)} />
+        <>
+          {run ? <p className={styles.secondary}>{`Ran ${when(run.startedAt)}`}</p> : null}
+          {view === 'LATEST' ? (
+            <LatestRuns runs={data.latest} />
+          ) : (
+            <QueryList key={view} {...rowsOf(data, view)} />
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+const when = (at: string) => `${formatDate(at)}, ${formatTimeWithSeconds(at)}`;
+
+/** The last runs with their time: a person who has just opened a page finds that request here (ADR 0111). */
+function LatestRuns({ runs }: { runs: Data['latest'] }) {
+  return (
+    <ol className={styles.list}>
+      {runs.map((r, i) => (
+        <li key={`${r.startedAt} ${i}`} className={styles.latest}>
+          <time dateTime={r.startedAt}>{when(r.startedAt)}</time>
+          <span className={styles.secondary}>
+            {r.queries === 1 ? '1 query' : `${formatCount(r.queries)} queries`}
+          </span>
+          <span className={styles.time}>
+            {r.durationMs == null ? `DB ${ms(r.databaseMs)}` : ms(r.durationMs)}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

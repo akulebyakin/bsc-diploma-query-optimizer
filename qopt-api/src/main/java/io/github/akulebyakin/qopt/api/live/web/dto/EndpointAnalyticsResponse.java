@@ -42,6 +42,7 @@ public record EndpointAnalyticsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = String.class,
                     allowableValues = {"HTTP", "ACTIVITY", "JOB", "LISTENER", "ASYNC", "OTHER"}) EndpointKind kind,
+            @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime lastRequestAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
             @Schema(types = {"number", "null"}) Double meanResponseMs,

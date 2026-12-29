@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { homeProject, useProjectId } from '@/entities/project';
+import { homeProject, useProjectId, useProjects } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { Button, ButtonLink } from '@/shared/ui';
 import { placeCard, type Box } from '../model/placement';
@@ -34,7 +34,10 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
   const user = useCurrentUser();
   const routeProject = useProjectId();
   const { open, step, start, go, close } = useTourStore();
-  const projectId = Number.isFinite(routeProject) ? routeProject : homeProject(user?.lastProjectId);
+  const home = Number.isFinite(routeProject) ? routeProject : homeProject(user?.lastProjectId);
+  const { data: projects } = useProjects();
+  // On the list of projects none was opened yet, but there may be one to connect.
+  const projectId = home ?? projects?.[0]?.id ?? null;
   const steps = tourSteps({ projectId, isAdmin: can(user, 'administer') });
   const current = steps[Math.min(step, steps.length - 1)];
   const last = step >= steps.length - 1;
@@ -179,8 +182,8 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
               ) : null}
             </div>
             {current.action ? (
-              // Opens the page behind the tour and goes on with the next step, so the remaining sections are still shown.
-              <ButtonLink to={current.action.to} variant="secondary" icon="chevron-right" onClick={next}>
+              // The person chose to do it now: the page opens and the tour ends; the account menu starts it again.
+              <ButtonLink to={current.action.to} variant="secondary" icon="chevron-right" onClick={finish}>
                 {current.action.label}
               </ButtonLink>
             ) : null}
