@@ -98,6 +98,11 @@ function runOf(
   };
 }
 
+/** The queries of an endpoint; `queriesPerRequest` of its times gives the main query of the others. */
+export const mockQueriesOf = (endpoint: string, queriesPerRequest: number): MockQuery[] =>
+  QUERIES[endpoint] ??
+  (queriesPerRequest === 0 ? [] : [[OWNER, 'OwnerController.findOwner:68', queriesPerRequest, 1, 1]]);
+
 /** Response of getRunQueries (ADR 0101) for a mock project. */
 export function runQueriesOf(
   project: MockProject,
@@ -107,11 +112,7 @@ export function runQueriesOf(
 ): RunQueries {
   const [times] = analyticsOf(project, period, source, 'ALL', endpoint).endpoints;
   if (!times) return { runs: 0, average: [], omittedQueries: 0, recorded: [], latest: [] };
-  const queries =
-    QUERIES[endpoint] ??
-    (times.queriesPerRequest === 0
-      ? []
-      : [[OWNER, 'OwnerController.findOwner:68', times.queriesPerRequest, 1, 1] satisfies MockQuery]);
+  const queries = mockQueriesOf(endpoint, times.queriesPerRequest);
   const always = queries.filter((q) => q[5] === undefined);
   const mean = { response: times.meanResponseMs ?? null, database: times.meanDatabaseMs };
   const factor = mean.response && times.maxResponseMs ? times.maxResponseMs / mean.response : 1;
