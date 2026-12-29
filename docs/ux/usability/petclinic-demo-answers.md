@@ -26,7 +26,7 @@ Packages below are under `org.springframework.samples.petclinic`.
 | `FK_WITHOUT_INDEX`, `FULL_SCAN` | `GET /reports/invoices?visitId=3` | `reports/ReportController.invoices` | no index on `invoices.visit_id` |
 | `ROWS_READ_AGAIN` | job `VisitReminderJob.sendReminders` | `reminders/VisitReminderJob` | the same 240 rows on every run |
 
-Demo branch `usability-test` at `ae21adc`, platform `c8af90a7d221` (one-path design, ADR 0107): 28 open problems of all 15 types after the start; the menu counts 25, because a group ("Too many queries per request") holds its problems. Its `main` already has a fix of tasks 2-3 (demo PR 3): testers never use `main`.
+Demo branch `usability-test` at `b4e8af8`, platform `ab78a90bf8d8` (problems by endpoint, ADR 0111): 28 open problems of all 15 types after the start; the menu counts 25, because a group ("Too many queries per request") holds its problems. Its `main` already has a fix of tasks 2-3 (demo PR 3): testers never use `main`.
 
 ## Expected answers per task
 
@@ -39,7 +39,7 @@ Tasks: the participant's report (Google Form) and [`tester-guide.md`](tester-gui
 | 3 Test | "Test now" pressed at "Load visits in batches" on the problem (20 runs by default since the one-path design, ADR 0107) |
 | 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive or "No meaningful effect", no gain (the verdict differs per computer: read the screen) |
 | 5 Decision | "Add to plan" for the `owners.telephone` index; "Reject" for `visits.visit_date` with a reason (a fix without gain cannot be added) |
-| 7 Fix | Fix plan: the `owners.telephone` fix ticked, By hand (or Claude Code), the `CREATE INDEX` line in `demo/migrations/V8__owners_telephone_index.sql`, `docker compose up -d petclinic-migrate`, then "Check live" → "Yes, check live", "Open page" 5 times; the fix leaves the plan and is under Fixed. No restart of PetClinic is needed for an index, although the dialog asks for one |
+| 7 Fix | Fix plan: the `owners.telephone` fix ticked, "Copy prompt for AI agent" or "Show the change", the `CREATE INDEX` line in `demo/migrations/V8__owners_telephone_index.sql`, `docker compose up -d petclinic-migrate`, then "Check live" → "Yes, check live", "Open page" 5 times; the fix leaves the plan and is under Fixed. No restart of PetClinic is needed for an index, although the dialog asks for one |
 | 6 Free look | Finds the problems of Find Owners, Veterinarians and Reports in the list; any choice with a reason |
 
 ## State after the start
