@@ -2770,3 +2770,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/decisions/0111-endpoint-groups-and-clear-next-steps.md`, `docs/api/`, `docs/ux/ux-specification.md`, `PLAN.md`, `qopt-api/.../fixplan`, `problem`, `live`, `agent`, `qopt-web/src`, `qopt-web/e2e`.
 - Next: take the new version into the PetClinic demo and retake the screenshots of the tester guide; fill UX specification 9.7 when all sessions are done.
 - Open questions: none.
+
+## 2026-12-29 - UX research role (demo and tester guide for the new version)
+- Done: the demo takes platform `ab78a90bf8d8` and starts without "pull access denied"; the whole path was run on a GitHub runner, fresh and as an update; tester guide, answers and seven screenshots match the new buttons and groups.
+- Files: `docs/ux/usability/tester-guide.md`, `petclinic-demo-answers.md`, `img/guide-*.png`; demo branch `usability-test` at `b4e8af8`.
+- Next: participant P5 on this version. Open from P3 and P4: one fix for several problems shown once, tests that start by themselves, a button instead of opening pages by hand, a search in the demo that is really slow.
+- Open questions: none.
