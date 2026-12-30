@@ -5,7 +5,7 @@ import { cx } from '@/shared/lib/cx';
 import { formatCompact, formatCount, formatDay, formatTimeWithSeconds } from '@/shared/lib/format';
 import { InfoTip } from '@/shared/ui';
 import { ms, totalTime } from './figures';
-import { ORIGINS } from './origins';
+import { failedRunsOf, ORIGINS } from './origins';
 import { dotsOf, nearest, ticksOf, type Dot } from './stream';
 import styles from './Monitor.module.css';
 
@@ -80,9 +80,10 @@ export function QueryStream({
           <dd>{totalTime(f.totalMs)}</dd>
         </div>
         <div>
-          <dt>Failed</dt>
+          <dt>Failed queries</dt>
           <dd>{formatCompact(f.failed)}</dd>
         </div>
+        {origin === null ? null : <RunFigures data={data} origin={origin} />}
       </dl>
       <div className={styles.plot}>
         {ticksOf(latest).map((t) => (
@@ -109,6 +110,49 @@ export function QueryStream({
         <span>{live ? 'now' : formatTimeWithSeconds(latest.endAt)}</span>
       </div>
     </section>
+  );
+}
+
+/** How the requests or runs of the chosen type ended; nothing for an application that does not say (ADR 0113). */
+function RunFigures({ data, origin }: { data: QueryStatistics; origin: QueryOrigin }) {
+  const runs = data.runs.find((r) => r.origin === origin);
+  const queues = origin === 'KAFKA' ? data.queues : [];
+  return (
+    <>
+      {runs ? (
+        <div>
+          <dt>{failedRunsOf(origin)}</dt>
+          <dd title={L.OF_RUNS(formatCount(runs.runs))}>{formatCompact(runs.failed)}</dd>
+        </div>
+      ) : null}
+      {runs && origin === 'TEMPORAL' ? (
+        <div>
+          <dt>Retries</dt>
+          <dd>{formatCompact(runs.retried)}</dd>
+        </div>
+      ) : null}
+      {runs?.meanWaitMs == null ? null : (
+        <div>
+          <dt>Wait in queue</dt>
+          <dd>{ms(runs.meanWaitMs)}</dd>
+        </div>
+      )}
+      {queues.length === 0 ? null : (
+        <div>
+          <dt>
+            Unread messages
+            <InfoTip label="Unread messages by topic">
+              {queues.map((q) => (
+                <span key={`${q.group} ${q.topic}`} className={styles.queue}>
+                  <code>{q.topic}</code> {formatCount(q.messages)}
+                </span>
+              ))}
+            </InfoTip>
+          </dt>
+          <dd>{formatCompact(queues.reduce((sum, q) => sum + q.messages, 0))}</dd>
+        </div>
+      )}
+    </>
   );
 }
 

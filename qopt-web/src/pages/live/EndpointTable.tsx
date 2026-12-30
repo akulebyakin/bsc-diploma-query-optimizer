@@ -49,11 +49,16 @@ function LastRequest({ at }: { at: string | null | undefined }) {
   );
 }
 
-/** "New" and "SQL 2.4× longer" next to a name; nothing for most endpoints. */
+/** "3 failed", "New" and "SQL 2.4× longer" next to a name; nothing for most endpoints. */
 function Marks({ endpoint: e }: { endpoint: EndpointTimes }) {
-  if (!e.isNew && e.databaseGrowth == null) return null;
+  if (!e.isNew && e.databaseGrowth == null && !e.failedRequests) return null;
   return (
     <span className={styles.marks}>
+      {e.failedRequests ? (
+        <span title={L.FAILED_HINT(formatCount(e.failedRequests), formatCount(e.requests))}>
+          <Chip tone="danger" icon="triangle-alert" label={`${formatCount(e.failedRequests)} failed`} />
+        </span>
+      ) : null}
       {e.isNew ? (
         <span title={L.NEW_HINT}>
           <Chip tone="info" icon="sparkles" label="New" />

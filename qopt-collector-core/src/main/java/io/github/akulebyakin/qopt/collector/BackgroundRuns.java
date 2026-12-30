@@ -49,7 +49,7 @@ public final class BackgroundRuns {
                     sampled(ThreadLocalRandom.current().nextInt(), target.backgroundSampleRate()))) {
                 return NOT_STARTED;
             }
-            return new Started(target, attempt, waitedNanos);
+            return new Started(target, kind, attempt, waitedNanos);
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);
             return NOT_STARTED;
@@ -116,12 +116,14 @@ public final class BackgroundRuns {
     private static final class Started implements Run {
 
         private final Collector target;
+        private final WorkKind kind;
         private final Integer attempt;
         private final Long waitedNanos;
         private boolean failed;
 
-        Started(Collector target, Integer attempt, Long waitedNanos) {
+        Started(Collector target, WorkKind kind, Integer attempt, Long waitedNanos) {
             this.target = target;
+            this.kind = kind;
             this.attempt = attempt;
             this.waitedNanos = waitedNanos;
         }
@@ -135,7 +137,7 @@ public final class BackgroundRuns {
         public void close() {
             try {
                 RequestEvent event = RequestContext.finish();
-                target.record(event != null && target.reportsOutcomes()
+                target.record(event != null && target.reportsOutcomes(kind)
                         ? event.withOutcome(new RunOutcome(failed, null, attempt, waitedNanos)) : event);
             } catch (RuntimeException e) {
                 CollectorDiagnostics.internalError(e);

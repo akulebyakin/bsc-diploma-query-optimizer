@@ -277,10 +277,12 @@ CREATE FUNCTION rebuild_endpoint_hourly(p_project_id bigint) RETURNS void
 AS $$
     DELETE FROM endpoint_hourly WHERE project_id = p_project_id;
     INSERT INTO endpoint_hourly (project_id, hour, endpoint_id, source, duration_bucket, requests, duration_ns,
-                                 database_ns, statement_count, min_duration_ns, max_duration_ns)
+                                 database_ns, statement_count, min_duration_ns, max_duration_ns, outcomes, failed,
+                                 retried, waits, waited_ns)
     SELECT project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source, duration_bucket(duration_ns),
            count(*), coalesce(sum(duration_ns), 0), sum(database_ns), sum(statement_count), min(duration_ns),
-           max(duration_ns)
+           max(duration_ns), count(failed), count(*) FILTER (WHERE failed), count(*) FILTER (WHERE attempt > 1),
+           count(waited_ns), coalesce(sum(waited_ns), 0)
       FROM request_event
      WHERE project_id = p_project_id
      GROUP BY project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source, duration_bucket(duration_ns);

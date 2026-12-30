@@ -19,3 +19,15 @@ export function originOf(e: Pick<EndpointTimes, 'kind' | 'name'>): QueryOrigin {
   if (e.kind === 'LISTENER') return originValues.find((o) => e.name.startsWith(`${o} `)) ?? 'OTHER';
   return e.kind;
 }
+
+const FAILED: Partial<Record<QueryOrigin, string>> = {
+  HTTP: 'Failed requests',
+  KAFKA: 'Failed messages',
+  RABBIT: 'Failed messages',
+  JMS: 'Failed messages',
+  TEMPORAL: 'Failed activities',
+  JOB: 'Failed jobs',
+};
+
+/** Name of the figure: requests, messages and jobs fail apart from their queries. */
+export const failedRunsOf = (origin: QueryOrigin) => FAILED[origin] ?? 'Failed runs';

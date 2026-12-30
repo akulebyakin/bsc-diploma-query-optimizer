@@ -38,6 +38,7 @@ public final class Collector implements AutoCloseable {
     private final double requestSampleRate;
     private final boolean countRows;
     private final boolean runOutcomes;
+    private final boolean listenerOutcomes;
 
     private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
                       BiConsumer<StatementEvent, RowCounter> sinkOverride) {
@@ -46,6 +47,7 @@ public final class Collector implements AutoCloseable {
         this.requestSampleRate = config.requestSampleRate();
         this.countRows = config.countRows();
         this.runOutcomes = config.runOutcomes();
+        this.listenerOutcomes = config.runOutcomes() && config.listenerOutcomes();
         this.queue = new EventQueue(config.queueCapacity(), config.batchSize());
         this.sender = new BatchSender(queue, transport, config, VERSION);
         this.listener = new StatementListener(new CodeLocator(config.appPackages()), config.backgroundSampleRate(),
@@ -136,17 +138,25 @@ public final class Collector implements AutoCloseable {
         }
     }
 
-    /** Whether requests and runs are reported with their outcome (ADR 0113). */
+    /** Whether requests and runs are reported with their outcome (ADR 0113); for listeners see the other method. */
     public boolean reportsOutcomes() {
         return runOutcomes;
     }
 
+    /** Whether runs of this kind are reported with their outcome. */
+    boolean reportsOutcomes(WorkKind kind) {
+        return switch (kind) {
+            case KAFKA, RABBIT, JMS -> listenerOutcomes;
+            default -> runOutcomes;
+        };
+    }
+
     /**
      * Sets where the unread messages of Kafka topics are read (ADR 0113). The sender thread asks at most every
-     * 10 seconds, never the threads of the application. Ignored unless {@link #reportsOutcomes()}.
+     * 10 seconds, never the threads of the application. Ignored unless listeners report their outcomes.
      */
     public void watchQueues(Supplier<List<QueueLag>> queues) {
-        if (runOutcomes) {
+        if (listenerOutcomes) {
             sender.watchQueues(queues);
         }
     }

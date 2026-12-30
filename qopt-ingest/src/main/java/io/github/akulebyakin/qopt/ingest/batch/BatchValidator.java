@@ -8,6 +8,7 @@ import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.VersionTestReport;
@@ -36,6 +37,8 @@ public class BatchValidator {
     static final int MAX_FIELD = 500;
     static final int MAX_FIELDS = 1_000;
     static final int MAX_CHANGED_STATEMENTS = 1_000;
+    static final int MAX_QUEUES = 10_000;
+    static final int MAX_QUEUE_NAME = 500;
 
     /** 9999-12-31T23:59:59.999Z; PostgreSQL timestamptz accepts later values, but none is plausible. */
     static final long MAX_EPOCH_MILLIS = 253_402_300_799_999L;
@@ -69,6 +72,12 @@ public class BatchValidator {
         }
         for (int i = 0; i < requests.size(); i++) {
             validate("requests[" + i + "].", requests.get(i));
+        }
+        List<QueueLag> queues = batch.queues() == null ? List.of() : batch.queues();
+        atMost("queues", queues.size(), MAX_QUEUES);
+        for (int i = 0; i < queues.size(); i++) {
+            requireText("queues[" + i + "].group", queues.get(i).group(), MAX_QUEUE_NAME);
+            requireText("queues[" + i + "].topic", queues.get(i).topic(), MAX_QUEUE_NAME);
         }
     }
 

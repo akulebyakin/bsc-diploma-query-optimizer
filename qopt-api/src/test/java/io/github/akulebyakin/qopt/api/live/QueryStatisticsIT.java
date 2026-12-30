@@ -158,6 +158,54 @@ class QueryStatisticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.latest.shown[?(@.durationMs == 900.0)]").value(hasSize(1)));
     }
 
+    /** ADR 0113: from the single requests and from the hourly totals. */
+    @Test
+    void outcomesOfRunsAndTheKafkaLag() throws Exception {
+        statistics("").andExpect(jsonPath("$.runs").value(hasSize(0))).andExpect(jsonPath("$.queues").value(hasSize(0)));
+        run("h1", "GET /pay", "APPLICATION", "false, 200, NULL, NULL");
+        run("h2", "GET /pay", "APPLICATION", "true, 503, NULL, NULL");
+        run("h3", "GET /pay", "TESTS", "true, 500, NULL, NULL");
+        run("h4", "GET /pay", "APPLICATION", "NULL, NULL, NULL, NULL");
+        run("a1", "ACTIVITY Billing/Send", "APPLICATION", "false, NULL, 2, 40000000");
+        run("a2", "ACTIVITY Billing/Send", "APPLICATION", "false, NULL, 1, 20000000");
+        lag("orders", 30, "1 minute");
+        lag("mail", 2, "1 minute");
+        lag("old", 99, "10 minutes");
+        fixtures.admin().query("SELECT rebuild_endpoint_hourly(?)", rs -> { }, project);
+        for (String period : new String[] {"5m", "24h"}) {
+            statistics("?period=" + period)
+                    .andExpect(jsonPath("$.runs[*].origin").value(contains("HTTP", "TEMPORAL")))
+                    .andExpect(jsonPath("$.runs[*].runs").value(contains(3, 2)))
+                    .andExpect(jsonPath("$.runs[*].failed").value(contains(2, 0)))
+                    .andExpect(jsonPath("$.runs[*].retried").value(contains(0, 1)))
+                    .andExpect(jsonPath("$.runs[0].meanWaitMs").doesNotExist())
+                    .andExpect(jsonPath("$.runs[1].meanWaitMs").value(30.0))
+                    .andExpect(jsonPath("$.queues[*].topic").value(contains("orders", "mail")))
+                    .andExpect(jsonPath("$.queues[0].messages").value(30));
+            statistics("?source=APPLICATION&period=" + period).andExpect(jsonPath("$.runs[0].failed").value(1));
+        }
+        mvc.perform(get("/api/v1/projects/" + project + "/live/analytics?period=24h")
+                        .with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(jsonPath("$.endpoints[?(@.name == 'GET /pay')].failedRequests").value(contains(2)))
+                .andExpect(jsonPath("$.endpoints[?(@.name == 'ACTIVITY Billing/Send')].failedRequests").value(contains(0)));
+    }
+
+    /** @param outcome values of failed, http_status, attempt and waited_ns */
+    private void run(String id, String endpoint, String source, String outcome) {
+        fixtures.admin().update("INSERT INTO endpoint (project_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING", project,
+                endpoint);
+        fixtures.admin().update("""
+                INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                           database_ns, statement_count, failed, http_status, attempt, waited_ns)
+                SELECT project_id, ?, id, ?, now() - interval '2 minutes', 5000000, 0, 0, %s
+                  FROM endpoint WHERE project_id = ? AND name = ?""".formatted(outcome), id, source, project, endpoint);
+    }
+
+    private void lag(String topic, long messages, String age) {
+        fixtures.admin().update("INSERT INTO kafka_lag VALUES (?, 'billing', ?, ?, now() - interval '" + age + "')",
+                project, topic, messages);
+    }
+
     @Test
     void aProjectWithoutStatementsAnswersEmpty() throws Exception {
         project = fixtures.project();

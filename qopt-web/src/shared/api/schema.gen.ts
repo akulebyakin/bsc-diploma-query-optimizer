@@ -2321,6 +2321,40 @@ export interface components {
             /** @description Queries left out of `queries` */
             omittedQueries: number;
             latest: components["schemas"]["LatestQueries"];
+            /** @description How requests and runs ended, per origin that the application reports it for (ADR 0113) */
+            runs: components["schemas"]["RunOutcomes"][];
+            /** @description Kafka topics with a lag reported in the last 3 minutes, the longest first (ADR 0113) */
+            queues: components["schemas"]["TopicLag"][];
+        };
+        /** @description How the requests or runs of one origin ended */
+        RunOutcomes: {
+            /**
+             * @description What they are
+             * @enum {string}
+             */
+            origin: "HTTP" | "KAFKA" | "RABBIT" | "JMS" | "TEMPORAL" | "JOB" | "ASYNC" | "OTHER";
+            /** @description Requests or runs with a known outcome */
+            runs: number;
+            /** @description Responses of 500 or above and runs that ended with an exception */
+            failed: number;
+            /** @description Attempts of Temporal activities after the first one; 0 for other origins */
+            retried: number;
+            /** @description Mean time a Temporal activity waited in its task queue; null when unknown */
+            meanWaitMs?: number | null;
+        };
+        /** @description Messages of a Kafka topic that a consumer group has not read yet */
+        TopicLag: {
+            /** @description Consumer group */
+            group: string;
+            /** @description Topic */
+            topic: string;
+            /** @description Unread messages in the partitions of the instance that reported last */
+            messages: number;
+            /**
+             * Format: date-time
+             * @description When the platform received the reading
+             */
+            reportedAt: string;
         };
         /** @description Single executions of the last minute, or of the minute before the last execution when nothing ran since */
         LatestQueries: {
@@ -2593,6 +2627,8 @@ export interface components {
             requests: number;
             /** @description Those with a known response time */
             measuredRequests: number;
+            /** @description Responses of 500 or above, or runs that ended with an exception; null when not reported (ADR 0113) */
+            failedRequests?: number | null;
             /** @description Mean response time; null when none was measured */
             meanResponseMs?: number | null;
             /** @description 95 percent of the measured requests were faster; interpolated in a histogram */

@@ -86,7 +86,7 @@ class QoptTemporalInterceptorTest {
     @Test
     void reportsAttemptsWaitAndFailures() throws Exception {
         try (Collector collector = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "orders",
-                List.of()).withRunOutcomes(true), batches::add)) {
+                List.of()).withOutcomes(true, false), batches::add)) {
             run(() -> collector, new Orders(collector));
         }
         List<JsonNode> ship = new ArrayList<>();

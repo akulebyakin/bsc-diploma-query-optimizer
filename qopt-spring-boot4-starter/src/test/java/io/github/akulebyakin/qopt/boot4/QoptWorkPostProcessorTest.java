@@ -131,7 +131,7 @@ class QoptWorkPostProcessorTest {
 
     @Test
     void reportsAFailedListenerAndPassesTheExceptionOn() {
-        runner.withPropertyValues("qopt.run-outcomes=true").run(context -> {
+        runner.withPropertyValues("qopt.listener-outcomes=true").run(context -> {
             Listeners listeners = context.getBean(Listeners.class);
             assertThatThrownBy(() -> listeners.onKafka("bad")).isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("bad message");

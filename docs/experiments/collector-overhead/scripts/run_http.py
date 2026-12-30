@@ -98,11 +98,10 @@ def start(variant):
             "--spring.datasource.username=eval", "--spring.datasource.password=eval"]
     if variant not in ("none", "same", "off"):
         args += ["--qopt.enabled=true", "--qopt.token=overhead",
-                 f"--qopt.collector-url=http://127.0.0.1:{sink_port(variant)}"]
+                 f"--qopt.collector-url=http://127.0.0.1:{sink_port(variant)}",
+                 f"--qopt.run-outcomes={str(variant == 'outcomes').lower()}"]
     if variant == "sampled":
         args.append("--qopt.sample-rate=0.2")
-    if variant == "outcomes":
-        args.append("--qopt.run-outcomes=true")
     if variant == "idle":
         args.append("--qopt.sample-rate=0")
     log = WORK / f"petclinic-{variant}.log"

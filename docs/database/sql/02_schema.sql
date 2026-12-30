@@ -829,6 +829,13 @@ CREATE TABLE request_event (
     idle_in_transaction    boolean,  -- V46, ADR 0098
     CONSTRAINT request_event_idle_ck CHECK (idle_in_transaction IS NULL OR idle_ns IS NOT NULL),
     app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V43, ADR 0090)
+    -- how it ended (V54, ADR 0113); NULL = the collector did not say
+    failed          boolean,
+    http_status     smallint     CHECK (http_status BETWEEN 100 AND 999),
+    attempt         integer      CHECK (attempt >= 1),
+    waited_ns       bigint       CHECK (waited_ns >= 0),
+    CONSTRAINT request_event_outcome_ck CHECK (
+        failed IS NOT NULL OR num_nonnulls(http_status, attempt, waited_ns) = 0),
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id)
@@ -852,6 +859,12 @@ COMMENT ON COLUMN request_event.idle_in_transaction IS
     'Whether idle_ns was inside a transaction; NULL without idle_ns or from an older collector (ADR 0098)';
 COMMENT ON COLUMN request_event.app_version IS
     'Version of the application that served the request; NULL when the collector did not send one (ADR 0090)';
+COMMENT ON COLUMN request_event.failed IS
+    'Response of 500 or above, or a run that ended with an exception; NULL when the collector did not say (ADR 0113)';
+COMMENT ON COLUMN request_event.http_status IS 'Status of the response; NULL for background work (ADR 0113)';
+COMMENT ON COLUMN request_event.attempt IS 'Attempt of a Temporal activity, from 1; NULL for other work (ADR 0113)';
+COMMENT ON COLUMN request_event.waited_ns IS
+    'Time the attempt of a Temporal activity waited in its task queue; NULL if not known (ADR 0113)';
 
 CREATE TABLE endpoint_hourly (
     project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
@@ -865,6 +878,14 @@ CREATE TABLE endpoint_hourly (
     statement_count bigint      NOT NULL CHECK (statement_count >= 0),
     min_duration_ns bigint,
     max_duration_ns bigint,
+    -- V54, ADR 0113
+    outcomes        bigint      NOT NULL DEFAULT 0,
+    failed          bigint      NOT NULL DEFAULT 0,
+    retried         bigint      NOT NULL DEFAULT 0,
+    waits           bigint      NOT NULL DEFAULT 0,
+    waited_ns       bigint      NOT NULL DEFAULT 0,
+    CONSTRAINT endpoint_hourly_outcomes_ck CHECK (outcomes BETWEEN 0 AND requests AND failed BETWEEN 0 AND outcomes
+        AND retried BETWEEN 0 AND outcomes AND waits BETWEEN 0 AND outcomes AND waited_ns >= 0),
     PRIMARY KEY (project_id, hour, endpoint_id, source, duration_bucket),
     CONSTRAINT endpoint_hourly_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id),
@@ -874,6 +895,23 @@ CREATE TABLE endpoint_hourly (
 COMMENT ON TABLE endpoint_hourly IS
     'Totals of request_event per hour, endpoint, source and duration bucket (ADR 0076), so that long periods read fast';
 COMMENT ON COLUMN endpoint_hourly.duration_bucket IS 'duration_bucket(duration_ns) of the requests; -1 = not measured';
+
+COMMENT ON COLUMN endpoint_hourly.outcomes IS 'Requests whose outcome is known (ADR 0113)';
+COMMENT ON COLUMN endpoint_hourly.retried IS 'Runs that were not the first attempt (ADR 0113)';
+COMMENT ON COLUMN endpoint_hourly.waits IS 'Runs whose waiting time is known; waited_ns is the sum over these (ADR 0113)';
+
+-- unread messages of the Kafka topics (V54, ADR 0113)
+CREATE TABLE kafka_lag (
+    project_id     bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    consumer_group varchar(500) NOT NULL CHECK (btrim(consumer_group) <> ''),
+    topic          varchar(500) NOT NULL CHECK (btrim(topic) <> ''),
+    messages       bigint       NOT NULL CHECK (messages >= 0),
+    reported_at    timestamptz  NOT NULL,
+    PRIMARY KEY (project_id, consumer_group, topic)
+);
+COMMENT ON TABLE kafka_lag IS
+    'Messages of a Kafka topic that a consumer group of the application has not read, last reading only (ADR 0113)';
+COMMENT ON COLUMN kafka_lag.messages IS 'Over the partitions of the instance that reported last';
 
 -- the same per query (V53, ADR 0112)
 CREATE TABLE query_hourly (

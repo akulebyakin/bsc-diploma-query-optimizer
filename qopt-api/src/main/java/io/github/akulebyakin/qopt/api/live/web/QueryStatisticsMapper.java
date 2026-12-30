@@ -22,7 +22,11 @@ final class QueryStatisticsMapper {
                                 .map(e -> new QueryStatisticsResponse.Endpoint(e.name(), figures(e.figures())))
                                 .toList())).toList(),
                 s.queries().stream().map(QueryStatisticsMapper::query).toList(), s.omittedQueries(),
-                latest(s.latest()));
+                latest(s.latest()),
+                s.runs().stream().map(r -> new QueryStatisticsResponse.Runs(r.origin(), r.runs(), r.failed(), r.retried(),
+                        r.meanWaitNs() == null ? null : millis(r.meanWaitNs()))).toList(),
+                s.queues().stream().map(q -> new QueryStatisticsResponse.Queue(q.group(), q.topic(), q.messages(),
+                        utc(q.reportedAt()))).toList());
     }
 
     private static QueryStatisticsResponse.Latest latest(QueryStatistics.Latest l) {

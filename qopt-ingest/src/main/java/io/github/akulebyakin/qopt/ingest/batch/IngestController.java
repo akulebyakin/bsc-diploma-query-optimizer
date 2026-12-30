@@ -105,7 +105,7 @@ class IngestController {
 
         // a heartbeat (ADR 0060); an empty batch that reports dropped events is stored, so the count is kept
         if (!batch.hasData() && batch.droppedEvents() == 0) {
-            ingest.heartbeat(project.projectId());
+            ingest.heartbeat(project.projectId(), batch);
             metrics.accepted(0);
             log.debug("Ingest heartbeat: project={}", project.projectId());
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("statements", 0));

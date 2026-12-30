@@ -17,7 +17,7 @@ const ORIGINS: Record<string, QueryOrigin> = {
 const originOf = (endpoint: string): QueryOrigin => ORIGINS[endpoint.split(' ')[0] ?? ''] ?? 'HTTP';
 
 export const isOrigin = (value: string): value is QueryOrigin | 'ALL' =>
-  value === 'ALL' || value === 'HTTP' || value in ORIGINS;
+  value === 'ALL' || value === 'HTTP' || Object.values<string>(ORIGINS).includes(value);
 export const isQuerySort = (value: string): value is QuerySort => querySorts.some((s) => s === value);
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -138,6 +138,23 @@ export function queryStatisticsOf(
       all.filter((q) => origin === 'ALL' || q.origin === origin),
       project.streaming ? times.endAt : (project.lastDataAt ?? times.endAt),
     ),
+    runs: origins.map(({ origin: o }) => {
+      const own = times.endpoints.filter((e) => originOf(e.name) === o);
+      const runs = own.reduce((sum, e) => sum + e.requests, 0);
+      return {
+        origin: o,
+        runs,
+        failed: own.reduce((sum, e) => sum + (e.failedRequests ?? 0), 0),
+        retried: o === 'TEMPORAL' ? Math.round(runs * 0.02) : 0,
+        meanWaitMs: o === 'TEMPORAL' ? 48.2 : null,
+      };
+    }),
+    queues: origins.some((o) => o.origin === 'KAFKA')
+      ? [
+          { group: 'clinic', topic: 'visits.created', messages: 128, reportedAt: times.endAt },
+          { group: 'clinic', topic: 'owners.changed', messages: 0, reportedAt: times.endAt },
+        ]
+      : [],
   };
 }
 

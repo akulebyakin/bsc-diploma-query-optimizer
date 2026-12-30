@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.ToLongFunction;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
@@ -20,6 +21,8 @@ import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 import tools.jackson.databind.json.JsonMapper;
@@ -177,12 +180,14 @@ public class IngestRepository {
                     INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
                                                database_ns, statement_count, connection_ns,
                                                connection_database_ns, idle_ns, idle_since,
-                                               idle_in_transaction, app_version)
+                                               idle_in_transaction, app_version, failed, http_status, attempt,
+                                               waited_ns)
                     SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n, k.ch, k.cd, k.ci,
-                           to_timestamp(k.cs / 1000.0), k.ct, ?
+                           to_timestamp(k.cs / 1000.0), k.ct, ?, k.f, k.h, k.a, k.w
                       FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[],
-                                  ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::boolean[])
-                           WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, ct, o)
+                                  ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::boolean[], ?::boolean[],
+                                  ?::int[], ?::int[], ?::bigint[])
+                           WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, ct, f, h, a, w, o)
                      ORDER BY k.o
                     ON CONFLICT (project_id, request_id) DO UPDATE
                        SET database_ns = request_event.database_ns + EXCLUDED.database_ns,
@@ -191,13 +196,16 @@ public class IngestRepository {
                     RETURNING new.project_id, new.endpoint_id, new.source, new.started_at, new.duration_ns,
                               new.database_ns - coalesce(old.database_ns, 0) AS database_ns,
                               new.statement_count - coalesce(old.statement_count, 0) AS statement_count,
-                              CASE WHEN old.request_id IS NULL THEN 1 ELSE 0 END AS requests)
+                              CASE WHEN old.request_id IS NULL THEN 1 ELSE 0 END AS requests,
+                              new.failed, new.attempt, new.waited_ns)
                 INSERT INTO endpoint_hourly AS h (project_id, hour, endpoint_id, source, duration_bucket, requests,
                                                   duration_ns, database_ns, statement_count, min_duration_ns,
-                                                  max_duration_ns)
+                                                  max_duration_ns, outcomes, failed, retried, waits, waited_ns)
                 SELECT project_id, date_trunc('hour', started_at, 'UTC') AS hour, endpoint_id, source,
                        duration_bucket(duration_ns) AS bucket, sum(requests), coalesce(sum(duration_ns), 0),
-                       sum(database_ns), sum(statement_count), min(duration_ns), max(duration_ns)
+                       sum(database_ns), sum(statement_count), min(duration_ns), max(duration_ns),
+                       count(failed), count(*) FILTER (WHERE failed), count(*) FILTER (WHERE attempt > 1),
+                       count(waited_ns), coalesce(sum(waited_ns), 0)
                   FROM stored
                  GROUP BY project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source,
                           duration_bucket(duration_ns)
@@ -208,7 +216,10 @@ public class IngestRepository {
                        database_ns = h.database_ns + EXCLUDED.database_ns,
                        statement_count = h.statement_count + EXCLUDED.statement_count,
                        min_duration_ns = least(h.min_duration_ns, EXCLUDED.min_duration_ns),
-                       max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns)""",
+                       max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns),
+                       outcomes = h.outcomes + EXCLUDED.outcomes, failed = h.failed + EXCLUDED.failed,
+                       retried = h.retried + EXCLUDED.retried, waits = h.waits + EXCLUDED.waits,
+                       waited_ns = h.waited_ns + EXCLUDED.waited_ns""",
                 projectId, batch.source().name(), batch.appVersion(),
                 array("varchar", rows.stream().map(RequestRow::requestId).toArray()),
                 array("int8", rows.stream().map(r -> endpoints.get(r.endpoint())).toArray()),
@@ -219,7 +230,35 @@ public class IngestRepository {
                 connections(rows, ConnectionUse::heldNanos), connections(rows, ConnectionUse::databaseNanos),
                 connections(rows, ConnectionUse::idleNanos), connections(rows, ConnectionUse::idleSinceEpochMillis),
                 array("bool", rows.stream().map(RequestRow::connection)
-                        .map(use -> use == null ? null : use.idleInTransaction()).toArray()));
+                        .map(use -> use == null ? null : use.idleInTransaction()).toArray()),
+                outcomes("bool", rows, RunOutcome::failed), outcomes("int4", rows, RunOutcome::httpStatus),
+                outcomes("int4", rows, RunOutcome::attempt), outcomes("int8", rows, RunOutcome::waitedNanos));
+    }
+
+    private Object outcomes(String type, List<RequestRow> rows, Function<RunOutcome, Object> value) {
+        return array(type, rows.stream().map(RequestRow::outcome)
+                .map(outcome -> outcome == null ? null : value.apply(outcome)).toArray());
+    }
+
+    /** Replaces the last reading of each topic; sorted, so that two batches take their row locks in the same order. */
+    public void storeQueues(long projectId, List<QueueLag> queues, Instant receivedAt) {
+        if (queues == null || queues.isEmpty()) {
+            return;
+        }
+        List<QueueLag> sorted = queues.stream()
+                .sorted(Comparator.comparing(QueueLag::group).thenComparing(QueueLag::topic)).toList();
+        jdbc.batchUpdate("""
+                INSERT INTO kafka_lag AS k (project_id, consumer_group, topic, messages, reported_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (project_id, consumer_group, topic) DO UPDATE
+                   SET messages = EXCLUDED.messages, reported_at = EXCLUDED.reported_at
+                 WHERE k.reported_at <= EXCLUDED.reported_at""", sorted, JDBC_BATCH, (ps, q) -> {
+                    ps.setLong(1, projectId);
+                    ps.setString(2, q.group());
+                    ps.setString(3, q.topic());
+                    ps.setLong(4, q.messages());
+                    ps.setTimestamp(5, Timestamp.from(receivedAt));
+                });
     }
 
     private Object connections(List<RequestRow> rows, ToLongFunction<ConnectionUse> value) {

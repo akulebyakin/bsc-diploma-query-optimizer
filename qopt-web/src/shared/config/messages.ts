@@ -172,6 +172,8 @@ export const L = {
         ? ` ${shown} of ${executions} dots are drawn; the slowest are always among them.`
         : ''
     }`,
+  OF_RUNS: (runs: string) => `of ${runs}`,
+  FAILED_HINT: (failed: string, runs: string) => `${failed} of ${runs} ended with an error`,
   NO_PERIOD_QUERIES: 'No queries in this period.',
   NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',

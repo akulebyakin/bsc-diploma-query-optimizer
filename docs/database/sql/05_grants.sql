@@ -186,3 +186,8 @@ GRANT UPDATE (fixed_at, after_requests, after_statements, after_executions, afte
 GRANT SELECT, INSERT, UPDATE (executions, failed, duration_ns, min_duration_ns, max_duration_ns, rows_read, rows_counted)
     ON query_hourly TO svc_ingest;
 GRANT SELECT ON query_hourly TO svc_api;
+
+-- outcomes of requests and runs, and the Kafka lag (V54, ADR 0113)
+GRANT UPDATE (outcomes, failed, retried, waits, waited_ns) ON endpoint_hourly TO svc_ingest;
+GRANT SELECT, INSERT, UPDATE (messages, reported_at) ON kafka_lag TO svc_ingest;
+GRANT SELECT ON kafka_lag TO svc_api;

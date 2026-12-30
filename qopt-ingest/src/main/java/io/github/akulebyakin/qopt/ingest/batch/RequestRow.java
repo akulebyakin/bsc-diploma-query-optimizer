@@ -9,6 +9,7 @@ import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 /**
@@ -16,9 +17,10 @@ import io.github.akulebyakin.qopt.protocol.StatementEvent;
  *
  * @param durationNanos time of the whole request; null when the collector does not measure it
  * @param connection    use of a database connection; null if the collector reports none (ADR 0087)
+ * @param outcome       how it ended; null if the collector does not say (ADR 0113)
  */
 record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, Long durationNanos,
-        long databaseNanos, int statements, ConnectionUse connection) {
+        long databaseNanos, int statements, ConnectionUse connection, RunOutcome outcome) {
 
     /**
      * The requests and background runs of a batch, one per request id: as reported, or summed up from the statements
@@ -31,14 +33,14 @@ record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, 
         if (requests != null) {
             for (RequestEvent r : requests) {
                 rows.putIfAbsent(r.requestId(), new RequestRow(r.requestId(), r.endpoint(), r.startedAtEpochMillis(),
-                        r.durationNanos(), r.databaseNanos(), r.statements(), r.connection()));
+                        r.durationNanos(), r.databaseNanos(), r.statements(), r.connection(), r.outcome()));
             }
         }
         for (StatementEvent s : batch.statements()) {
             if (s.requestId() != null && s.endpoint() != null
                     && (requests == null || EndpointKind.of(s.endpoint()) == EndpointKind.OTHER)) {
                 rows.merge(s.requestId(), new RequestRow(s.requestId(), s.endpoint(), s.startedAtEpochMillis(), null,
-                        s.durationNanos(), 1, null), RequestRow::plus);
+                        s.durationNanos(), 1, null, null), RequestRow::plus);
             }
         }
         return rows.values();
@@ -47,6 +49,6 @@ record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, 
     /** The endpoint of the later statement counts: the first ones may run before the route is matched. */
     private RequestRow plus(RequestRow later) {
         return new RequestRow(requestId, later.endpoint, Math.min(startedAtEpochMillis, later.startedAtEpochMillis),
-                null, databaseNanos + later.databaseNanos, statements + later.statements, null);
+                null, databaseNanos + later.databaseNanos, statements + later.statements, null, null);
     }
 }

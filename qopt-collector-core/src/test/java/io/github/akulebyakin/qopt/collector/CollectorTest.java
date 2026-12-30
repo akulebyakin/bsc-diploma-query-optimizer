@@ -378,7 +378,7 @@ class CollectorTest {
         List<String> batches = new java.util.concurrent.CopyOnWriteArrayList<>();
         List<String> threads = new java.util.concurrent.CopyOnWriteArrayList<>();
         Collector collector = Collector.start(
-                TestConfigs.config(100, 1, Duration.ofMillis(10)).withRunOutcomes(true), batches::add);
+                TestConfigs.config(100, 1, Duration.ofMillis(10)).withOutcomes(true, true), batches::add);
         collector.watchQueues(() -> {
             threads.add(Thread.currentThread().getName());
             return List.of(new io.github.akulebyakin.qopt.protocol.QueueLag("billing", "orders", 128));
@@ -398,7 +398,7 @@ class CollectorTest {
     void anErrorWhileReadingTheQueuesDoesNotCostTheBatch() {
         List<String> batches = new java.util.concurrent.CopyOnWriteArrayList<>();
         Collector collector = Collector.start(
-                TestConfigs.config(100, 1, Duration.ofMillis(10)).withRunOutcomes(true), batches::add);
+                TestConfigs.config(100, 1, Duration.ofMillis(10)).withOutcomes(true, true), batches::add);
         collector.watchQueues(() -> {
             throw new IllegalStateException("closed");
         });

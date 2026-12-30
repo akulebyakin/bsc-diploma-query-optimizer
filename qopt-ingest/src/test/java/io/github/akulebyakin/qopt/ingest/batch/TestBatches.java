@@ -10,6 +10,8 @@ import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
@@ -39,6 +41,12 @@ public final class TestBatches {
 
     public static EventBatch batch(List<StatementEvent> statements) {
         return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 3, statements);
+    }
+
+    /** A heartbeat that carries the lag of Kafka topics (ADR 0113). */
+    public static EventBatch queues(List<QueueLag> queues) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
+                TrafficSource.APPLICATION, List.of(), null, queues);
     }
 
     public static EventBatch twoStatements() {

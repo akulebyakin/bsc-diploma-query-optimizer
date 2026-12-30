@@ -125,6 +125,8 @@ public class EndpointAnalyticsService {
         Set<Long> ids = problems.stream().map(EndpointProblem::id).collect(Collectors.toSet());
         return new Endpoint(name, EndpointKind.of(name), lastRequestAt, times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
                 spread(buckets.stream().filter(b -> b.bucket() >= 0).map(EndpointBucket::sums).toList()),
+                buckets.stream().allMatch(b -> b.outcomes() == 0) ? null
+                        : (Long) buckets.stream().mapToLong(EndpointBucket::failed).sum(),
                 buckets.stream().mapToLong(b -> b.sums().databaseNs()).sum(),
                 settled && history != null && history.isNew(), growth(history), problems,
                 fixes.stream().filter(f -> f.problemIds().stream().anyMatch(ids::contains)).toList());

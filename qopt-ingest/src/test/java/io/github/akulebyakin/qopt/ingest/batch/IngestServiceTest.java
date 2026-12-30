@@ -7,13 +7,16 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import io.github.akulebyakin.qopt.ingest.contact.CollectorContactRepository;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,10 +41,12 @@ class IngestServiceTest {
     }
 
     @Test
-    void heartbeatIsOnlyAContact() {
-        service.heartbeat(7);
+    void heartbeatIsAContactWithTheKafkaLag() {
+        List<QueueLag> queues = List.of(new QueueLag("billing", "orders", 12));
+        service.heartbeat(7, TestBatches.queues(queues));
         verify(contacts).seen(7, NOW, false);
-        verifyNoInteractions(repository, events);
+        verify(repository).storeQueues(7, queues, NOW);
+        verifyNoMoreInteractions(repository, events);
     }
 
     @Test

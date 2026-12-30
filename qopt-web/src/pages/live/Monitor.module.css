@@ -104,6 +104,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.queue {
+  display: block;
+}
+
 .plot {
   position: relative;
   height: 20rem;

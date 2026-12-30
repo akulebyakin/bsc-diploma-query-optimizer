@@ -19,7 +19,29 @@ public record QueryStatisticsResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Origin> origins,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Query> queries,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long omittedQueries,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Latest latest) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Latest latest,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Runs> runs,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Queue> queues) {
+
+    /** Schema {@code RunOutcomes}: how the requests or runs of one origin ended (ADR 0113). */
+    @Schema(name = "RunOutcomes")
+    public record Runs(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = String.class, allowableValues = {
+                    "HTTP", "KAFKA", "RABBIT", "JMS", "TEMPORAL", "JOB", "ASYNC", "OTHER"}) QueryOrigin origin,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long runs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long failed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long retried,
+            @Schema(types = {"number", "null"}) Double meanWaitMs) {
+    }
+
+    /** Schema {@code TopicLag}: unread messages of a Kafka topic (ADR 0113). */
+    @Schema(name = "TopicLag")
+    public record Queue(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String group,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String topic,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long messages,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime reportedAt) {
+    }
 
     /** Schema {@code QueryFigures}: executions of a group of queries. */
     @Schema(name = "QueryFigures")

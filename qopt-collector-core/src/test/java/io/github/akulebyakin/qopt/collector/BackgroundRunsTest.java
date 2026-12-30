@@ -236,7 +236,7 @@ class BackgroundRunsTest {
     void reportsHowARunEndedOnlyWhenAskedTo() {
         for (boolean asked : new boolean[] {false, true}) {
             sent.clear();
-            try (Collector collector = Collector.start(TestConfigs.withBackgroundRate(1).withRunOutcomes(asked),
+            try (Collector collector = Collector.start(TestConfigs.withBackgroundRate(1).withOutcomes(asked, false),
                     sent::add)) {
                 BackgroundRuns runs = new BackgroundRuns(() -> collector);
                 try (BackgroundRuns.Run run = runs.start(WorkKind.ACTIVITY, "Order/Ship", 2, 5_000_000L)) {
@@ -247,11 +247,14 @@ class BackgroundRunsTest {
                         inner.failed(); // the job caught the exception
                     }
                 }
+                try (BackgroundRuns.Run run = runs.start(WorkKind.KAFKA, "Listener.on")) {
+                    run.failed(); // listeners have a switch of their own
+                }
             }
             String json = String.join("", sent);
             if (asked) {
                 assertThat(json).contains("\"outcome\":{\"failed\":true,\"attempt\":2,\"waitedNanos\":5000000}",
-                        "\"outcome\":{\"failed\":false}");
+                        "\"outcome\":{\"failed\":false}").containsPattern("Listener\\.on\"[^{}]*}");
             } else {
                 assertThat(json).contains("Order/Ship").doesNotContain("outcome");
             }

@@ -17,9 +17,12 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param queries        the first queries in the wanted order
  * @param omittedQueries queries of the filter that are not in {@code queries}
  * @param latest         single executions of the last minute with any
+ * @param runs           how the requests and runs ended, per origin that says so (ADR 0113)
+ * @param queues         unread messages of the Kafka topics, the most first; empty when nothing was reported lately
  */
 public record QueryStatistics(Instant from, Instant to, Figures total, long stepSeconds, List<Step> series,
-        List<Origin> origins, List<Query> queries, long omittedQueries, Latest latest) {
+        List<Origin> origins, List<Query> queries, long omittedQueries, Latest latest,
+        List<Runs> runs, List<Queue> queues) {
 
     /** Figures of a group of executions; {@code p95Ns} is interpolated in the histogram, 0 without executions. */
     public record Figures(long executions, long failed, long durationNs, double p95Ns, long maxNs) {
@@ -66,6 +69,21 @@ public record QueryStatistics(Instant from, Instant to, Figures total, long step
 
     /** One execution; {@code query} is the position of its query in {@code Latest.queries}. */
     public record Execution(long id, Instant at, long durationNs, boolean failed, int query) {
+    }
+
+    /**
+     * Requests or runs of one origin.
+     *
+     * @param runs       with a known outcome
+     * @param failed     responses of 500 or above and runs that ended with an exception
+     * @param retried    attempts of Temporal activities after the first
+     * @param meanWaitNs time in the task queue; {@code null} when unknown
+     */
+    public record Runs(QueryOrigin origin, long runs, long failed, long retried, Double meanWaitNs) {
+    }
+
+    /** Messages of a Kafka topic that a consumer group has not read, as of the last reading. */
+    public record Queue(String group, String topic, long messages, Instant reportedAt) {
     }
 
     /** An open problem of a query. */
