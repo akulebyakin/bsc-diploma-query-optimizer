@@ -32,7 +32,8 @@ public class GetFixPlanTool implements AgentTool {
                         + "CHANGE_CODE (tested on a database copy with a gain), CANNOT_TEST (no test can show the "
                         + "effect) or TEST (not tested yet), run the project's tests, then call mark_code_changed with "
                         + "their fixIds. Leave out NO_EFFECT (the test showed no gain) and TESTING unless the user asks "
-                        + "for them; the others are rejected or already in the code.",
+                        + "for them; the others are rejected or already in the code. A DONE fix with lostAt worked, but "
+                        + "the running code does not have it any more.",
                 """
                 {"type":"object","properties":{},"additionalProperties":false}""");
     }
@@ -87,6 +88,10 @@ public class GetFixPlanTool implements AgentTool {
         if (fix.codeChangedAt() != null) {
             m.put("codeChangedAt", fix.codeChangedAt().toString());
             m.put("live", live.result().name());
+        }
+        if (fix.lostAt() != null) {
+            m.put("lostAt", fix.lostAt().toString());
+            m.put("queriesPerRequestNow", fix.now().queriesPerRequest());
         }
         m.put("queriesPerRequestBefore", live.before() == null ? null : live.before().queriesPerRequest());
         m.put("queriesPerRequestAfter", live.after() == null ? null : live.after().queriesPerRequest());

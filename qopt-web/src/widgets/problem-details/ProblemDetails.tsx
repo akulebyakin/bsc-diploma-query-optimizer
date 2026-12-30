@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { isPartType, ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { fixedBy, FixPath, pathStep, plannedFor, useFixPlan } from '@/entities/fix-plan';
+import { fixedBy, FixPath, lostFix, pathStep, plannedFor, useFixPlan } from '@/entities/fix-plan';
 import type { ProblemDetail } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { Icon, InfoTip } from '@/shared/ui';
@@ -62,7 +62,9 @@ export function ProblemDetails({
   }, [p.id, p.status]);
   const plan = useFixPlan(projectId);
   const planned = plannedFor(plan.data?.fixes, p.id);
-  const fixed = planned || p.status === 'WONT_FIX' ? undefined : fixedBy(plan.data?.fixes, p);
+  const left = planned || p.status === 'WONT_FIX' ? undefined : plan.data?.fixes;
+  const back = lostFix(left, p.id);
+  const fixed = back ?? fixedBy(left, p);
   const { group, parts, total, rest, search } = useGroup(p, projectId);
   // The group and its problems are linked as such; what is left are findings that one fix may solve together.
   const related = p.sameQuery.filter(
@@ -111,19 +113,21 @@ export function ProblemDetails({
             data-page-title={headingLevel === 1 ? true : undefined}
             data-pane-title
           >
-            {fixed ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ') : headline(p)}
+            {fixed && !back
+              ? headline(p).replace(' runs ', ' ran ').replace(' reads ', ' read ').replace(' are ', ' were ')
+              : headline(p)}
           </Title>
           {WHY[p.type] ? <InfoTip label="Why it happens">{WHY[p.type]}</InfoTip> : null}
         </div>
         {actions ? null : <div className={styles.below}>{below}</div>}
       </header>
-      {p.status === 'WONT_FIX' || parts.length > 0 ? null : (
-        <FixPath now={fixed || p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
+      {p.status === 'WONT_FIX' || parts.length > 0 || fixed ? null : (
+        <FixPath now={p.status === 'NOT_DETECTED' ? 5 : pathStep(planned)} noTest={noTest} />
       )}
       <div className={split ? styles.split : styles.contents}>
         <div className={split ? styles.column : styles.contents}>
           {fixed ? fixes : null}
-          <HowBad problem={p} />
+          {fixed ? null : <HowBad problem={p} />}
           {related.length > 0 ? (
             <div className={styles.sameQuery}>
               <span className={styles.relatedTitle}>
@@ -142,7 +146,7 @@ export function ProblemDetails({
           {split || fixed ? null : fixes}
           <div className={styles.more}>
             {p.callPath.length > 0 ? <CodePlace problemId={p.id} frames={p.callPath} level={level} /> : null}
-            {p.trace ? <TraceCompare trace={p.trace} /> : null}
+            {p.trace && !fixed ? <TraceCompare trace={p.trace} /> : null}
             <RawNumbers problem={p} />
           </div>
         </div>

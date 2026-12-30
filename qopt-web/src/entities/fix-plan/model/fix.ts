@@ -1,4 +1,4 @@
-import type { PlannedFix, ProblemSummary, Suggestion } from '@/shared/api';
+import type { EndpointLoad, PlannedFix, ProblemSummary, Suggestion } from '@/shared/api';
 import { formatHeld } from '@/shared/lib/format';
 
 /** An analysis still reads the requests of the day before the fix, so only a later finding means that it is back. */
@@ -16,19 +16,32 @@ const doneAt = (f: PlannedFix) => Date.parse(f.fixedAt ?? f.codeChangedAt ?? f.a
 
 type Found = Pick<ProblemSummary, 'status' | 'lastDetectedAt'>;
 
-/** An analysis found the problem again after its fix had worked. */
-export const foundAgain = (fix: PlannedFix, problem: Found) =>
-  problem.status === 'OPEN' && Date.parse(problem.lastDetectedAt) > doneAt(fix) + OLD_REQUESTS_MS;
+/**
+ * The problem is back after its fix had worked: the live check no longer sees the effect since a restart of the
+ * application (ADR 0114), or an analysis found the problem again.
+ */
+export const isBack = (fix: PlannedFix, problem: Found | undefined) =>
+  Boolean(fix.lostAt) ||
+  (problem?.status === 'OPEN' && Date.parse(problem.lastDetectedAt) > doneAt(fix) + OLD_REQUESTS_MS);
+
+const newestDone = (fixes: readonly PlannedFix[] | undefined, problemId: number) =>
+  (fixes ?? [])
+    .filter((f) => f.step === 'DONE' && covers(f, problemId))
+    .sort((a, b) => doneAt(b) - doneAt(a))[0];
 
 /** The fix that solved the problem, the newest one; none when the problem came back after it. */
 export function fixedBy(
   fixes: readonly PlannedFix[] | undefined,
   problem: Pick<ProblemSummary, 'id'> & Found,
 ): PlannedFix | undefined {
-  const fix = (fixes ?? [])
-    .filter((f) => f.step === 'DONE' && covers(f, problem.id))
-    .sort((a, b) => doneAt(b) - doneAt(a))[0];
-  return fix && !foundAgain(fix, problem) ? fix : undefined;
+  const fix = newestDone(fixes, problem.id);
+  return fix && !isBack(fix, problem) ? fix : undefined;
+}
+
+/** The fix that worked until the application started without it (ADR 0114). */
+export function lostFix(fixes: readonly PlannedFix[] | undefined, problemId: number): PlannedFix | undefined {
+  const fix = newestDone(fixes, problemId);
+  return fix?.lostAt ? fix : undefined;
 }
 
 export interface FixedRow {
@@ -72,6 +85,7 @@ export function placeOf(
 ): ProblemPlace {
   if (problem.status === 'WONT_FIX') return 'WONT_FIX';
   if (plannedFor(fixes, problem.id)) return 'IN_PLAN';
+  if (lostFix(fixes, problem.id)) return 'OPEN';
   return fixedBy(fixes, problem) ? 'NOT_DETECTED' : problem.status;
 }
 
@@ -112,6 +126,10 @@ export const fixCount = (n: number) => count(n, 'fix', 'fixes');
 export interface Effect {
   before: string;
   after: string | null;
+  /** Only when the fix was lost (ADR 0114). */
+  now: string | null;
+  /** The same numbers as lengths of bars, in percent of the longest one. */
+  bars: { before: number; after: number; now: number };
   unit: string;
   /** New requests no longer send the query: there is no number to compare, and "1 → 0" says nothing (ADR 0111). */
   gone?: boolean;
@@ -123,31 +141,34 @@ export function effect(fix: PlannedFix): Effect | null {
   // 0 requests: the fix cannot be seen in them, for example a duplicate index
   const after = fix.after?.requests ? fix.after : null;
   if (!before) return null;
-  if (before.heldMedianMs != null && before.heldMaxMs != null) {
-    // where only some requests keep the connection, the usual time says nothing
-    const usual = before.heldMedianMs >= 100;
-    const held = usual ? after?.heldMedianMs : after?.heldMaxMs;
+  const compare = (
+    of: (load: EndpointLoad) => number | null | undefined,
+    format: (value: number) => string,
+    unit: string,
+  ): Effect | null => {
+    const [b, a, n] = [before, after, fix.now].map((load) => (load ? (of(load) ?? null) : null));
+    if (b == null) return null;
+    const longest = Math.max(b, a ?? 0, n ?? 0) || 1;
+    const bar = (value: number | null | undefined) => ((value ?? 0) / longest) * 100;
     return {
-      before: formatHeld(usual ? before.heldMedianMs : before.heldMaxMs),
-      after: held == null ? null : formatHeld(held),
-      unit: usual ? 'with a connection' : 'with a connection at most',
+      before: format(b),
+      after: a == null ? null : format(a),
+      now: n == null ? null : format(n),
+      bars: { before: bar(b), after: bar(a), now: bar(n) },
+      unit,
     };
-  }
-  if (after?.problemQueriesPerRequest === 0)
-    return { before: '', after: '', unit: 'Old query no longer runs', gone: true };
-  if (fix.liveMeasure === 'TIME') {
-    if (before.problemQueryMs == null) return null;
-    return {
-      before: round(before.problemQueryMs),
-      after: after?.problemQueryMs == null ? null : round(after.problemQueryMs),
-      unit: 'ms per query',
-    };
-  }
-  return {
-    before: round(before.problemQueriesPerRequest),
-    after: after ? round(after.problemQueriesPerRequest) : null,
-    unit: 'queries per request',
   };
+  if (before.heldMedianMs != null && before.heldMaxMs != null)
+    // where only some requests keep the connection, the usual time says nothing
+    return before.heldMedianMs >= 100
+      ? compare((l) => l.heldMedianMs, formatHeld, 'with a connection')
+      : compare((l) => l.heldMaxMs, formatHeld, 'with a connection at most');
+  const gone = after?.problemQueriesPerRequest === 0;
+  const numbers =
+    fix.liveMeasure === 'TIME' && !gone
+      ? compare((l) => l.problemQueryMs, round, 'ms per query')
+      : compare((l) => l.problemQueriesPerRequest, round, 'queries per request');
+  return gone && numbers ? { ...numbers, unit: 'Old query no longer runs', gone } : numbers;
 }
 
 /** Whole numbers from 10, one decimal below. */

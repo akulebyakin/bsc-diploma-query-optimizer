@@ -79,9 +79,7 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].live").value("NO_CHANGE"));
 
         // the application started again: only the requests after its start count
-        FIXTURES.jdbc().update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, "
-                + "collector_version, entity_count, report) VALUES (?, now() + interval '5 seconds', now(), 'app', '1', "
-                + "0, '{}')", project.id());
+        startedAfter("5 seconds");
         plan().andExpect(jsonPath("$.fixes[0].live").value("WAITING"))
                 .andExpect(jsonPath("$.fixes[0].restartedAt").isString());
         requestAfter("10 seconds", false, true);
@@ -105,6 +103,48 @@ class FixPlanApiIT extends AbstractApiIT {
         codeChanged(fix).andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
 
         send(delete(PLAN + "/fixes/{id}", project.id(), fixId(fix))).andExpect(jsonPath("$.fixes", hasSize(0)));
+    }
+
+    /** ADR 0114: a fix that a later version takes out again is not averaged into "works a little". */
+    @Test
+    void aFixThatALaterStartTakesOutIsBack() throws Exception {
+        add(fix).andExpect(status().isOk());
+        codeChanged(fix).andExpect(status().isOk());
+        startedAfter("1 second");
+        requestAfter("2 seconds", false, true);
+        plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"))
+                .andExpect(jsonPath("$.fixes[0].lostAt").value(nullValue()));
+
+        startedAfter("10 seconds");
+        plan().andExpect(jsonPath("$.fixes[0].lostAt").value(nullValue()));
+        for (int i = 11; i < 14; i++) {
+            requestAfter(i + " seconds", false, true, true, true);
+        }
+        plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"))
+                .andExpect(jsonPath("$.fixes[0].lostAt").isString())
+                .andExpect(jsonPath("$.fixes[0].after.queriesPerRequest").value(2.0))
+                .andExpect(jsonPath("$.fixes[0].now.requests").value(3))
+                .andExpect(jsonPath("$.fixes[0].now.queriesPerRequest").value(4.0));
+
+        // the next version has the fix again
+        startedAfter("20 seconds");
+        requestAfter("21 seconds", false, true);
+        plan().andExpect(jsonPath("$.fixes[0].lostAt").value(nullValue()))
+                .andExpect(jsonPath("$.fixes[0].now").value(nullValue()));
+    }
+
+    /** The old and the new version ran before anybody looked: only the running one counts. */
+    @Test
+    void theLiveCheckCountsOnlyTheRunningVersion() throws Exception {
+        add(fix).andExpect(status().isOk());
+        codeChanged(fix).andExpect(status().isOk());
+        startedAfter("1 second");
+        requestAfter("2 seconds", false, true);
+        startedAfter("10 seconds");
+        requestAfter("11 seconds", false, true, true, true);
+        plan().andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"))
+                .andExpect(jsonPath("$.fixes[0].live").value("NO_CHANGE"))
+                .andExpect(jsonPath("$.fixes[0].after.requests").value(1));
     }
 
     @Test
@@ -244,6 +284,13 @@ class FixPlanApiIT extends AbstractApiIT {
         mvc.perform(post(PLAN + "/fixes", project.id()).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR))
                 .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"suggestionId\":" + fix + "}")).andExpect(status().isForbidden());
+    }
+
+    /** The application started: its collector reports the mappings. */
+    private void startedAfter(String delay) {
+        FIXTURES.jdbc().update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, "
+                + "collector_version, entity_count, report) VALUES (?, now() + CAST(? AS interval), now(), 'app', '1', "
+                + "0, '{}')", project.id(), delay);
     }
 
     private ResultActions plan() throws Exception {

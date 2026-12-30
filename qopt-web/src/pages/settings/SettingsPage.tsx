@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { CONNECTION, useConnection, useMembers, useProjectId, useRepository } from '@/entities/project';
 import { useSnapshots } from '@/entities/snapshot';
 import { paths } from '@/shared/config/routes';
 import { formatDate } from '@/shared/lib/format';
-import { ButtonLink, Chip, InfoTip, PageHeader } from '@/shared/ui';
+import { ButtonLink, Icon, InfoTip, PageHeader } from '@/shared/ui';
 import { Connection } from './Connection';
 import { Members } from './Members';
 import { Repository } from './Repository';
@@ -18,6 +18,7 @@ interface Row {
   /** Undefined while it loads or when it could not be loaded; the opened row says which. */
   state: string | undefined;
   done: boolean;
+  live?: boolean;
   content: ReactNode;
   act: string;
 }
@@ -37,6 +38,7 @@ export function SettingsPage() {
       to: paths.connection(id),
       state: connection && CONNECTION[connection.state].label,
       done: connection?.state === 'LIVE' || connection?.state === 'IDLE',
+      live: connection?.state === 'LIVE',
       content: <Connection />,
       act: 'Connect the application',
     },
@@ -80,29 +82,23 @@ export function SettingsPage() {
           const open = row.to === pathname;
           return (
             <li key={row.name}>
-              <div className={styles.rowText}>
-                <h2>{row.name}</h2>
-                <InfoTip>{row.why}</InfoTip>
-              </div>
-              {row.state ? (
-                <Chip
-                  label={row.state}
-                  tone={row.done ? 'success' : 'neutral'}
-                  icon={row.done ? 'circle-check' : 'circle'}
-                />
-              ) : null}
-              {row === next ? (
-                <ButtonLink to={row.to} variant="primary">
-                  {row.act}
-                </ButtonLink>
+              {row === next && !open ? (
+                <div className={styles.line}>
+                  <h2>{row.name}</h2>
+                  <InfoTip>{row.why}</InfoTip>
+                  <ButtonLink to={row.to} variant="primary">
+                    {row.act}
+                  </ButtonLink>
+                </div>
               ) : (
-                <ButtonLink
-                  to={open ? paths.settings(id) : row.to}
-                  aria-expanded={open}
-                  aria-label={`${open ? 'Close' : 'Open'} ${row.name}`}
-                >
-                  {open ? 'Close' : 'Open'}
-                </ButtonLink>
+                <Link className={styles.line} to={open ? paths.settings(id) : row.to} aria-expanded={open}>
+                  <h2>{row.name}</h2>
+                  <span className={styles.value}>
+                    {row.live ? <i /> : null}
+                    {row.state}
+                  </span>
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+                </Link>
               )}
               {open ? <div className={styles.inside}>{row.content}</div> : null}
             </li>

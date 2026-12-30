@@ -85,6 +85,22 @@ class LiveCheckTest {
         assertThat(rare.needed()).isEqualTo(60);
     }
 
+    /** ADR 0114: the first requests after a start are cold, so a few slow ones do not take a fix back. */
+    @Test
+    void aFixIsLostOnlyAfterEnoughRequestsWithoutItsEffect() {
+        assertThat(lost(RecommendationKind.BATCH_WRITE, new EndpointLoad(2, 44, 40, MS))).isFalse();
+        assertThat(lost(RecommendationKind.BATCH_WRITE, new EndpointLoad(3, 66, 60, MS))).isTrue();
+        assertThat(lost(RecommendationKind.BATCH_WRITE, new EndpointLoad(3, 9, 3, MS))).isFalse();
+        assertThat(lost(RecommendationKind.CREATE_INDEX, new EndpointLoad(19, 19, 19, 38 * MS))).isFalse();
+        assertThat(lost(RecommendationKind.CREATE_INDEX, new EndpointLoad(20, 20, 20, 40 * MS))).isTrue();
+        assertThat(lost(RecommendationKind.CREATE_INDEX, new EndpointLoad(20, 20, 20, 20 * MS))).isFalse();
+        assertThat(lost(RecommendationKind.BATCH_WRITE, EndpointLoad.NONE)).isFalse();
+    }
+
+    private static boolean lost(RecommendationKind kind, EndpointLoad now) {
+        return LiveCheck.of(ProblemType.N_PLUS_ONE, kind, BEFORE, CHANGED, now).lost();
+    }
+
     static Result held(HeldTime before, HeldTime after) {
         return LiveCheck.ofHeldConnection(BEFORE, before, CHANGED, BEFORE, after).result();
     }

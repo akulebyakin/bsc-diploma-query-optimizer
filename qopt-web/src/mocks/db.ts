@@ -46,6 +46,8 @@ function fresh() {
       codeChangedAt: string | null;
       /** Who changed the code, and the merged pull request it came with (ADR 0107). */
       codeChangedBy?: string | null;
+      /** The application started without the fix after it had worked (ADR 0114). */
+      lostAt?: string | null;
       mergedPullRequest?: { number: number; url: string } | null;
     }[],
     /** Where the application of a project runs (ADR 0107). */

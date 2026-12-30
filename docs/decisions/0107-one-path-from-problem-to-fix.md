@@ -17,7 +17,7 @@ A problem has fixes, a fix has tests, and the plan holds the chosen fixes. Each 
 | Reject | the "Won't fix" mark of the problem (ADR 0099), next to "Add to plan"; it takes the problem's unfixed fixes out of the plan, and a marked problem cannot be planned |
 | Undo | "code changed" can be taken back, also for a fix that works live |
 | Fixed | the first time a fix works live, its numbers, time, and pull request or person are kept (V52) |
-| Live check | shows how many requests came and how many are needed; new code runs from the first restart after the change; an index that is removed and an application that reports no start need none |
+| Live check | shows how many requests came and how many are needed; new code runs from the first restart after the change (since ADR 0114: the latest one); an index that is removed and an application that reports no start need none |
 | Links | the team may enter the address of the application (V52), so the check links to the page to open |
 | Lists | the period filters open problems only: fixed and rejected ones are a history |
 

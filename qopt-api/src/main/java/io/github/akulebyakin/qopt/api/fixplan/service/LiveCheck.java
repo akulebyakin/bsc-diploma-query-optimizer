@@ -29,6 +29,10 @@ public record LiveCheck(Load before, Load after, Result result, long seen, long 
     static final int MIN_RUNS = 5;
     static final int EXPECTED_LONG_HOLDS = 3;
 
+    /** A fix that worked is called lost only after this many requests or executions: the first ones are cold. */
+    static final int REQUESTS_OF_LOST_FIX = 3;
+    static final int EXECUTIONS_OF_LOST_FIX = 20;
+
     /**
      * Problems of one slow statement: an index or a better condition makes it faster and a page or a cache makes it
      * rarer, so either is an effect (ADR 0111).
@@ -118,6 +122,15 @@ public record LiveCheck(Load before, Load after, Result result, long seen, long 
         Load a = Load.of(after, heldAfter);
         return new LiveCheck(b, a, Result.WORKS, after.requests(), after.requests(),
                 type == ProblemType.HELD_CONNECTION ? Measure.CONNECTION : measure(type, kind, b, a));
+    }
+
+    /** The requests are as slow or as many as before the fix, and there are enough of them to say so (ADR 0114). */
+    boolean lost() {
+        return result == Result.NO_CHANGE && after != null && switch (measure) {
+            case QUERIES -> seen >= REQUESTS_OF_LOST_FIX;
+            case TIME -> seen >= EXECUTIONS_OF_LOST_FIX;
+            case CONNECTION -> true;
+        };
     }
 
     private static long runsNeeded(HeldTime before) {

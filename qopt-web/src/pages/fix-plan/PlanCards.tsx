@@ -225,7 +225,7 @@ function Group({
   );
 }
 
-/** What to do until enough new requests came; the platform counts them from the first start with the new code. */
+/** What to do until enough new requests came; the platform counts them from the latest start of the application. */
 function LiveCard({
   projectId,
   address,

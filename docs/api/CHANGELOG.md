@@ -3,6 +3,14 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.27.0 - 2026-12-30
+### Added
+- `PlannedFix.lostAt` and `now`: a fix that worked, but has no effect since the application started again (ADR 0114).
+  Additive.
+### Changed
+- `PlannedFix.live` counts only requests after the latest start of the application, not after the first one, and
+  `restartedAt` is that latest start.
+
 ## 0.26.0 - 2026-12-30
 ### Added
 - `QueryStatistics.runs` and `queues` with the schemas `RunOutcomes` and `TopicLag`; `EndpointTimes.failedRequests`

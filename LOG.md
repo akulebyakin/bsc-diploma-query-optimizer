@@ -2800,3 +2800,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/decisions/0113-outcomes-of-requests-and-runs.md`, `docs/experiments/collector-overhead/`, `V54__run_outcomes.sql`, `docs/database/`, `docs/api/`, `qopt-collector-core`, both starters, `qopt-ingest`, `qopt-api/.../live`, `qopt-web/src/pages/live`.
 - Next: update the platform first, then the applications with the new starter.
 - Open questions: none.
+
+## 2026-12-30 - coding role (simpler windows, a fix that is back)
+- Done: simpler endpoint and query details on Live, fixed problem and project settings, as in the mockup the owner approved. The live check counts only requests after the latest start; a fix that a later version takes out shows "The problem is back" (ADR 0114, V55, API 0.27.0).
+- Files: `docs/decisions/0114-a-fix-counts-only-in-the-running-version.md`, `V55__fixed_numbers_of_one_version.sql`, `docs/api/`, `qopt-api/.../fixplan`, `qopt-web/src/pages/live`, `pages/settings`, `widgets/problem-details`, `entities/fix-plan`.
+- Next: none.
+- Open questions: none.

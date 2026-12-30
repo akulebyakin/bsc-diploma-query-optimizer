@@ -7,11 +7,19 @@ import { L } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatCount } from '@/shared/lib/format';
 import { Button, CodeLine, Icon } from '@/shared/ui';
+import { describeStatement, writeVerb } from '@/shared/lib/statement';
 import { ms, plural, totalTime } from './figures';
 import { ORIGINS } from './origins';
 import styles from './Monitor.module.css';
 
 const FIRST = 10;
+
+/** "owners by last_name": the name of an open row, whose SQL stands in the block below it. */
+function nameOf(sql: string) {
+  const { table, by } = describeStatement(sql);
+  const verb = /^\s*select count\(/i.test(sql) ? 'count' : writeVerb(sql);
+  return [verb, table ?? 'query', by ? `by ${by}` : null].filter(Boolean).join(' ');
+}
 
 /** The figure that the list is sorted by, and one that explains it. */
 const FIGURES: Record<QuerySort, (q: QueryEntry) => [string, string]> = {
@@ -82,8 +90,8 @@ function QueryRow({
       <button type="button" className={styles.row} aria-expanded={open} onClick={onToggle}>
         <i className={styles.dot} style={{ background: color }} />
         <span className={styles.what}>
-          <code>{q.query}</code>
-          <span className={styles.caption}>
+          {open ? <b>{nameOf(q.query)}</b> : <code>{q.query}</code>}
+          <span className={styles.caption} hidden={open}>
             <span className="visually-hidden">{`${label}: `}</span>
             <span className={styles.endpoint}>{q.endpoint ?? 'Outside any request'}</span>{' '}
             {q.problems[0] ? (
@@ -101,21 +109,25 @@ function QueryRow({
         <div className={styles.more}>
           <CodeLine code={q.query} copyLabel="Copy SQL" />
           <dl>
-            <Fact label="Runs" value={formatCount(q.figures.executions)} />
             <Fact label="Average" value={ms(q.figures.meanMs ?? 0)} />
             <Fact label="p95" value={ms(q.figures.p95Ms ?? 0)} />
             <Fact label="Slowest" value={ms(q.figures.maxMs ?? 0)} />
-            <Fact label="Failed" value={formatCount(q.figures.failed)} />
-            {q.rowsRead == null ? null : <Fact label="Rows" value={formatCount(q.rowsRead)} />}
+            {q.figures.failed > 0 ? <Fact label="Failed" value={formatCount(q.figures.failed)} /> : null}
           </dl>
-          {q.placeInCode ? <code className={styles.place}>{q.placeInCode}</code> : null}
-          <div className={styles.links}>
-            {q.problems.map((p) => (
-              <Link key={p.id} to={paths.problem(projectId, p.id)}>
-                {problemTypes[p.type].long}
-              </Link>
-            ))}
+          {q.problems.length > 0 ? (
+            <div className={styles.found}>
+              {q.problems.map((p) => (
+                <Link key={p.id} to={paths.problem(projectId, p.id)}>
+                  <Icon name="circle-alert" />
+                  {problemTypes[p.type].long}
+                  <Icon name="chevron-right" />
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          <div className={styles.from}>
             {q.endpoint ? <Link to={hrefFor(q.endpoint)}>{q.endpoint}</Link> : null}
+            {q.placeInCode ? <code>{q.placeInCode}</code> : null}
           </div>
         </div>
       ) : null}

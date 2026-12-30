@@ -191,28 +191,6 @@
   color: var(--color-success-text);
 }
 
-.big {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-8);
-  font: 600 1.75rem/2.25rem var(--font-sans);
-}
-
-.big s {
-  color: var(--color-text-secondary);
-  text-decoration: none;
-}
-
-.big b {
-  color: var(--color-success-text);
-}
-
-.big span {
-  color: var(--color-text-secondary);
-  font: 400 0.875rem/1.25rem var(--font-sans);
-}
-
 .how {
   display: flex;
   flex-direction: column;
@@ -259,4 +237,62 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
+}
+
+.bars {
+  display: grid;
+  gap: var(--spacing-8);
+  max-width: 34rem;
+  margin: 0;
+}
+.bars > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-12);
+}
+.bars dt,
+.bars > div:last-child {
+  color: var(--color-text-secondary);
+}
+.bars dd {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+}
+.bars dd > span {
+  height: 1rem;
+  border-radius: 0.25rem;
+  background: var(--color-chart-before);
+}
+.bars dd > [data-good] {
+  background: var(--color-success-strong);
+}
+.bars b {
+  font: 600 1.125rem/1.5rem var(--font-sans);
+}
+.fixed[data-back] {
+  border-color: var(--color-warning-strong);
+}
+.fixed[data-back] h2 svg,
+.fixed[data-back] h3 svg {
+  color: var(--color-warning-text);
+}
+.fixed[data-back] .bars > :nth-child(3) dd > span {
+  background: var(--color-warning-strong);
+}
+.fixed p {
+  margin: 0;
+}
+.undo {
+  align-self: flex-start;
+  min-height: var(--size-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

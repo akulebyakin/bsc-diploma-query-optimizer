@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
-import { effect, fixedRows, foundAgain, shortTitle, useFixPlan, type FixedRow } from '@/entities/fix-plan';
+import { effect, fixedRows, isBack, shortTitle, useFixPlan, type FixedRow } from '@/entities/fix-plan';
 import { ProblemTypeChip, useProblems } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
 import { paths } from '@/shared/config/routes';
@@ -92,8 +92,8 @@ function Row({ fix, problem: p, at }: FixedRow) {
           >
             {p?.title ?? fix?.problemTitle}
           </Link>
-          {fix && p && foundAgain(fix, p) ? (
-            <Chip tone="warning" icon="triangle-alert" label="Found again" />
+          {fix && isBack(fix, p) ? (
+            <Chip tone="warning" icon="triangle-alert" label="The problem is back" />
           ) : null}
         </span>
         <span className={tableStyles.code}>{p?.endpoint ?? fix?.endpoint}</span>
