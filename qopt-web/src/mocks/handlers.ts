@@ -377,6 +377,7 @@ function toFixPlan(projectId: number): FixPlan {
           restartedAt: age > 2000 ? item.codeChangedAt : null,
           mergedPullRequest: item.mergedPullRequest ?? null,
           fixedAt: step === 'DONE' ? item.codeChangedAt : null,
+          lostAt: item.lostAt ?? null,
           before: {
             ...before,
             problemQueryMs: time.before,
@@ -391,6 +392,7 @@ function toFixPlan(projectId: number): FixPlan {
                   problemQueryMs: time.after,
                 }
               : null,
+          now: item.lostAt ? { ...before, problemQueryMs: time.before } : null,
           live: step === 'DONE' ? 'WORKS' : 'WAITING',
           liveSeen: step === 'DONE' ? 12 : age > 2000 ? Math.floor(needed / 2) : 0,
           liveNeeded: needed,

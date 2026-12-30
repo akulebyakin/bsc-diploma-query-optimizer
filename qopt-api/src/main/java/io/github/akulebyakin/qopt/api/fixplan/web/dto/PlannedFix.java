@@ -27,9 +27,11 @@ public record PlannedFix(
         @Schema(description = "The pull request that brought the fix; absent when the code was changed another way")
         MergedPullRequest mergedPullRequest,
         @Schema(types = {"string", "null"}, format = "date-time") Instant fixedAt,
+        @Schema(types = {"string", "null"}, format = "date-time") Instant lostAt,
         @Schema(description = "Endpoint before the plan and after the change of the code; absent without requests")
         EndpointLoad before,
         EndpointLoad after,
+        @Schema(description = "Endpoint since lostAt; absent while the fix works") EndpointLoad now,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LiveCheck.Result live,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveSeen,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long liveNeeded,

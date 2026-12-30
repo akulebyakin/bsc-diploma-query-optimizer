@@ -202,14 +202,17 @@ public class FixPlanService {
         boolean changed = row.codeChangedAt() != null && mayGoIntoCode(suggestion);
         boolean fixed = changed && row.fixedAt() != null;
         Instant since = !changed ? null : row.restartedAt() == null ? row.codeChangedAt() : row.restartedAt();
-        EndpointLoad after = fixed ? row.after() : since != null && measurable
-                ? rows.since(row.endpointId(), row.fingerprintId(), since) : EndpointLoad.NONE;
-        HeldTime heldAfter = fixed ? row.heldAfter() : held && measurable && since != null
-                ? rows.heldSince(row.endpointId(), since) : null;
         RecommendationKind kind = suggestion == null ? null : suggestion.summary().kind();
-        LiveCheck live = fixed ? LiveCheck.worked(row.type(), kind, row.before(), row.heldBefore(), after, heldAfter)
-                : held && measurable ? LiveCheck.ofHeldConnection(row.before(), row.heldBefore(), since, after, heldAfter)
+        // a fix that was seen to work is measured again once another start may have taken it out of the code
+        boolean measured = since != null && measurable && (!fixed || row.startedAgain());
+        EndpointLoad after = measured ? rows.since(row.endpointId(), row.fingerprintId(), since) : EndpointLoad.NONE;
+        HeldTime heldAfter = measured && held ? rows.heldSince(row.endpointId(), since) : null;
+        LiveCheck now = held && measurable && (measured || since == null)
+                ? LiveCheck.ofHeldConnection(row.before(), row.heldBefore(), since, after, heldAfter)
                 : LiveCheck.of(row.type(), kind, row.before(), since, after);
+        LiveCheck live = fixed
+                ? LiveCheck.worked(row.type(), kind, row.before(), row.heldBefore(), row.after(), row.heldAfter()) : now;
+        boolean lost = fixed && now.lost();
         FixStep step = step(suggestion, changed, live.result() == LiveCheck.Result.WORKS
                 || !measurable && runsNewCode(row));
         Instant fixedAt = fixed ? row.fixedAt() : null;
@@ -229,7 +232,7 @@ public class FixPlanService {
                 row.advice(), row.addedAt(), changed ? row.codeChangedAt() : null,
                 changed ? row.codeChangedBy() : null, changed ? row.restartedAt() : null,
                 row.pullNumber() == null ? null : new PlannedFix.MergedPull(row.pullNumber(), row.pullUrl()), fixedAt,
-                live);
+                lost ? since : null, live, lost ? now.after() : null);
     }
 
     /**

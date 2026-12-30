@@ -14,7 +14,7 @@ describe('SettingsPage (ADR 0109)', () => {
     renderApp('/projects/3/settings', { as: 'developer@example.org' });
     const first = await screen.findByRole('link', { name: 'Connect the application' });
     expect(first).toHaveAttribute('href', '/projects/3/settings/connection');
-    expect(within(row('Application')).getByText('Never connected')).toBeInTheDocument();
+    expect(within(row('Application')).getAllByRole('link')).toHaveLength(1);
     expect(within(row('Members')).getByText(/^\d+ (person|people)$/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add a database copy' })).not.toBeInTheDocument();
   });
@@ -22,10 +22,10 @@ describe('SettingsPage (ADR 0109)', () => {
   it('opens a row in place and closes it again', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/settings', { as: 'developer@example.org' });
-    await user.click(await screen.findByRole('link', { name: 'Open Members' }));
+    await user.click(await screen.findByRole('link', { name: /^Members \d+ people$/ }));
     expect(window.location.pathname).toBe('/projects/1/settings/members');
     expect(await within(row('Members')).findByRole('table', { name: 'Members' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Close Members' }));
+    await user.click(screen.getByRole('link', { name: /^Members/, expanded: true }));
     expect(window.location.pathname).toBe('/projects/1/settings');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });

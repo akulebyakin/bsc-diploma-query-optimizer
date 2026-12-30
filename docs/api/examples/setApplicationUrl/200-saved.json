@@ -32,6 +32,7 @@
       "restartedAt" : null,
       "mergedPullRequest" : null,
       "fixedAt" : null,
+      "lostAt" : null,
       "before" : {
         "requests" : 40,
         "queriesPerRequest" : 16.0,
@@ -41,6 +42,7 @@
         "heldMaxMs" : null
       },
       "after" : null,
+      "now" : null,
       "live" : "WAITING",
       "liveSeen" : 0,
       "liveNeeded" : 5,

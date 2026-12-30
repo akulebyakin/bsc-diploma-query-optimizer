@@ -1,5 +1,7 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
 import type { ProblemDetail } from '@/shared/api/types';
 import { renderWithProviders, signInAs } from '@/test/render';
 import { ProblemDetails } from './ProblemDetails';
@@ -133,5 +135,56 @@ describe('ProblemDetails', () => {
     signInAs('developer@example.org');
     renderWithProviders(<ProblemDetails problem={chatty} projectId={1} headingLevel={2} />);
     expect(screen.queryByText('First / latest analysis')).toBeNull();
+  });
+
+  describe('after a fix', () => {
+    const problem = (): ProblemDetail => ({
+      ...chatty,
+      id: 101,
+      type: 'WRITE_ONE_BY_ONE',
+      measure: { value: 12, unit: 'TIMES' },
+    });
+    const plan = (lostAt: string | null) =>
+      db.fixPlan.push({
+        id: 1,
+        projectId: 1,
+        problemId: 101,
+        suggestionId: null,
+        addedAt: '2026-12-28T15:00:00Z',
+        codeChangedAt: '2026-12-28T17:04:00Z',
+        lostAt,
+        mergedPullRequest: { number: 9, url: 'https://github.com/example/shop/pull/9' },
+      });
+
+    it('shows the problem in the past, the numbers and a quiet way back', async () => {
+      signInAs('developer@example.org');
+      plan(null);
+      renderWithProviders(<ProblemDetails problem={problem()} projectId={1} headingLevel={1} />);
+      expect(await screen.findByRole('heading', { name: 'Fixed' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('12 rows were written one by one');
+      expect(screen.getByText('After the fix')).toBeInTheDocument();
+      expect(screen.queryByText('Now')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Pull request #9' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Not fixed? Back to the plan' })).toBeInTheDocument();
+    });
+
+    it('says that the problem is back since a restart, and puts the fix into the plan again (ADR 0114)', async () => {
+      const user = userEvent.setup();
+      signInAs('developer@example.org');
+      plan('2026-12-29T14:01:00Z');
+      renderWithProviders(<ProblemDetails problem={problem()} projectId={1} headingLevel={1} />);
+      expect(await screen.findByRole('heading', { name: 'The problem is back' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('12 rows are written one by one');
+      expect(screen.getByText('Now')).toBeInTheDocument();
+      expect(screen.getByText(/^The fix has no effect since the restart on 29 Dec 2026/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Back to the plan' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Your code does not change.');
+      await user.click(screen.getAllByRole('button', { name: 'Back to the plan' }).at(-1)!);
+      await waitFor(() => expect(db.fixPlan[0]!.codeChangedAt).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByRole('heading', { name: 'The problem is back' })).not.toBeInTheDocument(),
+      );
+    });
   });
 });

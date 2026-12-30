@@ -512,3 +512,66 @@
     min-height: 2rem;
   }
 }
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.answer p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.answer p:first-child b {
+  margin-right: var(--spacing-4);
+  font: 600 2rem/2.5rem var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+.answer .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.375rem;
+}
+.answer .where b {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.folds > details {
+  border-top: 1px solid var(--color-border-default);
+}
+.folds summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.folds summary b {
+  font-weight: 500;
+}
+.folds summary span:last-child {
+  color: var(--color-text-secondary);
+}
+.folds summary svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-muted);
+}
+.folds details[open] > summary svg {
+  transform: rotate(90deg);
+}
+.folds details > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding-bottom: var(--spacing-16);
+}
+.folds h3 {
+  display: none !important;
+}
+.findings a:last-child {
+  border-bottom: 0;
+}

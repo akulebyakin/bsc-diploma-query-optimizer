@@ -16,15 +16,18 @@ import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
  * @param advice        how to fix it, from the check that found the problem; null for N+1 and full scan
  * @param codeChangedAt when the code was changed, null before
  * @param codeChangedBy masked name of who changed the code or started the pull request, null when unknown
- * @param restartedAt   first start of the application after the change, null when none was seen
+ * @param restartedAt   latest start of the application after the change, null when none was seen
  * @param mergedPull    the pull request that brought the fix into the code, null when it came another way
  * @param fixedAt       when it was first seen to work live, null before
+ * @param lostAt        start of the application since which a fix that worked has no effect, null while it has
  * @param live          the endpoint before and after the change
+ * @param now           the endpoint since {@code lostAt}, null while the fix works
  */
 public record PlannedFix(long id, long problemId, String problemTitle, String title, SuggestionDetails suggestion,
         String change, FixStep step, String endpoint, String placeInCode,
         Integer line, String statement, String advice, Instant addedAt, Instant codeChangedAt,
-        String codeChangedBy, Instant restartedAt, MergedPull mergedPull, Instant fixedAt, LiveCheck live) {
+        String codeChangedBy, Instant restartedAt, MergedPull mergedPull, Instant fixedAt, Instant lostAt, LiveCheck live,
+        LiveCheck.Load now) {
 
     /** A merged pull request in GitHub. */
     public record MergedPull(int number, String url) {

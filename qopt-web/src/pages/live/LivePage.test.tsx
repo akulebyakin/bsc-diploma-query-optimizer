@@ -204,7 +204,8 @@ describe('LivePage, endpoints (SCR-15, ADR 0076)', () => {
     const pane = await screen.findByRole('complementary', { name: 'Endpoint details' });
     expect(within(pane).getByRole('heading', { name: 'GET /owners' })).toHaveFocus();
     expect(pane).toHaveTextContent('Fastest38 msAverage412 msp95690 msSlowest2,140 ms');
-    expect(pane).toHaveTextContent('Database 356 ms, 21 queriesApplication 56 ms');
+    expect(pane).toHaveTextContent('412 ms per requestMost of the time goes to SQL.');
+    expect(pane).toHaveTextContent('Queries21 · 356 ms');
     expect(
       await within(pane).findByRole('img', {
         name: 'Average response and p95 of this endpoint over the period',

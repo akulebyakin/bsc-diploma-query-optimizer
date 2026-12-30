@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.26.0
+  version: 0.27.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -5127,7 +5127,7 @@ components:
         restartedAt:
           type: [string, 'null']
           format: date-time
-          description: 'First start of the application after the change; null when none was seen'
+          description: 'Latest start of the application after the change; null when none was seen. The live check counts the requests after it'
         mergedPullRequest:
           description: The pull request that brought the fix; null when the code was changed another way
           oneOf: [{ $ref: '#/components/schemas/MergedPullRequest' }, { type: 'null' }]
@@ -5135,11 +5135,18 @@ components:
           type: [string, 'null']
           format: date-time
           description: 'When it was first seen to work live; `after` keeps the numbers of that moment'
+        lostAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of the application since which a fix that worked has no effect; null while it works'
         before:
           description: The endpoint in the 24 hours of traffic before it was added; null without requests
           oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
         after:
           description: The endpoint since the change of the code; null without requests
+          oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
+        now:
+          description: The endpoint since `lostAt`; null while the fix works
           oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
         live:
           $ref: '#/components/schemas/LiveResult'

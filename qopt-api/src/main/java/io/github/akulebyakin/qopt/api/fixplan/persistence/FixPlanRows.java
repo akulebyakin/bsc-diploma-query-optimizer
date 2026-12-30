@@ -71,11 +71,14 @@ public class FixPlanRows {
                    (SELECT f.value FROM problem_fact f JOIN analysis_run a ON a.id = f.analysis_run_id
                      WHERE f.problem_id = p.id AND f.name = 'advice'
                      ORDER BY a.started_at DESC, a.id DESC LIMIT 1) AS advice,
-                   (SELECT min(m.received_at) FROM mapping_report m
-                     WHERE m.project_id = i.project_id AND m.received_at > i.code_changed_at) AS restarted_at,
+                   s.first_start, s.last_start,
                    EXISTS (SELECT 1 FROM mapping_report m WHERE m.project_id = i.project_id) AS reports_starts,
                    u.full_name_masked AS code_changed_by, r.number AS pull_number, r.url AS pull_url
               FROM fix_plan_item i
+              LEFT JOIN LATERAL (
+                    SELECT min(m.received_at) AS first_start, max(m.received_at) AS last_start
+                      FROM mapping_report m
+                     WHERE m.project_id = i.project_id AND m.received_at > i.code_changed_at) s ON true
               LEFT JOIN v_user_account_masked u ON u.id = i.code_changed_by_user_id
               LEFT JOIN LATERAL (
                     SELECT q.number, q.url FROM fix_pull_request q
@@ -215,7 +218,8 @@ public class FixPlanRows {
         return new FixPlanRow(rs.getLong("id"), rs.getLong("problem_id"), number(rs, "recommendation_id"),
                 ProblemType.valueOf(rs.getString("type")), rs.getString("subject"), rs.getString("table_name"),
                 rs.getString("scan_filter"), instant(rs, "added_at"),
-                instant(rs, "code_changed_at"), instant(rs, "restarted_at"), number(rs, "endpoint_id"),
+                instant(rs, "code_changed_at"), instant(rs, "first_start"), instant(rs, "last_start"),
+                number(rs, "endpoint_id"),
                 number(rs, "fingerprint_id"), rs.getString("endpoint"), rs.getString("class_name"),
                 rs.getString("method_name"), number(rs, "line_number") == null ? null : rs.getInt("line_number"),
                 rs.getString("statement_sql"), rs.getString("advice"),

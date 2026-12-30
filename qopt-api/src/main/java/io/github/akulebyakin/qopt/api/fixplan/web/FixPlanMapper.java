@@ -32,8 +32,8 @@ final class FixPlanMapper {
                 fix.change(), fix.endpoint(), fix.placeInCode(),
                 fix.suggestion() == null ? null : fix.suggestion().runningVerificationId(), fix.addedAt(),
                 fix.codeChangedAt(), fix.codeChangedBy(), fix.restartedAt(), fix.mergedPull() == null ? null
-                        : new MergedPullRequest(fix.mergedPull().number(), fix.mergedPull().url()), fix.fixedAt(),
-                toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result(),
+                        : new MergedPullRequest(fix.mergedPull().number(), fix.mergedPull().url()), fix.fixedAt(), fix.lostAt(),
+                toLoad(fix.live().before()), toLoad(fix.live().after()), toLoad(fix.now()), fix.live().result(),
                 fix.live().seen(), fix.live().needed(), fix.live().measure());
     }
 

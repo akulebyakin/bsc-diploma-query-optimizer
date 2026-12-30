@@ -3316,7 +3316,7 @@ export interface components {
             codeChangedBy?: string | null;
             /**
              * Format: date-time
-             * @description First start of the application after the change; null when none was seen
+             * @description Latest start of the application after the change; null when none was seen. The live check counts the requests after it
              */
             restartedAt?: string | null;
             /** @description The pull request that brought the fix; null when the code was changed another way */
@@ -3326,10 +3326,17 @@ export interface components {
              * @description When it was first seen to work live; `after` keeps the numbers of that moment
              */
             fixedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the application since which a fix that worked has no effect; null while it works
+             */
+            lostAt?: string | null;
             /** @description The endpoint in the 24 hours of traffic before it was added; null without requests */
             before?: components["schemas"]["EndpointLoad"] | null;
             /** @description The endpoint since the change of the code; null without requests */
             after?: components["schemas"]["EndpointLoad"] | null;
+            /** @description The endpoint since `lostAt`; null while the fix works */
+            now?: components["schemas"]["EndpointLoad"] | null;
             /** @description Result of the comparison */
             live: components["schemas"]["LiveResult"];
             /**

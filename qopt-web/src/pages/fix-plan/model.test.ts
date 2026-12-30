@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EndpointLoad, FixStep, PlannedFix, ProblemSummary, SuggestionKind } from '@/shared/api';
-import { effect, fixedBy, fixedRows, placeOf, shortTitle } from '@/entities/fix-plan';
+import { effect, fixedBy, fixedRows, lostFix, placeOf, shortTitle } from '@/entities/fix-plan';
 import { canGoIntoCode, endpointQueries, instructionsFor, planSteps, tickedAtFirst } from './model';
 
 const load = (queries: number, repeated: number, ms: number | null = 1): EndpointLoad => ({
@@ -113,6 +113,18 @@ describe('placeOf and fixedBy (ADR 0107)', () => {
     expect(placeOf([done], back)).toBe('OPEN');
   });
 
+  it('opens it again at once when the application runs without the fix (ADR 0114)', () => {
+    const lost = { ...done, lostAt: '2026-12-26T09:30:00Z' };
+    expect(lostFix([lost], 1)).toBe(lost);
+    expect(fixedBy([lost], problem)).toBeUndefined();
+    expect(placeOf([lost], problem)).toBe('OPEN');
+    expect(placeOf([lost], { ...problem, status: 'WONT_FIX' })).toBe('WONT_FIX');
+    // a newer fix that works counts
+    const newer = fix('DONE', { id: 2, fixedAt: '2026-12-26T09:40:00Z' });
+    expect(lostFix([lost, newer], 1)).toBeUndefined();
+    expect(placeOf([lost, newer], problem)).toBe('NOT_DETECTED');
+  });
+
   it('counts a fix for every problem that its suggestion solves (ADR 0034)', () => {
     const shared = { ...done, problemId: 2 };
     expect(fixedBy([shared], problem)).toBe(shared);
@@ -133,8 +145,14 @@ describe('instructionsFor', () => {
 describe('effect', () => {
   it('compares executions per request, and for a slow query its time', () => {
     const loads = { before: load(44, 22, 9.61), after: load(23, 1, 1.24) };
-    expect(effect(fix('DONE', loads))).toEqual({ before: '22', after: '1', unit: 'queries per request' });
-    expect(effect(fix('DONE', { ...loads, liveMeasure: 'TIME' }))).toEqual({
+    expect(effect(fix('DONE', loads))).toEqual({
+      before: '22',
+      after: '1',
+      now: null,
+      bars: { before: 100, after: (1 / 22) * 100, now: 0 },
+      unit: 'queries per request',
+    });
+    expect(effect(fix('DONE', { ...loads, liveMeasure: 'TIME' }))).toMatchObject({
       before: '9.6',
       after: '1.2',
       unit: 'ms per query',
@@ -150,16 +168,32 @@ describe('effect', () => {
 
   it('compares the time with a connection, the longest one where only some requests keep it', () => {
     const held = (median: number, max: number) => ({ ...load(3, 1), heldMedianMs: median, heldMaxMs: max });
-    expect(effect(fix('DONE', { before: held(4000, 9000), after: held(0, 200) }))).toEqual({
+    expect(effect(fix('DONE', { before: held(4000, 9000), after: held(0, 200) }))).toMatchObject({
       before: '4.0 s',
       after: 'under 0.1 s',
       unit: 'with a connection',
     });
-    expect(effect(fix('CHECK_LIVE', { before: held(0, 6000) }))).toEqual({
+    expect(effect(fix('CHECK_LIVE', { before: held(0, 6000) }))).toMatchObject({
       before: '6.0 s',
       after: null,
       unit: 'with a connection at most',
     });
+  });
+
+  it('shows what runs now when the fix was lost, the longest bar full (ADR 0114)', () => {
+    const lost = {
+      before: load(24, 10),
+      after: load(2, 1),
+      now: load(24, 20),
+      lostAt: '2026-12-26T09:30:00Z',
+    };
+    expect(effect(fix('DONE', lost))).toMatchObject({
+      before: '10',
+      after: '1',
+      now: '20',
+      bars: { before: 50, after: 5, now: 100 },
+    });
+    expect(effect(fix('DONE', { ...lost, after: load(2, 0) }))).toMatchObject({ after: '0', now: '20' });
   });
 
   it('has no numbers after for a fix that no request can show', () => {
