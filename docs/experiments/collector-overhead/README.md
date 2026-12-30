@@ -29,6 +29,22 @@ two series overlap.
 
 ![Slowdown before and after](results/overhead.svg)
 
+## Outcomes series: what failed, waited or was tried again
+`qopt.run-outcomes` ([ADR 0113](../../decisions/0113-outcomes-of-requests-and-runs.md)) against the same collector without it, 2026-12-29 and 30.
+
+| Work | CPU | Same collector twice | Limit |
+|---|---|---|---|
+| Ordinary pages, 10 blocks | -1.5% [-3.6; 0.5]; p95 -1.5% [-3.6; 0.6] | - | +1 point: met |
+| `@Async`, 16 blocks | -2.2% [-8.5; 4.5] | +0.1% | +5%: met |
+| `@Scheduled`, 16 blocks | -3.7% [-12.1; 5.6] | +3.4% | +5%: met |
+| Temporal, 8 blocks | +3.7% [-8.1; 17.0] | not run | +5%: met |
+| Kafka with its lag, 16 blocks | **+6.4% [-1.7; 15.2]** | +2.5% | +5%: **not met** |
+
+- Live heap +0.1 MB (limit +5 MB). Against no collector: p95 +2.5% [0.0; 5.0], CPU +3.3% [1.5; 5.3].
+- So the outcomes are on by default, those of listeners off (`qopt.listener-outcomes`). RabbitMQ and JMS: not measured.
+- In the first 8 blocks `@Async` had +8.5% and Kafka -6.4%, but untouched work changed by +7.2%; hence the second run
+  with a control.
+
 ## Steps series: where the rest arises
 Exploratory, 5 variants side by side, 10 blocks, change against the application without the collector.
 
@@ -181,6 +197,8 @@ python3 run_http.py 10 none cheaper              # third series: about 2.5 h
 python3 run_http.py 30 none onejar               # fourth series: about 6 h, jar of PR 419
 python3 run_http.py 30 none ownconn              # fifth series: about 6 h, jar of PR 423
 python3 run_http.py 10 none same off idle ownconn  # steps series: about 5 h
+python3 run_http.py 10 none today outcomes         # outcomes series: about 2.5 h
+python3 run_background.py 16 today outcomes control  # the same with a control
 python3 analyse.py; python3 chart.py en ../results/overhead.svg
 ```
-The variant "after" is the merge commit of PR 407. Dates: 2026-12-26 and 2026-12-27.
+The variant "after" is the merge commit of PR 407. Dates: 2026-12-26 and 2026-12-27; outcomes 2026-12-29 and 30.

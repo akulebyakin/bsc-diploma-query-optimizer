@@ -127,3 +127,6 @@ results.
 | Variants | `today`, `outcomes`, and `control`: `today` a second time, which must show no difference |
 | Runs | 16 blocks; `async`, `scheduled` and `kafka` with four times as many runs of work each; Temporal is left out, its test server takes most of the time |
 | Judged | as before: at most +5% CPU per run (point estimate) for each kind; if `control` differs by more than 5% itself, that kind is reported as undecided |
+
+Result: [README](README.md#outcomes-series-what-failed-waited-or-was-tried-again). Since then the switch for listeners is
+`qopt.listener-outcomes`; the variant `outcomes` sets both.

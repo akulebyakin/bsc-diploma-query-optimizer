@@ -6,7 +6,8 @@ import statistics
 from common import RESULTS, rows
 
 # two-sided 95% quantile of Student's t by degrees of freedom
-T = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 29: 2.045}
+T = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201,
+     12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131, 29: 2.045}
 STATEMENTS = {"mix": None, "many-statements": 51}
 
 
@@ -154,6 +155,18 @@ def outcomes_series(out, measures):
             out.append(f"| {kind} | {medians} | {percent(paired(background, 'outcomes', cpu_us, 'today'))} |")
         out += ["", f"Events dropped: {sum(r['sink']['dropped'] for r in background if r['sink'])}; errors in the"
                 f" application log: {sum(r['errorsInLog'] for r in background)}.", ""]
+    again = rows("background-control.jsonl")
+    if again:
+        out += ["Again, with a control (`today` a second time):", "", "| Background work | CPU today, µs |"
+                " Outcomes against today | Control against today | Limit +5% |", "|---|---|---|---|---|"]
+        for kind in again[0]["kinds"]:
+            def cpu(r, kind=kind):
+                return r["kinds"][kind]["cpuUs"]
+            changed, control = paired(again, "outcomes", cpu, "today"), paired(again, "control", cpu, "today")
+            answer = "undecided" if abs(control["ratio"] - 1) > 0.05 else "met" if changed["ratio"] <= 1.05 else "not met"
+            out.append(f"| {kind} | {median(again, 'today', cpu):.0f} | {percent(changed)} | {percent(control)} | **{answer}** |")
+        out += ["", f"Events dropped: {sum(r['sink']['dropped'] for r in again if r['sink'])}; errors in the"
+                f" application log: {sum(r['errorsInLog'] for r in again)}.", ""]
 
 
 def main():

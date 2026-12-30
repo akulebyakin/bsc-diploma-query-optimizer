@@ -2794,3 +2794,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/pages/live`, `qopt-api/.../live`, `docs/api/`, `docs/ux/ux-specification.md`, `docs/ux/mockups/live-monitoring/`, `docs/decisions/0112-figures-per-query-on-the-live-page.md`.
 - Next: finish the overhead series of `qopt.run-outcomes` (4 of 10 HTTP blocks done) and the background series with a control, then keep only what fits the rule.
 - Open questions: none.
+
+## 2026-12-30 - coding role (outcomes on Live, measured)
+- Done: the outcomes series is evaluated by its rule: HTTP, jobs, `@Async` and Temporal fit and are on by default; Kafka does not (+6.4% CPU per message, limit 5%) and stays off behind `qopt.listener-outcomes`, with RabbitMQ and JMS, which were not measured. The platform stores the values (V54) and Live shows failed requests and runs, retries, waiting and unread Kafka messages. API 0.26.0.
+- Files: `docs/decisions/0113-outcomes-of-requests-and-runs.md`, `docs/experiments/collector-overhead/`, `V54__run_outcomes.sql`, `docs/database/`, `docs/api/`, `qopt-collector-core`, both starters, `qopt-ingest`, `qopt-api/.../live`, `qopt-web/src/pages/live`.
+- Next: update the platform first, then the applications with the new starter.
+- Open questions: none.

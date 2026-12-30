@@ -19,6 +19,7 @@ import io.github.akulebyakin.qopt.protocol.MappingReport.Fetch;
 import io.github.akulebyakin.qopt.protocol.MappingReport.IdGeneration;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
@@ -126,6 +127,20 @@ class BatchValidatorTest {
                 new ConnectionUse(5, 1, 6, 0)))))
                 .isInstanceOf(InvalidBatchException.class)
                 .hasMessage("requests[0].connection.databaseNanos or idleNanos is larger than heldNanos");
+    }
+
+    @Test
+    void checksTheNamesOfQueues() {
+        assertThatCode(() -> validator.validate(TestBatches.queues(List.of(new QueueLag("billing", "orders", 3)))))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> validator.validate(TestBatches.queues(List.of(new QueueLag(" ", "orders", 3)))))
+                .isInstanceOf(InvalidBatchException.class).hasMessage("queues[0].group is blank");
+        assertThatThrownBy(() -> validator.validate(TestBatches.queues(
+                List.of(new QueueLag("billing", "x".repeat(501), 3)))))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("queues[0].topic is longer");
+        assertThatThrownBy(() -> validator.validate(TestBatches.queues(
+                Collections.nCopies(10_001, new QueueLag("billing", "orders", 3)))))
+                .isInstanceOf(InvalidBatchException.class).hasMessage("queues has 10001 entries, limit is 10000");
     }
 
     @Test

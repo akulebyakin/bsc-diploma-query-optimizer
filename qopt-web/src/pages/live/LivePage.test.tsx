@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { analyticsOf } from '@/mocks/analytics';
 import { db } from '@/mocks/db';
+import { queryStatisticsOf } from '@/mocks/query-statistics';
 import { server } from '@/mocks/server';
 import { L } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
@@ -37,7 +38,8 @@ describe('LivePage, queries (SCR-15, ADR 0112)', () => {
   it('shows the figures of the period, a dot per query and the queries with the most time', async () => {
     renderApp('/projects/1/live', { as });
     const now = await screen.findByRole('region', { name: 'Queries now' });
-    expect(now).toHaveTextContent(/Queries.*Average.*ms.*In the database.*Failed/);
+    expect(now).toHaveTextContent(/Queries.*Average.*ms.*In the database.*Failed queries/);
+    expect(now).not.toHaveTextContent('Failed requests');
     expect(within(now).getByRole('img', { name: /queries of one minute/ })).toBeInTheDocument();
     expect(now.querySelectorAll('i').length).toBeGreaterThan(100);
     expect(now).toHaveTextContent('1 min ago');
@@ -58,6 +60,46 @@ describe('LivePage, queries (SCR-15, ADR 0112)', () => {
     await user.click(screen.getByRole('radio', { name: 'All' }));
     await waitFor(async () => expect((await queries()).length).toBeGreaterThan(3));
     expect(window.location.search).toBe('');
+  });
+
+  it('a type shows how its runs ended and, for Kafka, the unread messages of each topic (ADR 0113)', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/2/live', { as });
+    await user.click(await screen.findByRole('radio', { name: 'Kafka' }));
+    const kafka = await screen.findByRole('region', { name: 'Kafka queries now' });
+    expect(kafka).toHaveTextContent(/Failed messages.*Unread messages128/);
+    expect(kafka).not.toHaveTextContent('Retries');
+    await user.click(within(kafka).getByRole('button', { name: 'Unread messages by topic' }));
+    expect(within(kafka).getByRole('note')).toHaveTextContent('visits.created 128');
+    await user.click(screen.getByRole('radio', { name: 'Temporal' }));
+    const temporal = await screen.findByRole('region', { name: 'Temporal queries now' });
+    expect(temporal).toHaveTextContent(/Failed activities.*Retries.*Wait in queue.*ms/);
+    expect(temporal).not.toHaveTextContent('Unread messages');
+  });
+
+  it('an application that does not report outcomes shows no figures about them', async () => {
+    server.use(
+      http.get(statisticsUrl, () =>
+        HttpResponse.json({
+          ...queryStatisticsOf(
+            db.projects.find((p) => p.id === 2)!,
+            '24h',
+            'ALL',
+            {
+              origin: 'KAFKA',
+              endpoint: null,
+              sort: 'TIME',
+            },
+          ),
+          runs: [],
+          queues: [],
+        }),
+      ),
+    );
+    renderApp('/projects/2/live?origin=KAFKA', { as });
+    const now = await screen.findByRole('region', { name: 'Kafka queries now' });
+    expect(now).toHaveTextContent('Failed queries');
+    expect(now).not.toHaveTextContent(/Failed messages|Unread/);
   });
 
   it('opens a query with its whole SQL, its place and links to the problem and the endpoint', async () => {

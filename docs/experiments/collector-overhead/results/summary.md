@@ -142,6 +142,39 @@ Background work, everything collected:
 
 Events dropped: 0; errors in the application log: 0.
 
+## Outcomes series: `qopt.run-outcomes`
+
+| Measure | Without the collector | Today | With outcomes | Outcomes against today | Outcomes against without |
+|---|---|---|---|---|---|
+| p50 latency, ms | 6.33 | 6.50 | 6.46 | -0.8% [-2.4; +0.8] | +2.0% [+0.2; +3.7] |
+| p95 latency, ms | 10.29 | 10.85 | 10.60 | -1.5% [-3.6; +0.6] | +2.5% [-0.0; +5.0] |
+| p99 latency, ms | 12.97 | 13.62 | 13.62 | -0.3% [-4.6; +4.2] | +4.4% [-0.9; +9.9] |
+| CPU per request, ms | 4.06 | 4.30 | 4.23 | -1.5% [-3.6; +0.5] | +3.3% [+1.5; +5.3] |
+| live heap, MB | 56.85 | 58.75 | 58.95 | +0.2% [-0.6; +1.1] | +4.0% [+3.3; +4.8] |
+| RSS, MB | 722.00 | 739.00 | 736.50 | +0.1% [-0.6; +0.8] | +2.5% [+1.8; +3.2] |
+
+n = 10; live heap added by outcomes: +0.1 MB.
+
+| Background work | CPU without, µs | CPU today, µs | CPU with outcomes, µs | Outcomes against today |
+|---|---|---|---|---|
+| async | 152 | 262 | 297 | +8.5% [-1.4; +19.3] |
+| scheduled | 277 | 348 | 365 | +0.4% [-16.2; +20.2] |
+| kafka | 335 | 385 | 358 | -6.4% [-23.8; +15.0] |
+| temporal | 10040 | 9147 | 9520 | +3.7% [-8.1; +17.0] |
+| unnamed | 145 | 353 | 412 | +7.2% [-5.1; +21.1] |
+
+Events dropped: 0; errors in the application log: 0.
+
+Again, with a control (`today` a second time):
+
+| Background work | CPU today, µs | Outcomes against today | Control against today | Limit +5% |
+|---|---|---|---|---|
+| async | 208 | -2.2% [-8.5; +4.5] | +0.1% [-5.4; +6.0] | **met** |
+| scheduled | 330 | -3.7% [-12.1; +5.6] | +3.4% [-5.3; +12.8] | **met** |
+| kafka | 297 | +6.4% [-1.7; +15.2] | +2.5% [-7.7; +13.7] | **not met** |
+
+Events dropped: 0; errors in the application log: 0.
+
 ## Checks
 
 - A and B: every request succeeded, every event arrived, none was dropped

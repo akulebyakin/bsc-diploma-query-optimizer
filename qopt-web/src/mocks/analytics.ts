@@ -203,6 +203,7 @@ export function analyticsOf(
         lastRequestAt: new Date(to - 20_000 - t.min * 9_000).toISOString(),
         requests,
         measuredRequests: measured ? requests : 0,
+        failedRequests: /^(POST|KAFKA|ACTIVITY) /.test(name) ? Math.round(requests * 0.004) : 0,
         meanResponseMs: measured ? round((t.application! + t.database) * time) : null,
         p95ResponseMs: measured ? round(t.p95 * time) : null,
         minResponseMs: measured ? t.min : null,

@@ -45,6 +45,7 @@ public record EndpointAnalyticsResponse(
             @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime lastRequestAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
+            @Schema(types = {"integer", "null"}) Long failedRequests,
             @Schema(types = {"number", "null"}) Double meanResponseMs,
             @Schema(types = {"number", "null"}) Double p95ResponseMs,
             @Schema(types = {"number", "null"}) Double minResponseMs,

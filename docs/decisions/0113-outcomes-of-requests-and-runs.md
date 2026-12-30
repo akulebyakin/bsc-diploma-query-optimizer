@@ -1,11 +1,11 @@
-# ADR 0113: Outcomes of requests and runs, off by default
+# ADR 0113: Outcomes of requests and runs, on by default except for listeners
 
 - Status: accepted (requested by the owner on 2026-12-29: cheap signals first, kept only if the overhead stays acceptable)
-- Date: 2026-12-29
+- Date: 2026-12-29, defaults decided by the measurement on 2026-12-30
 
 ## Context
 The Live page (ADR 0112) should also show failed requests, messages and jobs, the queue wait and retries of Temporal
-activities, and the Kafka lag. The collector does not send them. CPU is already above its goal (+4.2%, goal 3%).
+activities, and the Kafka lag. The collector did not send them. CPU was already above its goal (+4.2%, goal 3%).
 
 ## Options
 | Signal | Chosen | Rejected |
@@ -17,15 +17,31 @@ activities, and the Kafka lag. The collector does not send them. CPU is already 
 | Queries that run right now | not built | a second event per statement would double the cost per statement |
 
 ## Decision
-- One switch, `qopt.run-outcomes`, **off by default**. With it a request or run gets `outcome` (`failed`, `httpStatus`,
-  `attempt`, `waitedNanos`) and some batches get `queues` (`group`, `topic`, `messages`).
-- An older platform rejects fields it does not know, so without the switch nothing new is sent, and the platform is
-  updated first.
+- `qopt.run-outcomes`, **on by default**: a request, job, activity or `@Async` run gets `outcome` (`failed`,
+  `httpStatus`, `attempt`, `waitedNanos`).
+- `qopt.listener-outcomes`, **off by default**: the same for Kafka, RabbitMQ and JMS listeners, plus `queues` (`group`,
+  `topic`, `messages`) with the Kafka lag. `qopt.run-outcomes=false` switches this off too.
 - Names of topics and groups leave the application; no exception, message, key or offset does.
-- Whether it is switched on by default is decided by the outcomes series of the
-  [overhead experiment](../experiments/collector-overhead/PROTOCOL.md), whose rule is fixed before the runs.
+- V54 stores the outcomes per request, their hourly totals per endpoint, and the last lag per consumer group and topic.
+- Live shows them for a chosen type, and failed requests in the list of endpoints. A reading of the lag older than
+  3 minutes is not shown.
+
+The rule was fixed before the runs ([protocol](../experiments/collector-overhead/PROTOCOL.md#outcomes-series)); change
+against the collector without outcomes:
+
+| Work | CPU | Limit | Default |
+|---|---|---|---|
+| HTTP, 10 blocks | -1.5% [-3.6; +0.5], p95 -1.5% [-3.6; +0.6] | +1 point | on |
+| `@Async`, 16 blocks | -2.2% [-8.5; +4.5] | +5% | on |
+| `@Scheduled`, 16 blocks | -3.7% [-12.1; +5.6] | +5% | on |
+| Temporal, 8 blocks, no control | +3.7% [-8.1; +17.0] | +5% | on |
+| Kafka with its lag, 16 blocks | **+6.4%** [-1.7; +15.2] | +5% | **off** |
+| RabbitMQ, JMS | not measured | - | **off** |
 
 ## Consequences
+- An older platform answers 400 to fields it does not know: **the platform is updated before the applications**.
 - An exception that the method or a framework inside it handles is not counted, nor a failed future of `@Async`.
-- The lag covers the partitions of this instance as of the last fetch: a listener that hangs reports an old number.
-- The platform accepts the fields but does not store or show them until the measurement is done.
+- The lag covers the partitions of one instance as of the last fetch: a listener that hangs reports an old number, and
+  of several instances the last report counts.
+- The intervals are wide: neither the cost for Kafka nor its absence elsewhere is proven; the rule judges the point
+  estimate.

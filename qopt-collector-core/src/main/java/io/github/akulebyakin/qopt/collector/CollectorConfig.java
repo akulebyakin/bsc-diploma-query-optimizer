@@ -27,8 +27,10 @@ import java.util.Objects;
  * @param countRows      counts the rows that the application reads from each result (ADR 0086)
  * @param appVersion     version of the application, by which two versions are compared (ADR 0090); null if unknown
  * @param requestSampleRate share of the HTTP requests that are collected, from 0 to 1 (US1.3, ADR 0094)
- * @param runOutcomes    reports how requests and runs ended, the wait and attempt of Temporal activities, and the
- *                       unread messages of Kafka topics (ADR 0113)
+ * @param runOutcomes    reports how requests, jobs, activities and asynchronous methods ended, and the wait and attempt
+ *                       of Temporal activities (ADR 0113)
+ * @param listenerOutcomes with {@code runOutcomes}, also reports how the calls of message listeners ended and the
+ *                       unread messages of Kafka topics; off by default, because it cost more than allowed (ADR 0113)
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -46,7 +48,8 @@ public record CollectorConfig(
         boolean countRows,
         String appVersion,
         double requestSampleRate,
-        boolean runOutcomes) {
+        boolean runOutcomes,
+        boolean listenerOutcomes) {
 
     private static final List<String> TEST_FRAMEWORKS =
             List.of("org.junit.", "org.testng.", "org.springframework.test.context.");
@@ -107,7 +110,7 @@ public record CollectorConfig(
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
-                DEFAULT_HEARTBEAT_INTERVAL, null, 1, true, null, 1, false);
+                DEFAULT_HEARTBEAT_INTERVAL, null, 1, true, null, 1, true, false);
     }
 
     /** Settings of an application whose version is unknown. */
@@ -115,28 +118,28 @@ public record CollectorConfig(
             int batchSize, Duration flushInterval, Duration connectTimeout, Duration requestTimeout,
             Duration heartbeatInterval, TrafficSource source, double backgroundSampleRate, boolean countRows) {
         this(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval, connectTimeout,
-                requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, null, 1, false);
+                requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, null, 1, true, false);
     }
 
     /** The same settings with the version of the application. */
     public CollectorConfig withAppVersion(String version) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
                 connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, version,
-                requestSampleRate, runOutcomes);
+                requestSampleRate, runOutcomes, listenerOutcomes);
     }
 
     /** The same settings with a share of the HTTP requests to collect, from 0 to 1. */
     public CollectorConfig withRequestSampleRate(double rate) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
                 connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, appVersion,
-                rate, runOutcomes);
+                rate, runOutcomes, listenerOutcomes);
     }
 
-    /** The same settings with the outcomes of requests and runs switched on or off (ADR 0113). */
-    public CollectorConfig withRunOutcomes(boolean report) {
+    /** The same settings with these outcomes switched on or off (ADR 0113). */
+    public CollectorConfig withOutcomes(boolean runs, boolean listeners) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
                 connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, appVersion,
-                requestSampleRate, report);
+                requestSampleRate, runs, listeners);
     }
 
     /** {@link TrafficSource#TESTS} if a test framework is on the call stack. */
@@ -169,7 +172,7 @@ public record CollectorConfig(
                 + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
                 + ", heartbeatInterval=" + heartbeatInterval + ", source=" + source + ", backgroundSampleRate="
                 + backgroundSampleRate + ", requestSampleRate=" + requestSampleRate + ", countRows=" + countRows
-                + ", runOutcomes=" + runOutcomes
+                + ", runOutcomes=" + runOutcomes + ", listenerOutcomes=" + listenerOutcomes
                 + ", appVersion=" + appVersion + "]";
     }
 

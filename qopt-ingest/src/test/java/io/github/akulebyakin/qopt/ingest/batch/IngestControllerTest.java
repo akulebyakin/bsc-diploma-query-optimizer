@@ -101,7 +101,7 @@ class IngestControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.statements").value(0));
 
-        verify(ingest).heartbeat(7L);
+        verify(ingest).heartbeat(eq(7L), any());
         verify(ingest, org.mockito.Mockito.never()).store(anyLong(), any());
     }
 

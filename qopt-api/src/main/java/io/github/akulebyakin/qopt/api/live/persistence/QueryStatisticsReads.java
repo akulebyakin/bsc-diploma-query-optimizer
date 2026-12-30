@@ -58,6 +58,38 @@ public class QueryStatisticsReads {
              ORDER BY o.origin, x.step
             """;
 
+    private static final String REQUEST_OUTCOMES = """
+            SELECT endpoint_id, 1 AS outcomes, CASE WHEN failed THEN 1 ELSE 0 END AS failed,
+                   CASE WHEN attempt > 1 THEN 1 ELSE 0 END AS retried,
+                   CASE WHEN waited_ns IS NULL THEN 0 ELSE 1 END AS waits, coalesce(waited_ns, 0) AS waited_ns
+              FROM request_event
+             WHERE project_id = :projectId AND started_at >= :from AND failed IS NOT NULL
+               AND (CAST(:source AS varchar) IS NULL OR source = :source)
+            """;
+
+    private static final String HOURLY_OUTCOMES = """
+            SELECT endpoint_id, outcomes, failed, retried, waits, waited_ns
+              FROM endpoint_hourly
+             WHERE project_id = :projectId AND hour >= :from AND outcomes > 0
+               AND (CAST(:source AS varchar) IS NULL OR source = :source)
+            """;
+
+    private static final String OUTCOMES = """
+            SELECT :origin AS origin, sum(t.outcomes) AS outcomes, sum(t.failed) AS failed, sum(t.retried) AS retried,
+                   sum(t.waits) AS waits, sum(t.waited_ns) AS waited_ns
+              FROM (:rows) t
+              JOIN endpoint en ON en.id = t.endpoint_id
+             GROUP BY 1
+             ORDER BY 1
+            """;
+
+    private static final String QUEUES = """
+            SELECT consumer_group, topic, messages, reported_at
+              FROM kafka_lag
+             WHERE project_id = :projectId AND reported_at >= :since
+             ORDER BY messages DESC, consumer_group, topic
+            """;
+
     private static final String SUMS = """
             sum(t.executions) AS executions, sum(t.failed) AS failed, sum(t.duration_ns) AS duration_ns,
             min(t.min_duration_ns) AS min_duration_ns, max(t.max_duration_ns) AS max_duration_ns
@@ -161,6 +193,22 @@ public class QueryStatisticsReads {
                         rs.getLong("failed"), rs.getLong("duration_ns")));
     }
 
+    /** How the requests and runs of each origin ended, for those that the collector said it of (ADR 0113). */
+    public List<Outcomes> outcomes(Range range) {
+        return jdbc.query(OUTCOMES.replace(":rows", range.hourly() ? HOURLY_OUTCOMES : REQUEST_OUTCOMES)
+                        .replace(":origin", ORIGIN), parameters(range),
+                (rs, row) -> new Outcomes(rs.getString("origin"), rs.getLong("outcomes"), rs.getLong("failed"),
+                        rs.getLong("retried"), rs.getLong("waits"), rs.getLong("waited_ns")));
+    }
+
+    /** Kafka topics whose lag was reported since then, the longest first. */
+    public List<Queue> queues(long projectId, Instant since) {
+        return jdbc.query(QUEUES, new MapSqlParameterSource("projectId", projectId)
+                        .addValue("since", Timestamp.from(since)),
+                (rs, row) -> new Queue(rs.getString("consumer_group"), rs.getString("topic"), rs.getLong("messages"),
+                        rs.getTimestamp("reported_at").toInstant()));
+    }
+
     /** Executions per origin, endpoint and duration bucket, in this order. */
     public List<EndpointBucket> byEndpoint(Range range) {
         return jdbc.query(sql(BY_ENDPOINT, range), parameters(range),
@@ -261,6 +309,14 @@ public class QueryStatisticsReads {
 
     /** Executions of one origin in one step of the series. */
     public record StepSums(String origin, int step, long executions, long failed, long durationNs) {
+    }
+
+    /** Requests and runs of one origin with a known outcome; the time in the task queue is known for {@code waits}. */
+    public record Outcomes(String origin, long runs, long failed, long retried, long waits, long waitedNs) {
+    }
+
+    /** Messages of a Kafka topic that a consumer group has not read. */
+    public record Queue(String group, String topic, long messages, Instant reportedAt) {
     }
 
     /** Executions of one endpoint in one duration bucket; {@code endpoint} is null outside any work. */

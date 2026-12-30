@@ -46,10 +46,15 @@ public class IngestService {
         return repository.storeVersionTest(projectId, report, clock.instant());
     }
 
-    /** Records a heartbeat: an accepted batch without statements. No batch row, no event. */
+    /**
+     * Records a heartbeat: an accepted batch without statements. No batch row, no event, but the lag of its Kafka topics,
+     * which grows exactly when a listener no longer works.
+     */
     @Transactional
-    public void heartbeat(long projectId) {
-        contacts.seen(projectId, clock.instant(), false);
+    public void heartbeat(long projectId, EventBatch batch) {
+        Instant receivedAt = clock.instant();
+        repository.storeQueues(projectId, batch.queues(), receivedAt);
+        contacts.seen(projectId, receivedAt, false);
     }
 
     /** Stores the batch under the project and returns the batch id. */
@@ -57,6 +62,7 @@ public class IngestService {
     public long store(long projectId, EventBatch batch) {
         Instant receivedAt = clock.instant();
         long batchId = repository.store(projectId, batch, receivedAt);
+        repository.storeQueues(projectId, batch.queues(), receivedAt);
         contacts.seen(projectId, receivedAt, batch.hasData());
         events.publishEvent(new BatchStored(projectId, batchId, receivedAt));
         return batchId;

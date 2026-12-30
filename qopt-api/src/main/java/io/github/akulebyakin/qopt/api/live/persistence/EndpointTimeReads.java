@@ -25,7 +25,8 @@ public class EndpointTimeReads {
     private static final String REQUESTS = """
             SELECT started_at AS at, endpoint_id, duration_bucket(duration_ns) AS bucket, 1 AS requests,
                    coalesce(duration_ns, 0) AS duration_ns, database_ns, statement_count,
-                   duration_ns AS min_duration_ns, duration_ns AS max_duration_ns
+                   duration_ns AS min_duration_ns, duration_ns AS max_duration_ns,
+                   CASE WHEN failed IS NULL THEN 0 ELSE 1 END AS outcomes, CASE WHEN failed THEN 1 ELSE 0 END AS failed
               FROM request_event
              WHERE project_id = :projectId AND started_at >= :from
                AND (CAST(:source AS varchar) IS NULL OR source = :source)
@@ -33,7 +34,7 @@ public class EndpointTimeReads {
 
     private static final String HOURLY = """
             SELECT hour AS at, endpoint_id, duration_bucket AS bucket, requests, duration_ns, database_ns,
-                   statement_count, min_duration_ns, max_duration_ns
+                   statement_count, min_duration_ns, max_duration_ns, outcomes, failed
               FROM endpoint_hourly
              WHERE project_id = :projectId AND hour >= :from
                AND (CAST(:source AS varchar) IS NULL OR source = :source)
@@ -45,7 +46,8 @@ public class EndpointTimeReads {
             max(t.max_duration_ns) AS max_duration_ns
             """;
 
-    private static final String BY_ENDPOINT = "SELECT en.name, t.bucket, " + SUMS + """
+    private static final String BY_ENDPOINT = "SELECT en.name, t.bucket, sum(t.outcomes) AS outcomes,"
+            + " sum(t.failed) AS failed, " + SUMS + """
               FROM (:rows) t
               JOIN endpoint en ON en.id = t.endpoint_id
              WHERE (CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint)
@@ -120,7 +122,8 @@ public class EndpointTimeReads {
     /** Totals per endpoint and duration bucket, by endpoint name, then bucket. */
     public List<EndpointBucket> byEndpoint(Range range) {
         return jdbc.query(sql(BY_ENDPOINT, range), parameters(range),
-                (rs, row) -> new EndpointBucket(rs.getString("name"), rs.getInt("bucket"), sums(rs)));
+                (rs, row) -> new EndpointBucket(rs.getString("name"), rs.getInt("bucket"), sums(rs),
+                        rs.getLong("outcomes"), rs.getLong("failed")));
     }
 
     /**
@@ -179,8 +182,8 @@ public class EndpointTimeReads {
             boolean isNew) {
     }
 
-    /** Requests of an endpoint in one duration bucket; bucket -1 = not measured. */
-    public record EndpointBucket(String endpoint, int bucket, Sums sums) {
+    /** Requests of an endpoint in one duration bucket; bucket -1 = not measured. How {@code outcomes} ended is known. */
+    public record EndpointBucket(String endpoint, int bucket, Sums sums, long outcomes, long failed) {
     }
 
     /** Requests in one step of the series and one duration bucket; bucket -1 = not measured. */

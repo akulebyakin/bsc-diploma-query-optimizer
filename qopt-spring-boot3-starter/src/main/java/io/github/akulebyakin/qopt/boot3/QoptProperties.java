@@ -66,10 +66,13 @@ public class QoptProperties {
     private boolean countRows = true;
 
     /**
-     * Reports failed requests and runs, the wait and attempts of Temporal activities, and unread messages of Kafka
-     * topics (ADR 0113). Needs a platform that knows these fields.
+     * Reports failed requests, jobs, activities and asynchronous methods, and the wait and attempts of Temporal
+     * activities (ADR 0113). Needs a platform that knows these fields.
      */
-    private boolean runOutcomes;
+    private boolean runOutcomes = true;
+
+    /** Also reports failed calls of message listeners and unread messages of Kafka topics; costs more (ADR 0113). */
+    private boolean listenerOutcomes;
 
     /**
      * Version of the application, by which two versions are compared, e.g. the commit; defaults to
@@ -227,5 +230,13 @@ public class QoptProperties {
 
     public void setRunOutcomes(boolean runOutcomes) {
         this.runOutcomes = runOutcomes;
+    }
+
+    public boolean isListenerOutcomes() {
+        return listenerOutcomes;
+    }
+
+    public void setListenerOutcomes(boolean listenerOutcomes) {
+        this.listenerOutcomes = listenerOutcomes;
     }
 }

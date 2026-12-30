@@ -1,8 +1,8 @@
 {
   "summary" : "Nothing received yet",
   "value" : {
-    "startAt" : "2026-12-28T21:00:00Z",
-    "endAt" : "2026-12-29T21:39:17.575603929Z",
+    "startAt" : "2026-12-29T01:00:00Z",
+    "endAt" : "2026-12-30T01:43:58.23757898Z",
     "total" : {
       "executions" : 0,
       "failed" : 0,
@@ -17,11 +17,13 @@
     "queries" : [ ],
     "omittedQueries" : 0,
     "latest" : {
-      "startAt" : "2026-12-29T21:38:17.575603929Z",
-      "endAt" : "2026-12-29T21:39:17.575603929Z",
+      "startAt" : "2026-12-30T01:42:58.23757898Z",
+      "endAt" : "2026-12-30T01:43:58.23757898Z",
       "executions" : 0,
       "queries" : [ ],
       "shown" : [ ]
-    }
+    },
+    "runs" : [ ],
+    "queues" : [ ]
   }
 }

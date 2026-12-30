@@ -116,10 +116,14 @@ class QoptRequestFilterTest {
     }
 
     @Test
-    void saysHowTheRequestEndedOnlyWhenAskedTo() throws Exception {
-        filter.doFilter(request, response, route((req, res) -> { }));
+    void saysHowTheRequestEndedUnlessSwitchedOff() throws Exception {
+        try (Collector silent = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "app",
+                List.of()).withOutcomes(false, false), sent::add)) {
+            new QoptRequestFilter(Sampler.ALWAYS, () -> silent)
+                    .doFilter(request, response, route((req, res) -> { }));
+        }
         try (Collector asked = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "app",
-                List.of()).withRunOutcomes(true), sent::add)) {
+                List.of()).withOutcomes(true, false), sent::add)) {
             QoptRequestFilter outcomes = new QoptRequestFilter(Sampler.ALWAYS, () -> asked);
             for (int status : new int[] {200, 404, 503}) {
                 MockHttpServletResponse answer = new MockHttpServletResponse();

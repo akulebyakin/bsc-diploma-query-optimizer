@@ -19,7 +19,9 @@ import io.github.akulebyakin.qopt.ingest.testsupport.TableScanner;
 import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.QueueLag;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.RunOutcome;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import tools.jackson.databind.JsonNode;
@@ -206,6 +208,42 @@ class IngestIT extends AbstractIngestIT {
         hourlyTotalsEqualTheRows(projectId);
         assertThat(adminJdbc.queryForObject("SELECT last_data_at IS NOT NULL FROM collector_contact"
                 + " WHERE project_id = ?", Boolean.class, projectId)).isTrue();
+    }
+
+    /** ADR 0113: outcomes are kept per run and in the totals; of a topic only the last reading is kept. */
+    @Test
+    void outcomesOfRunsAndTheKafkaLagAreStored() {
+        String key = newKey();
+        long projectId = createProject("petclinic-outcomes", key);
+        ingest(key, body(batch(TrafficSource.APPLICATION,
+                run("h1", "GET /owners", new RunOutcome(false, 200, null, null)),
+                run("h2", "GET /owners", new RunOutcome(true, 503, null, null)),
+                run("a1", "ACTIVITY Billing/Send", new RunOutcome(true, null, 1, 20_000_000L)),
+                run("a2", "ACTIVITY Billing/Send", new RunOutcome(false, null, 2, 40_000_000L)),
+                run("h3", "GET /owners", null))));
+        // sent again: nothing is counted twice
+        ingest(key, body(batch(TrafficSource.APPLICATION, run("h2", "GET /owners", new RunOutcome(true, 503, null, null)))));
+
+        assertThat(adminJdbc.queryForList("SELECT concat_ws(' ', request_id, failed, http_status, attempt, waited_ns)"
+                + " FROM request_event ORDER BY request_id", String.class))
+                .containsExactly("a1 t 1 20000000", "a2 f 2 40000000", "h1 f 200", "h2 t 503", "h3");
+        assertThat(adminJdbc.queryForList("""
+                SELECT concat_ws(' ', e.name, sum(requests), sum(outcomes), sum(failed), sum(retried), sum(waits),
+                                 sum(waited_ns))
+                  FROM endpoint_hourly h JOIN endpoint e ON e.id = h.endpoint_id
+                 GROUP BY e.name ORDER BY e.name""", String.class))
+                .containsExactly("ACTIVITY Billing/Send 2 2 1 1 2 60000000", "GET /owners 3 2 1 0 0 0");
+        hourlyTotalsEqualTheRows(projectId);
+
+        ingest(key, body(TestBatches.queues(List.of(new QueueLag("billing", "orders", 12), new QueueLag("billing", "mail", 1)))));
+        ingest(key, body(TestBatches.queues(List.of(new QueueLag("billing", "orders", 30)))));
+        assertThat(adminJdbc.queryForList("SELECT concat_ws(' ', consumer_group, topic, messages) FROM kafka_lag"
+                + " WHERE project_id = ? ORDER BY topic", String.class, projectId))
+                .containsExactly("billing mail 1", "billing orders 30");
+    }
+
+    private static RequestEvent run(String id, String endpoint, RunOutcome outcome) {
+        return new RequestEvent(id, endpoint, 1793567999120L, 40_000_000, 30_000_000, 1, null, outcome);
     }
 
     @Test

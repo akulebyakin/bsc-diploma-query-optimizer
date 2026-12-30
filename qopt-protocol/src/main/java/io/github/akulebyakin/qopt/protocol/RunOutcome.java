@@ -1,8 +1,8 @@
 package io.github.akulebyakin.qopt.protocol;
 
 /**
- * How a request or a run of background work ended and what preceded it (ADR 0113). Sent only with
- * {@code qopt.run-outcomes=true}. It names no exception and carries no message.
+ * How a request or a run of background work ended and what preceded it (ADR 0113). Not sent with
+ * {@code qopt.run-outcomes=false}. It names no exception and carries no message.
  *
  * @param failed      true for a response of 500 or above and for a run that ended with an exception
  * @param httpStatus  status of the response; null for background work

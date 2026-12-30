@@ -32,7 +32,9 @@ def run(variant, block):
     if variant != "none":
         args += ["--qopt.enabled=true", "--qopt.token=overhead", f"--qopt.collector-url=http://127.0.0.1:{SINK_PORT}"]
     if variant == "outcomes":
-        args.append("--qopt.run-outcomes=true")
+        args += ["--qopt.run-outcomes=true", "--qopt.listener-outcomes=true"]
+    elif variant != "none":
+        args.append("--qopt.run-outcomes=false")  # on by default since the outcomes series
     log = WORK / "background.log"
     time.sleep(4)
     app = spawn(APP_CORES, args, log)

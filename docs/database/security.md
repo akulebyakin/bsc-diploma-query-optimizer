@@ -54,9 +54,10 @@ service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema
 | `collector_contact` (V26, ADR 0060) | read, insert, update of the replaced key and rejection columns | read, insert, update of the contact and rejection columns | - |
 | `agent_key` (V31, ADR 0063) | read, insert, update `revoked_at`, `last_used_at` | - | - |
 | `project_member` (V33, ADR 0073) | read, insert, delete | - | - |
-| `request_event` (V34, ADR 0076; V38, ADR 0086; V40, ADR 0087; V43, ADR 0090; V46, ADR 0098) | read | read, insert, update `database_ns`, `statement_count` | read |
-| `endpoint_hourly` (V34, ADR 0076) | read | read, insert, update of the totals | - |
+| `request_event` (V34, ADR 0076; V38, ADR 0086; V40, ADR 0087; V43, ADR 0090; V46, ADR 0098; V54, ADR 0113) | read | read, insert, update `database_ns`, `statement_count` | read |
+| `endpoint_hourly` (V34, ADR 0076; V54, ADR 0113) | read | read, insert, update of the totals | - |
 | `query_hourly` (V53, ADR 0112) | read | read, insert, update of the totals | - |
+| `kafka_lag` (V54, ADR 0113) | read | read, insert, update `messages`, `reported_at` | - |
 | `fix_plan_item` (V41, ADR 0091; V45, ADR 0098; V52, ADR 0107) | read, insert, delete, update `code_changed_at`, `code_changed_by_user_id`, `fixed_at` and the `after_` columns | - | - |
 | `repository_connection` (V42, ADR 0092) | read, insert, update, delete | - | - |
 | `github_app` (V48, ADR 0102) | read, insert, update | - | - |

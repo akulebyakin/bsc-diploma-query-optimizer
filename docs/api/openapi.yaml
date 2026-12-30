@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.25.0
+  version: 0.26.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -3693,7 +3693,7 @@ components:
     QueryStatistics:
       type: object
       description: Figures of the queries of a period (ADR 0112)
-      required: [startAt, endAt, total, stepSeconds, series, origins, queries, omittedQueries, latest]
+      required: [startAt, endAt, total, stepSeconds, series, origins, queries, omittedQueries, latest, runs, queues]
       properties:
         startAt:
           type: string
@@ -3723,6 +3723,53 @@ components:
           type: integer
           description: 'Queries left out of `queries`'
         latest: { $ref: '#/components/schemas/LatestQueries' }
+        runs:
+          type: array
+          description: 'How requests and runs ended, per origin that the application reports it for (ADR 0113)'
+          items: { $ref: '#/components/schemas/RunOutcomes' }
+        queues:
+          type: array
+          description: 'Kafka topics with a lag reported in the last 3 minutes, the longest first (ADR 0113)'
+          items: { $ref: '#/components/schemas/TopicLag' }
+    RunOutcomes:
+      type: object
+      description: How the requests or runs of one origin ended
+      required: [origin, runs, failed, retried]
+      properties:
+        origin:
+          type: string
+          enum: [HTTP, KAFKA, RABBIT, JMS, TEMPORAL, JOB, ASYNC, OTHER]
+          description: 'What they are'
+        runs:
+          type: integer
+          description: 'Requests or runs with a known outcome'
+        failed:
+          type: integer
+          description: 'Responses of 500 or above and runs that ended with an exception'
+        retried:
+          type: integer
+          description: 'Attempts of Temporal activities after the first one; 0 for other origins'
+        meanWaitMs:
+          type: [number, 'null']
+          description: 'Mean time a Temporal activity waited in its task queue; null when unknown'
+    TopicLag:
+      type: object
+      description: Messages of a Kafka topic that a consumer group has not read yet
+      required: [group, topic, messages, reportedAt]
+      properties:
+        group:
+          type: string
+          description: 'Consumer group'
+        topic:
+          type: string
+          description: 'Topic'
+        messages:
+          type: integer
+          description: 'Unread messages in the partitions of the instance that reported last'
+        reportedAt:
+          type: string
+          format: date-time
+          description: 'When the platform received the reading'
     LatestQueries:
       type: object
       description: Single executions of the last minute, or of the minute before the last execution when nothing ran since
@@ -4098,6 +4145,9 @@ components:
         measuredRequests:
           type: integer
           description: 'Those with a known response time'
+        failedRequests:
+          type: [integer, 'null']
+          description: 'Responses of 500 or above, or runs that ended with an exception; null when not reported (ADR 0113)'
         meanResponseMs:
           type: [number, 'null']
           description: 'Mean response time; null when none was measured'

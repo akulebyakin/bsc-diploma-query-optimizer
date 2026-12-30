@@ -69,7 +69,8 @@ public class QoptAutoConfiguration {
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
                     properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource(),
                     properties.getBackgroundSampleRate(), properties.isCountRows(), appVersion,
-                    properties.getSampleRate(), properties.isRunOutcomes());
+                    properties.getSampleRate(), properties.isRunOutcomes(),
+                    properties.isListenerOutcomes());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {
@@ -164,10 +165,10 @@ public class QoptAutoConfiguration {
         }
     }
 
-    /** Unread messages of the Kafka topics (ADR 0113); only with {@code qopt.run-outcomes=true}. */
+    /** Unread messages of the Kafka topics (ADR 0113); only with {@code qopt.listener-outcomes=true}. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.kafka.config.KafkaListenerEndpointRegistry")
-    @ConditionalOnProperty(prefix = "qopt", name = "run-outcomes", havingValue = "true")
+    @ConditionalOnProperty(prefix = "qopt", name = "listener-outcomes", havingValue = "true")
     static class KafkaConfiguration {
 
         @Bean
